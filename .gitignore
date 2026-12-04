@@ -161,3 +161,4 @@ ml/outputs/*
 __pycache__/
 .pytest_cache/
 !.env.example
+ml/data/
