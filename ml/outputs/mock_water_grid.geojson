@@ -1,0 +1,1247 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.47,
+              11.52
+            ],
+            [
+              76.47923,
+              11.52
+            ],
+            [
+              76.47923,
+              11.52904
+            ],
+            [
+              76.47,
+              11.52904
+            ],
+            [
+              76.47,
+              11.52
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "MUD_0401",
+        "reserve": "Mudumalai",
+        "week": "2025-W14",
+        "stress_0_1": 0.82,
+        "days_to_dry": null,
+        "ci_days": null,
+        "n_sources": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.47923,
+              11.52
+            ],
+            [
+              76.48846,
+              11.52
+            ],
+            [
+              76.48846,
+              11.52904
+            ],
+            [
+              76.47923,
+              11.52904
+            ],
+            [
+              76.47923,
+              11.52
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "MUD_0402",
+        "reserve": "Mudumalai",
+        "week": "2025-W14",
+        "stress_0_1": 0.04,
+        "days_to_dry": 55,
+        "ci_days": [
+          42,
+          68
+        ],
+        "n_sources": 3
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.48846,
+              11.52
+            ],
+            [
+              76.49769,
+              11.52
+            ],
+            [
+              76.49769,
+              11.52904
+            ],
+            [
+              76.48846,
+              11.52904
+            ],
+            [
+              76.48846,
+              11.52
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "MUD_0403",
+        "reserve": "Mudumalai",
+        "week": "2025-W14",
+        "stress_0_1": 0.1,
+        "days_to_dry": 52,
+        "ci_days": [
+          39,
+          65
+        ],
+        "n_sources": 4
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.49769,
+              11.52
+            ],
+            [
+              76.50692,
+              11.52
+            ],
+            [
+              76.50692,
+              11.52904
+            ],
+            [
+              76.49769,
+              11.52904
+            ],
+            [
+              76.49769,
+              11.52
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "MUD_0404",
+        "reserve": "Mudumalai",
+        "week": "2025-W14",
+        "stress_0_1": 0.49,
+        "days_to_dry": 33,
+        "ci_days": [
+          25,
+          41
+        ],
+        "n_sources": 5
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.50692,
+              11.52
+            ],
+            [
+              76.51615,
+              11.52
+            ],
+            [
+              76.51615,
+              11.52904
+            ],
+            [
+              76.50692,
+              11.52904
+            ],
+            [
+              76.50692,
+              11.52
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "MUD_0405",
+        "reserve": "Mudumalai",
+        "week": "2025-W14",
+        "stress_0_1": 0.69,
+        "days_to_dry": 19,
+        "ci_days": [
+          15,
+          23
+        ],
+        "n_sources": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.47,
+              11.52904
+            ],
+            [
+              76.47923,
+              11.52904
+            ],
+            [
+              76.47923,
+              11.53809
+            ],
+            [
+              76.47,
+              11.53809
+            ],
+            [
+              76.47,
+              11.52904
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "MUD_0501",
+        "reserve": "Mudumalai",
+        "week": "2025-W14",
+        "stress_0_1": 0.55,
+        "days_to_dry": 30,
+        "ci_days": [
+          23,
+          37
+        ],
+        "n_sources": 4
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.47923,
+              11.52904
+            ],
+            [
+              76.48846,
+              11.52904
+            ],
+            [
+              76.48846,
+              11.53809
+            ],
+            [
+              76.47923,
+              11.53809
+            ],
+            [
+              76.47923,
+              11.52904
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "MUD_0502",
+        "reserve": "Mudumalai",
+        "week": "2025-W14",
+        "stress_0_1": 0.17,
+        "days_to_dry": 51,
+        "ci_days": [
+          39,
+          63
+        ],
+        "n_sources": 4
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.48846,
+              11.52904
+            ],
+            [
+              76.49769,
+              11.52904
+            ],
+            [
+              76.49769,
+              11.53809
+            ],
+            [
+              76.48846,
+              11.53809
+            ],
+            [
+              76.48846,
+              11.52904
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "MUD_0503",
+        "reserve": "Mudumalai",
+        "week": "2025-W14",
+        "stress_0_1": 0.18,
+        "days_to_dry": 48,
+        "ci_days": [
+          36,
+          60
+        ],
+        "n_sources": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.49769,
+              11.52904
+            ],
+            [
+              76.50692,
+              11.52904
+            ],
+            [
+              76.50692,
+              11.53809
+            ],
+            [
+              76.49769,
+              11.53809
+            ],
+            [
+              76.49769,
+              11.52904
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "MUD_0504",
+        "reserve": "Mudumalai",
+        "week": "2025-W14",
+        "stress_0_1": 0.25,
+        "days_to_dry": 44,
+        "ci_days": [
+          33,
+          55
+        ],
+        "n_sources": 5
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.50692,
+              11.52904
+            ],
+            [
+              76.51615,
+              11.52904
+            ],
+            [
+              76.51615,
+              11.53809
+            ],
+            [
+              76.50692,
+              11.53809
+            ],
+            [
+              76.50692,
+              11.52904
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "MUD_0505",
+        "reserve": "Mudumalai",
+        "week": "2025-W14",
+        "stress_0_1": 0.45,
+        "days_to_dry": 31,
+        "ci_days": [
+          24,
+          38
+        ],
+        "n_sources": 4
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.47,
+              11.53809
+            ],
+            [
+              76.47923,
+              11.53809
+            ],
+            [
+              76.47923,
+              11.54713
+            ],
+            [
+              76.47,
+              11.54713
+            ],
+            [
+              76.47,
+              11.53809
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "MUD_0601",
+        "reserve": "Mudumalai",
+        "week": "2025-W14",
+        "stress_0_1": 0.87,
+        "days_to_dry": 7,
+        "ci_days": [
+          5,
+          9
+        ],
+        "n_sources": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.47923,
+              11.53809
+            ],
+            [
+              76.48846,
+              11.53809
+            ],
+            [
+              76.48846,
+              11.54713
+            ],
+            [
+              76.47923,
+              11.54713
+            ],
+            [
+              76.47923,
+              11.53809
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "MUD_0602",
+        "reserve": "Mudumalai",
+        "week": "2025-W14",
+        "stress_0_1": 0.34,
+        "days_to_dry": 38,
+        "ci_days": [
+          29,
+          47
+        ],
+        "n_sources": 4
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.48846,
+              11.53809
+            ],
+            [
+              76.49769,
+              11.53809
+            ],
+            [
+              76.49769,
+              11.54713
+            ],
+            [
+              76.48846,
+              11.54713
+            ],
+            [
+              76.48846,
+              11.53809
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "MUD_0603",
+        "reserve": "Mudumalai",
+        "week": "2025-W14",
+        "stress_0_1": 0.91,
+        "days_to_dry": 3,
+        "ci_days": [
+          1,
+          5
+        ],
+        "n_sources": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.49769,
+              11.53809
+            ],
+            [
+              76.50692,
+              11.53809
+            ],
+            [
+              76.50692,
+              11.54713
+            ],
+            [
+              76.49769,
+              11.54713
+            ],
+            [
+              76.49769,
+              11.53809
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "MUD_0604",
+        "reserve": "Mudumalai",
+        "week": "2025-W14",
+        "stress_0_1": 0.87,
+        "days_to_dry": 6,
+        "ci_days": [
+          4,
+          8
+        ],
+        "n_sources": 5
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              76.50692,
+              11.53809
+            ],
+            [
+              76.51615,
+              11.53809
+            ],
+            [
+              76.51615,
+              11.54713
+            ],
+            [
+              76.50692,
+              11.54713
+            ],
+            [
+              76.50692,
+              11.53809
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "MUD_0605",
+        "reserve": "Mudumalai",
+        "week": "2025-W14",
+        "stress_0_1": 0.97,
+        "days_to_dry": null,
+        "ci_days": null,
+        "n_sources": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.0,
+              11.5
+            ],
+            [
+              77.00923,
+              11.5
+            ],
+            [
+              77.00923,
+              11.50904
+            ],
+            [
+              77.0,
+              11.50904
+            ],
+            [
+              77.0,
+              11.5
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "SAT_0401",
+        "reserve": "Sathyamangalam",
+        "week": "2025-W14",
+        "stress_0_1": 0.9,
+        "days_to_dry": null,
+        "ci_days": null,
+        "n_sources": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.00923,
+              11.5
+            ],
+            [
+              77.01846,
+              11.5
+            ],
+            [
+              77.01846,
+              11.50904
+            ],
+            [
+              77.00923,
+              11.50904
+            ],
+            [
+              77.00923,
+              11.5
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "SAT_0402",
+        "reserve": "Sathyamangalam",
+        "week": "2025-W14",
+        "stress_0_1": 0.25,
+        "days_to_dry": 45,
+        "ci_days": [
+          34,
+          56
+        ],
+        "n_sources": 2
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.01846,
+              11.5
+            ],
+            [
+              77.02769,
+              11.5
+            ],
+            [
+              77.02769,
+              11.50904
+            ],
+            [
+              77.01846,
+              11.50904
+            ],
+            [
+              77.01846,
+              11.5
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "SAT_0403",
+        "reserve": "Sathyamangalam",
+        "week": "2025-W14",
+        "stress_0_1": 0.84,
+        "days_to_dry": 11,
+        "ci_days": [
+          9,
+          13
+        ],
+        "n_sources": 4
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.02769,
+              11.5
+            ],
+            [
+              77.03692,
+              11.5
+            ],
+            [
+              77.03692,
+              11.50904
+            ],
+            [
+              77.02769,
+              11.50904
+            ],
+            [
+              77.02769,
+              11.5
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "SAT_0404",
+        "reserve": "Sathyamangalam",
+        "week": "2025-W14",
+        "stress_0_1": 0.35,
+        "days_to_dry": 39,
+        "ci_days": [
+          30,
+          48
+        ],
+        "n_sources": 4
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.03692,
+              11.5
+            ],
+            [
+              77.04614,
+              11.5
+            ],
+            [
+              77.04614,
+              11.50904
+            ],
+            [
+              77.03692,
+              11.50904
+            ],
+            [
+              77.03692,
+              11.5
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "SAT_0405",
+        "reserve": "Sathyamangalam",
+        "week": "2025-W14",
+        "stress_0_1": 0.09,
+        "days_to_dry": 54,
+        "ci_days": [
+          41,
+          67
+        ],
+        "n_sources": 3
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.0,
+              11.50904
+            ],
+            [
+              77.00923,
+              11.50904
+            ],
+            [
+              77.00923,
+              11.51809
+            ],
+            [
+              77.0,
+              11.51809
+            ],
+            [
+              77.0,
+              11.50904
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "SAT_0501",
+        "reserve": "Sathyamangalam",
+        "week": "2025-W14",
+        "stress_0_1": 0.82,
+        "days_to_dry": null,
+        "ci_days": null,
+        "n_sources": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.00923,
+              11.50904
+            ],
+            [
+              77.01846,
+              11.50904
+            ],
+            [
+              77.01846,
+              11.51809
+            ],
+            [
+              77.00923,
+              11.51809
+            ],
+            [
+              77.00923,
+              11.50904
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "SAT_0502",
+        "reserve": "Sathyamangalam",
+        "week": "2025-W14",
+        "stress_0_1": 0.58,
+        "days_to_dry": 25,
+        "ci_days": [
+          19,
+          31
+        ],
+        "n_sources": 3
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.01846,
+              11.50904
+            ],
+            [
+              77.02769,
+              11.50904
+            ],
+            [
+              77.02769,
+              11.51809
+            ],
+            [
+              77.01846,
+              11.51809
+            ],
+            [
+              77.01846,
+              11.50904
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "SAT_0503",
+        "reserve": "Sathyamangalam",
+        "week": "2025-W14",
+        "stress_0_1": 0.06,
+        "days_to_dry": 58,
+        "ci_days": [
+          44,
+          72
+        ],
+        "n_sources": 3
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.02769,
+              11.50904
+            ],
+            [
+              77.03692,
+              11.50904
+            ],
+            [
+              77.03692,
+              11.51809
+            ],
+            [
+              77.02769,
+              11.51809
+            ],
+            [
+              77.02769,
+              11.50904
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "SAT_0504",
+        "reserve": "Sathyamangalam",
+        "week": "2025-W14",
+        "stress_0_1": 0.32,
+        "days_to_dry": 44,
+        "ci_days": [
+          33,
+          55
+        ],
+        "n_sources": 5
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.03692,
+              11.50904
+            ],
+            [
+              77.04615,
+              11.50904
+            ],
+            [
+              77.04615,
+              11.51809
+            ],
+            [
+              77.03692,
+              11.51809
+            ],
+            [
+              77.03692,
+              11.50904
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "SAT_0505",
+        "reserve": "Sathyamangalam",
+        "week": "2025-W14",
+        "stress_0_1": 0.81,
+        "days_to_dry": null,
+        "ci_days": null,
+        "n_sources": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.0,
+              11.51809
+            ],
+            [
+              77.00923,
+              11.51809
+            ],
+            [
+              77.00923,
+              11.52713
+            ],
+            [
+              77.0,
+              11.52713
+            ],
+            [
+              77.0,
+              11.51809
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "SAT_0601",
+        "reserve": "Sathyamangalam",
+        "week": "2025-W14",
+        "stress_0_1": 0.63,
+        "days_to_dry": 24,
+        "ci_days": [
+          18,
+          30
+        ],
+        "n_sources": 5
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.00923,
+              11.51809
+            ],
+            [
+              77.01846,
+              11.51809
+            ],
+            [
+              77.01846,
+              11.52713
+            ],
+            [
+              77.00923,
+              11.52713
+            ],
+            [
+              77.00923,
+              11.51809
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "SAT_0602",
+        "reserve": "Sathyamangalam",
+        "week": "2025-W14",
+        "stress_0_1": 0.85,
+        "days_to_dry": null,
+        "ci_days": null,
+        "n_sources": 0
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.01846,
+              11.51809
+            ],
+            [
+              77.02769,
+              11.51809
+            ],
+            [
+              77.02769,
+              11.52713
+            ],
+            [
+              77.01846,
+              11.52713
+            ],
+            [
+              77.01846,
+              11.51809
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "SAT_0603",
+        "reserve": "Sathyamangalam",
+        "week": "2025-W14",
+        "stress_0_1": 0.38,
+        "days_to_dry": 37,
+        "ci_days": [
+          28,
+          46
+        ],
+        "n_sources": 1
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.02769,
+              11.51809
+            ],
+            [
+              77.03692,
+              11.51809
+            ],
+            [
+              77.03692,
+              11.52713
+            ],
+            [
+              77.02769,
+              11.52713
+            ],
+            [
+              77.02769,
+              11.51809
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "SAT_0604",
+        "reserve": "Sathyamangalam",
+        "week": "2025-W14",
+        "stress_0_1": 0.74,
+        "days_to_dry": 14,
+        "ci_days": [
+          11,
+          17
+        ],
+        "n_sources": 3
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              77.03692,
+              11.51809
+            ],
+            [
+              77.04615,
+              11.51809
+            ],
+            [
+              77.04615,
+              11.52713
+            ],
+            [
+              77.03692,
+              11.52713
+            ],
+            [
+              77.03692,
+              11.51809
+            ]
+          ]
+        ]
+      },
+      "properties": {
+        "cell_id": "SAT_0605",
+        "reserve": "Sathyamangalam",
+        "week": "2025-W14",
+        "stress_0_1": 0.08,
+        "days_to_dry": 58,
+        "ci_days": [
+          44,
+          72
+        ],
+        "n_sources": 1
+      }
+    }
+  ]
+}

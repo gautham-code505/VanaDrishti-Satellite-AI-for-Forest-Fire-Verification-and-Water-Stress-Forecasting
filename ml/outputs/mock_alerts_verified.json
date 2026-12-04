@@ -1,0 +1,342 @@
+[
+  {
+    "id": "FIRMS_20250201_0004",
+    "lat": 11.539,
+    "lng": 77.335,
+    "date": "2025-02-01",
+    "reserve": "Sathyamangalam",
+    "source": "VIIRS",
+    "p_fire": 0.75,
+    "ci_low": 0.68,
+    "ci_high": 0.82,
+    "label": "verified",
+    "top_reasons": [
+      "Burn scar seen in Sentinel-2",
+      "Inside forest, far from farmland",
+      "Several days without rain"
+    ]
+  },
+  {
+    "id": "FIRMS_20250208_0011",
+    "lat": 11.528,
+    "lng": 76.68,
+    "date": "2025-02-08",
+    "reserve": "Mudumalai",
+    "source": "VIIRS",
+    "p_fire": 0.26,
+    "ci_low": 0.21,
+    "ci_high": 0.31,
+    "label": "likely_false",
+    "top_reasons": [
+      "Matches seasonal farm burning",
+      "No burn scar in Sentinel-2",
+      "Low fire radiative power"
+    ]
+  },
+  {
+    "id": "FIRMS_20250211_0008",
+    "lat": 11.659,
+    "lng": 77.128,
+    "date": "2025-02-11",
+    "reserve": "Sathyamangalam",
+    "source": "VIIRS",
+    "p_fire": 0.84,
+    "ci_low": 0.7,
+    "ci_high": 0.98,
+    "label": "verified",
+    "top_reasons": [
+      "Burn scar seen in Sentinel-2",
+      "Inside forest, far from farmland",
+      "Repeated detections nearby"
+    ]
+  },
+  {
+    "id": "FIRMS_20250219_0013",
+    "lat": 11.59,
+    "lng": 76.676,
+    "date": "2025-02-19",
+    "reserve": "Mudumalai",
+    "source": "VIIRS",
+    "p_fire": 0.29,
+    "ci_low": 0.22,
+    "ci_high": 0.36,
+    "label": "likely_false",
+    "top_reasons": [
+      "Near village or road",
+      "Matches seasonal farm burning",
+      "No burn scar in Sentinel-2"
+    ]
+  },
+  {
+    "id": "FIRMS_20250220_0015",
+    "lat": 11.566,
+    "lng": 76.699,
+    "date": "2025-02-20",
+    "reserve": "Mudumalai",
+    "source": "VIIRS",
+    "p_fire": 0.63,
+    "ci_low": 0.5,
+    "ci_high": 0.76,
+    "label": "uncertain",
+    "top_reasons": [
+      "Mixed land cover",
+      "Near forest edge",
+      "Moderate fire radiative power"
+    ]
+  },
+  {
+    "id": "FIRMS_20250316_0005",
+    "lat": 11.552,
+    "lng": 76.48,
+    "date": "2025-03-16",
+    "reserve": "Mudumalai",
+    "source": "VIIRS",
+    "p_fire": 0.14,
+    "ci_low": 0.05,
+    "ci_high": 0.23,
+    "label": "likely_false",
+    "top_reasons": [
+      "Matches seasonal farm burning",
+      "Near village or road",
+      "No burn scar in Sentinel-2"
+    ]
+  },
+  {
+    "id": "FIRMS_20250319_0020",
+    "lat": 11.56,
+    "lng": 77.199,
+    "date": "2025-03-19",
+    "reserve": "Sathyamangalam",
+    "source": "VIIRS",
+    "p_fire": 0.86,
+    "ci_low": 0.73,
+    "ci_high": 0.99,
+    "label": "verified",
+    "top_reasons": [
+      "Inside forest, far from farmland",
+      "Dry fuel (low NDMI)",
+      "High fire radiative power"
+    ]
+  },
+  {
+    "id": "FIRMS_20250320_0009",
+    "lat": 11.607,
+    "lng": 76.508,
+    "date": "2025-03-20",
+    "reserve": "Mudumalai",
+    "source": "VIIRS",
+    "p_fire": 0.38,
+    "ci_low": 0.26,
+    "ci_high": 0.5,
+    "label": "uncertain",
+    "top_reasons": [
+      "Near forest edge",
+      "Moderate fire radiative power",
+      "Single detection only"
+    ]
+  },
+  {
+    "id": "FIRMS_20250321_0010",
+    "lat": 11.581,
+    "lng": 77.269,
+    "date": "2025-03-21",
+    "reserve": "Sathyamangalam",
+    "source": "VIIRS",
+    "p_fire": 0.3,
+    "ci_low": 0.16,
+    "ci_high": 0.44,
+    "label": "uncertain",
+    "top_reasons": [
+      "Cloud cover in last Sentinel-2 image",
+      "Moderate fire radiative power",
+      "Single detection only"
+    ]
+  },
+  {
+    "id": "FIRMS_20250324_0014",
+    "lat": 11.689,
+    "lng": 77.301,
+    "date": "2025-03-24",
+    "reserve": "Sathyamangalam",
+    "source": "VIIRS",
+    "p_fire": 0.38,
+    "ci_low": 0.23,
+    "ci_high": 0.53,
+    "label": "uncertain",
+    "top_reasons": [
+      "Moderate fire radiative power",
+      "Mixed land cover",
+      "Near forest edge"
+    ]
+  },
+  {
+    "id": "FIRMS_20250331_0006",
+    "lat": 11.573,
+    "lng": 77.22,
+    "date": "2025-03-31",
+    "reserve": "Sathyamangalam",
+    "source": "VIIRS",
+    "p_fire": 0.54,
+    "ci_low": 0.39,
+    "ci_high": 0.69,
+    "label": "uncertain",
+    "top_reasons": [
+      "Mixed land cover",
+      "Near forest edge",
+      "Single detection only"
+    ]
+  },
+  {
+    "id": "FIRMS_20250409_0016",
+    "lat": 11.721,
+    "lng": 77.263,
+    "date": "2025-04-09",
+    "reserve": "Sathyamangalam",
+    "source": "VIIRS",
+    "p_fire": 0.28,
+    "ci_low": 0.17,
+    "ci_high": 0.39,
+    "label": "likely_false",
+    "top_reasons": [
+      "Close to cropland",
+      "Near village or road",
+      "Matches seasonal farm burning"
+    ]
+  },
+  {
+    "id": "FIRMS_20250411_0002",
+    "lat": 11.558,
+    "lng": 77.211,
+    "date": "2025-04-11",
+    "reserve": "Sathyamangalam",
+    "source": "VIIRS",
+    "p_fire": 0.13,
+    "ci_low": 0.04,
+    "ci_high": 0.22,
+    "label": "likely_false",
+    "top_reasons": [
+      "Close to cropland",
+      "Near village or road",
+      "No burn scar in Sentinel-2"
+    ]
+  },
+  {
+    "id": "FIRMS_20250413_0003",
+    "lat": 11.574,
+    "lng": 76.534,
+    "date": "2025-04-13",
+    "reserve": "Mudumalai",
+    "source": "VIIRS",
+    "p_fire": 0.23,
+    "ci_low": 0.12,
+    "ci_high": 0.34,
+    "label": "likely_false",
+    "top_reasons": [
+      "Near village or road",
+      "No burn scar in Sentinel-2",
+      "Close to cropland"
+    ]
+  },
+  {
+    "id": "FIRMS_20250414_0012",
+    "lat": 11.721,
+    "lng": 77.225,
+    "date": "2025-04-14",
+    "reserve": "Sathyamangalam",
+    "source": "VIIRS",
+    "p_fire": 0.86,
+    "ci_low": 0.78,
+    "ci_high": 0.94,
+    "label": "verified",
+    "top_reasons": [
+      "Repeated detections nearby",
+      "Burn scar seen in Sentinel-2",
+      "Several days without rain"
+    ]
+  },
+  {
+    "id": "FIRMS_20250419_0019",
+    "lat": 11.559,
+    "lng": 76.474,
+    "date": "2025-04-19",
+    "reserve": "Mudumalai",
+    "source": "VIIRS",
+    "p_fire": 0.23,
+    "ci_low": 0.14,
+    "ci_high": 0.32,
+    "label": "likely_false",
+    "top_reasons": [
+      "Low fire radiative power",
+      "Close to cropland",
+      "Matches seasonal farm burning"
+    ]
+  },
+  {
+    "id": "FIRMS_20250423_0001",
+    "lat": 11.608,
+    "lng": 76.626,
+    "date": "2025-04-23",
+    "reserve": "Mudumalai",
+    "source": "VIIRS",
+    "p_fire": 0.15,
+    "ci_low": 0.03,
+    "ci_high": 0.27,
+    "label": "likely_false",
+    "top_reasons": [
+      "Low fire radiative power",
+      "Near village or road",
+      "Close to cropland"
+    ]
+  },
+  {
+    "id": "FIRMS_20250504_0018",
+    "lat": 11.575,
+    "lng": 77.224,
+    "date": "2025-05-04",
+    "reserve": "Sathyamangalam",
+    "source": "VIIRS",
+    "p_fire": 0.29,
+    "ci_low": 0.19,
+    "ci_high": 0.39,
+    "label": "likely_false",
+    "top_reasons": [
+      "Low fire radiative power",
+      "Close to cropland",
+      "Matches seasonal farm burning"
+    ]
+  },
+  {
+    "id": "FIRMS_20250510_0017",
+    "lat": 11.52,
+    "lng": 76.636,
+    "date": "2025-05-10",
+    "reserve": "Mudumalai",
+    "source": "VIIRS",
+    "p_fire": 0.64,
+    "ci_low": 0.58,
+    "ci_high": 0.7,
+    "label": "uncertain",
+    "top_reasons": [
+      "Mixed land cover",
+      "Moderate fire radiative power",
+      "Cloud cover in last Sentinel-2 image"
+    ]
+  },
+  {
+    "id": "FIRMS_20250522_0007",
+    "lat": 11.547,
+    "lng": 76.537,
+    "date": "2025-05-22",
+    "reserve": "Mudumalai",
+    "source": "VIIRS",
+    "p_fire": 0.38,
+    "ci_low": 0.31,
+    "ci_high": 0.45,
+    "label": "uncertain",
+    "top_reasons": [
+      "Near forest edge",
+      "Cloud cover in last Sentinel-2 image",
+      "Single detection only"
+    ]
+  }
+]

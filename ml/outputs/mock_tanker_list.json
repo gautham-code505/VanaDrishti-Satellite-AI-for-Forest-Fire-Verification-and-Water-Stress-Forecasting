@@ -1,0 +1,72 @@
+[
+  {
+    "rank": 1,
+    "cell_id": "MUD_0603",
+    "reserve": "Mudumalai",
+    "days_to_dry": 3,
+    "stress_0_1": 0.91
+  },
+  {
+    "rank": 2,
+    "cell_id": "MUD_0604",
+    "reserve": "Mudumalai",
+    "days_to_dry": 6,
+    "stress_0_1": 0.87
+  },
+  {
+    "rank": 3,
+    "cell_id": "MUD_0601",
+    "reserve": "Mudumalai",
+    "days_to_dry": 7,
+    "stress_0_1": 0.87
+  },
+  {
+    "rank": 4,
+    "cell_id": "SAT_0403",
+    "reserve": "Sathyamangalam",
+    "days_to_dry": 11,
+    "stress_0_1": 0.84
+  },
+  {
+    "rank": 5,
+    "cell_id": "SAT_0604",
+    "reserve": "Sathyamangalam",
+    "days_to_dry": 14,
+    "stress_0_1": 0.74
+  },
+  {
+    "rank": 6,
+    "cell_id": "MUD_0405",
+    "reserve": "Mudumalai",
+    "days_to_dry": 19,
+    "stress_0_1": 0.69
+  },
+  {
+    "rank": 7,
+    "cell_id": "SAT_0601",
+    "reserve": "Sathyamangalam",
+    "days_to_dry": 24,
+    "stress_0_1": 0.63
+  },
+  {
+    "rank": 8,
+    "cell_id": "SAT_0502",
+    "reserve": "Sathyamangalam",
+    "days_to_dry": 25,
+    "stress_0_1": 0.58
+  },
+  {
+    "rank": 9,
+    "cell_id": "MUD_0501",
+    "reserve": "Mudumalai",
+    "days_to_dry": 30,
+    "stress_0_1": 0.55
+  },
+  {
+    "rank": 10,
+    "cell_id": "MUD_0505",
+    "reserve": "Mudumalai",
+    "days_to_dry": 31,
+    "stress_0_1": 0.45
+  }
+]
