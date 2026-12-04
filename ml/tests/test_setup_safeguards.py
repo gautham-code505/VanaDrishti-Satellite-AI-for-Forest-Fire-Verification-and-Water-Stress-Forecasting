@@ -22,7 +22,7 @@ def test_placeholder_or_missing_project_is_rejected(raw):
         clean_project_id(raw)
 
 
-@pytest.mark.parametrize("raw", ["My Project", "ab", "1vanadrishti", "vanadrishti_123"])
+@pytest.mark.parametrize("raw", ["My First Project", "ab", "1vanadrishti", "vanadrishti_123"])
 def test_invalid_project_id_is_rejected(raw):
     with pytest.raises(SetupError):
         clean_project_id(raw)
@@ -30,6 +30,11 @@ def test_invalid_project_id_is_rejected(raw):
 
 def test_project_id_is_cleaned():
     assert clean_project_id('  "vanadrishti-123456" ') == "vanadrishti-123456"
+
+
+def test_long_auto_created_project_id_is_accepted():
+    pid = "project-2472fc6b-3974-4a38-b56d-0123456789ab"  # new-style project-<uuid> id
+    assert clean_project_id(pid) == pid
 
 
 def test_init_ee_translates_not_found(monkeypatch):

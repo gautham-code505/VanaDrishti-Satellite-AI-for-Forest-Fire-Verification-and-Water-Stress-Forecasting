@@ -5,8 +5,9 @@ from __future__ import annotations
 import re
 
 REGISTER_URL = "https://code.earthengine.google.com/register"
-# Google Cloud project ids: 6–30 chars, lowercase letters, digits, hyphens; start with a letter.
-PROJECT_RE = re.compile(r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
+# Google Cloud project ids: lowercase letters, digits, hyphens, starting with a letter. Classic ids are
+# 6–30 chars; newer auto-created ones look like project-<uuid>, so allow up to 63 to never block a real id.
+PROJECT_RE = re.compile(r"^[a-z][a-z0-9-]{4,61}[a-z0-9]$")
 PLACEHOLDER_HINTS = ("your", "gcp_project", "<", ">", "project-id", "project_id")
 
 
@@ -32,8 +33,8 @@ def clean_project_id(project: str | None) -> str:
         )
     if not PROJECT_RE.match(pid):
         raise SetupError(
-            f"'{pid}' is not a valid Google Cloud project id: use 6–30 lowercase letters, digits or hyphens, "
-            "starting with a letter (the id, not the display name)."
+            f"'{pid}' is not a valid Google Cloud project id: use lowercase letters, digits or hyphens, "
+            "starting with a letter: the project ID, not the display name such as 'My First Project'."
         )
     return pid
 
