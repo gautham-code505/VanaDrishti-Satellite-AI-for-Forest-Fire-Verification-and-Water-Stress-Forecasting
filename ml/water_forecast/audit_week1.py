@@ -45,6 +45,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 
+from common.reserves import RESERVES, ReserveSpec, reserve_geometry
+
 # --- Parameters -------------------------------------------------------------
 
 YEARS = list(range(2018, 2026))  # 2018–2025 inclusive
@@ -66,25 +68,7 @@ DRY_RUN_SEED = 42
 S2_SR = "COPERNICUS/S2_SR_HARMONIZED"
 CLOUD_SCORE_PLUS = "GOOGLE/CLOUD_SCORE_PLUS/V1/S2_HARMONIZED"
 COPERNICUS_DEM = "COPERNICUS/DEM/GLO30"
-WDPA = "WCMC/WDPA/current/polygons"
 
-
-@dataclass(frozen=True)
-class ReserveSpec:
-    name: str
-    wdpa_name_patterns: tuple[str, ...]
-    state_code: str  # WDPA SUB_LOC, e.g. "IN-TN"
-
-
-RESERVES: dict[str, ReserveSpec] = {
-    "Mudumalai": ReserveSpec("Mudumalai", ("Mudumalai",), "IN-TN"),
-    "Sathyamangalam": ReserveSpec("Sathyamangalam", ("Sathyamangalam",), "IN-TN"),
-    # Anamalai Tiger Reserve = Indira Gandhi WLS / NP in WDPA naming.
-    "Anamalai": ReserveSpec("Anamalai", ("Anamalai", "Annamalai", "Indira Gandhi"), "IN-TN"),
-    "Bandipur": ReserveSpec("Bandipur", ("Bandipur",), "IN-KA"),
-    # Nagarhole is gazetted as Rajiv Gandhi National Park.
-    "Nagarhole": ReserveSpec("Nagarhole", ("Nagarhole", "Rajiv Gandhi"), "IN-KA"),
-}
 
 CSV_FIELDS = [
     "reserve",
@@ -256,29 +240,6 @@ def _ee():
     import ee  # imported lazily so the pure functions above test without it
 
     return ee
-
-
-def reserve_geometry(spec: ReserveSpec, boundaries_asset: str | None):
-    """Dissolved boundary geometry for a reserve, plus the matched names."""
-    ee = _ee()
-    if boundaries_asset:
-        fc = ee.FeatureCollection(boundaries_asset).filter(ee.Filter.eq("reserve", spec.name))
-        names = [spec.name]
-    else:
-        name_filter = ee.Filter.Or(*[ee.Filter.stringContains("NAME", p) for p in spec.wdpa_name_patterns])
-        fc = (
-            ee.FeatureCollection(WDPA)
-            .filter(ee.Filter.eq("ISO3", "IND"))
-            .filter(ee.Filter.eq("SUB_LOC", spec.state_code))
-            .filter(name_filter)
-        )
-        names = sorted(set(fc.aggregate_array("NAME").getInfo()))
-    if fc.size().getInfo() == 0:
-        raise RuntimeError(
-            f"No boundary polygons matched {spec.name!r}. "
-            "Check the WDPA name patterns or pass --boundaries."
-        )
-    return fc.geometry().dissolve(maxError=10), names
 
 
 def _monthly_water(region, year: int, month: int):
