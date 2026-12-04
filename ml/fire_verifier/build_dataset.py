@@ -39,6 +39,10 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Iterable, Sequence
 
+if __package__ in (None, ""):  # run by file path, e.g. python ml\fire_verifier\build_dataset.py: make ml/ importable
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from common.ee_init import init_ee
 from common.reserves import RESERVES, reserve_geometry
 from fire_verifier.load_firms import OUT_CSV as ALERTS_CSV
 from fire_verifier.load_firms import dedupe_and_number, read_alerts, synthetic_alerts
@@ -349,8 +353,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if not args.alerts.exists():
             parser.error(f"{args.alerts} not found: run  python -m fire_verifier.load_firms  first")
         alerts = read_alerts(args.alerts)
-        ee = _ee()
-        ee.Initialize(project=args.project) if args.project else ee.Initialize()
+        ee = init_ee(args.project)
         reserves = assign_reserves(alerts, args.boundaries)
         print(f"{len(reserves)} of {len(alerts)} alerts fall inside the five reserves", file=sys.stderr)
 

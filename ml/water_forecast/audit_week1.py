@@ -45,6 +45,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 
+if __package__ in (None, ""):  # run by file path, e.g. python ml\water_forecast\audit_week1.py: make ml/ importable
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from common.ee_init import init_ee
 from common.reserves import RESERVES, ReserveSpec, reserve_geometry
 
 # --- Parameters -------------------------------------------------------------
@@ -340,8 +344,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         rng = random.Random(DRY_RUN_SEED)
         summaries = [dry_run_summary(RESERVES[name], rng) for name in args.reserves]
     else:
-        ee = _ee()
-        ee.Initialize(project=args.project) if args.project else ee.Initialize()
+        ee = init_ee(args.project)
         if args.check:
             for name in args.reserves:
                 _, names = reserve_geometry(RESERVES[name], args.boundaries)

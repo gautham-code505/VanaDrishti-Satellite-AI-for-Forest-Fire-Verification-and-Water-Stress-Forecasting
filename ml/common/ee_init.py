@@ -1,0 +1,60 @@
+"""Start Earth Engine with clear messages instead of long tracebacks for the usual setup mistakes."""
+
+from __future__ import annotations
+
+import re
+
+REGISTER_URL = "https://code.earthengine.google.com/register"
+# Google Cloud project ids: 6–30 chars, lowercase letters, digits, hyphens; start with a letter.
+PROJECT_RE = re.compile(r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
+PLACEHOLDER_HINTS = ("your", "gcp_project", "<", ">", "project-id", "project_id")
+
+
+class SetupError(SystemExit):
+    """Exit with a readable message (no traceback)."""
+
+    def __init__(self, message: str):
+        super().__init__(f"\nSETUP PROBLEM: {message}\n")
+
+
+def clean_project_id(project: str | None) -> str:
+    """Strip spaces/quotes and reject placeholders or impossible ids before calling Earth Engine."""
+    if project is None or not project.strip().strip("'\""):
+        raise SetupError(
+            "no Google Cloud project given. Pass --project <your-project-id> (or set EE_PROJECT).\n"
+            f"No project yet? Register one for non-commercial Earth Engine use: {REGISTER_URL}"
+        )
+    pid = project.strip().strip("'\"").strip()
+    if any(h in pid.lower() for h in PLACEHOLDER_HINTS):
+        raise SetupError(
+            f"'{pid}' is the placeholder from the instructions, not a real project id.\n"
+            f"Use your own id, e.g. vanadrishti-123456 (find it at {REGISTER_URL} or console.cloud.google.com)."
+        )
+    if not PROJECT_RE.match(pid):
+        raise SetupError(
+            f"'{pid}' is not a valid Google Cloud project id: use 6–30 lowercase letters, digits or hyphens, "
+            "starting with a letter (the id, not the display name)."
+        )
+    return pid
+
+
+def init_ee(project: str | None):
+    """Initialise Earth Engine for `project` and return the ee module."""
+    pid = clean_project_id(project)
+    import ee
+
+    try:
+        ee.Initialize(project=pid)
+    except Exception as err:  # translate the common failures into one actionable line
+        text = str(err)
+        low = text.lower()
+        if "not found or deleted" in low or "project" in low and "not found" in low:
+            raise SetupError(f"Google Cloud project '{pid}' does not exist or you have no access. Check the id at {REGISTER_URL}.") from None
+        if "not registered" in low or "earth engine api has not been used" in low or "not been enabled" in low:
+            raise SetupError(f"project '{pid}' is not registered for Earth Engine yet. Register it at {REGISTER_URL}.") from None
+        if "credentials" in low or "authenticate" in low or "auth" in low and "token" in low:
+            raise SetupError("Earth Engine sign-in missing or expired. Run:  earthengine authenticate") from None
+        if "permission" in low or "403" in low:
+            raise SetupError(f"your Google account has no permission on project '{pid}'. Ask the project owner to add you.") from None
+        raise
+    return ee

@@ -37,6 +37,10 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Iterable, Sequence
 
+if __package__ in (None, ""):  # run by file path, e.g. python ml\water_forecast\build_cells.py: make ml/ importable
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from common.ee_init import init_ee
 from common.reserves import RESERVES, reserve_geometry
 
 ML_DIR = Path(__file__).resolve().parents[1]
@@ -384,8 +388,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     failed = 0
 
     if not args.dry_run:
-        ee = _ee()
-        ee.Initialize(project=args.project) if args.project else ee.Initialize()
+        ee = init_ee(args.project)
 
     def run(step: str, func) -> int:
         try:

@@ -23,6 +23,7 @@ import csv
 import io
 import os
 import random
+import re
 import sys
 import time
 import urllib.request
@@ -30,6 +31,9 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Iterable, Iterator, Sequence
+
+if __package__ in (None, ""):  # run by file path, e.g. python ml\fire_verifier\load_firms.py: make ml/ importable
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from common.reserves import STUDY_BBOX, in_study_bbox
 
@@ -51,6 +55,30 @@ FIELDS = [
     "frp", "bright_ti4", "bright_ti5", "scan", "track", "confidence", "daynight",
 ]
 CONFIDENCE_CODES = {"l": "low", "n": "nominal", "h": "high", "low": "low", "nominal": "nominal", "high": "high"}
+
+
+MAX_CONSECUTIVE_FAILURES = 5
+MAP_KEY_RE = re.compile(r"^[0-9a-fA-F]{32}$")
+
+
+def clean_map_key(raw: str | None) -> str:
+    """Strip spaces/quotes around a FIRMS MAP_KEY and check its shape. Never echoes the key."""
+    if not raw or not raw.strip().strip("'\"").strip():
+        raise ValueError("set FIRMS_MAP_KEY (free key: https://firms.modaps.eosdis.nasa.gov/api/map_key/) or use --csv")
+    key = raw.strip().strip("'\"").strip()
+    if key.upper() in ("YOUR_KEY", "<KEY>", "PASTE_KEY_WITH_NO_SPACES"):
+        raise ValueError("FIRMS_MAP_KEY is still the placeholder from the instructions: paste your real key")
+    if not MAP_KEY_RE.match(key):
+        raise ValueError(
+            f"FIRMS_MAP_KEY does not look like a MAP_KEY (expected 32 letters/digits, got {len(key)} characters). "
+            "Copy it again from the FIRMS e-mail, with nothing before or after it."
+        )
+    return key
+
+
+def redact(text: str, key: str) -> str:
+    """Remove the key from any message before printing it (error text can contain the URL)."""
+    return text.replace(key, "<MAP_KEY>") if key else text
 
 
 @dataclass(frozen=True)
@@ -220,16 +248,28 @@ def main(argv: Sequence[str] | None = None) -> int:
         for path in args.csv:
             alerts += parse_rows(path.read_text(encoding="utf-8"), source_from_filename(path))
     else:
-        key = os.environ.get("FIRMS_MAP_KEY")
-        if not key:
-            parser.error("set FIRMS_MAP_KEY (free key: https://firms.modaps.eosdis.nasa.gov/api/map_key/) or use --csv")
+        try:
+            key = clean_map_key(os.environ.get("FIRMS_MAP_KEY"))
+        except ValueError as err:
+            parser.error(str(err))
         windows = list(date_windows(args.years))
+        streak = 0
         for source in args.sources:
             for i, (start, days) in enumerate(windows, 1):
                 try:
                     alerts += parse_rows(fetch_window(key, source, start, days), source)
+                    streak = 0
                 except Exception as err:  # keep going; the cache makes a re-run resume here
-                    print(f"[{source} {start}] failed: {str(err)[:120]}", file=sys.stderr)
+                    streak += 1
+                    print(f"[{source} {start}] failed: {redact(str(err), key)[:160]}", file=sys.stderr)
+                    if streak >= MAX_CONSECUTIVE_FAILURES:
+                        print(
+                            f"Stopped: {streak} requests failed in a row, so something is wrong with the key, the network "
+                            "or the FIRMS service (see the message above). Fix it and re-run; finished windows are cached. "
+                            f"{args.out} was not changed.",
+                            file=sys.stderr,
+                        )
+                        return 1
                 if i % 20 == 0:
                     print(f"[{source}] {i}/{len(windows)} windows, {len(alerts)} alerts so far", file=sys.stderr)
 
