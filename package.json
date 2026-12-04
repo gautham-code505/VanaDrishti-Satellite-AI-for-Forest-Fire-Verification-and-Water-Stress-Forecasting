@@ -1,0 +1,12 @@
+{
+  "name": "vanadrishti",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "test": "npm --prefix frontend run test"
+  },
+  "engines": { "node": ">=20" }
+}
+

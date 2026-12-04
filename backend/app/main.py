@@ -1,0 +1,214 @@
+import logging
+from datetime import datetime, timezone
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from backend.app.core.database import Base, engine, SessionLocal
+from backend.app.models import models
+from backend.app.api import incidents, patrols
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+# Build database tables
+logger.info("Initializing database tables...")
+try:
+    Base.metadata.create_all(bind=engine)
+    logger.info("Database tables built successfully.")
+except Exception as e:
+    logger.error(f"Error creating database tables: {e}")
+
+from contextlib import asynccontextmanager
+
+def seed_database():
+    """
+    Seeds mock incidents and dispatch units if tables are empty,
+    guaranteeing seamless initialization and backward-compatibility.
+    """
+    db = SessionLocal()
+    try:
+        # 1. Seed Incidents
+        incident_count = db.query(models.Incident).count()
+        if incident_count == 0:
+            logger.info("Database empty. Seeding mock incidents...")
+            # Western Ghats dry-season demo incidents (Nilgiri Biosphere Reserve).
+            # Coordinates are rounded to 0.01° (~1 km). The water-stress incident is
+            # placed at its 1 km cell, never at the water source (see CLAUDE.md).
+            # Risk scores equal the rule-engine baseline for the telemetry given.
+            mock_incidents = [
+                models.Incident(
+                    id="INC-2026-0891",
+                    codeName="MUD-MASINAGUDI-FIRE",
+                    title="Masinagudi Buffer Ground Fire in Lantana Scrub",
+                    severity="CRITICAL",
+                    status="ACTIVE",
+                    timestamp="2026-03-18T08:45:00Z",
+                    lat=11.56,
+                    lng=76.66,
+                    sector="Mudumalai TR - Masinagudi Range - Dry Thorn Scrub & Lantana",
+                    altitudeMeters=880,
+                    tempCelsius=36.8,
+                    humidityPercent=14.0,
+                    windSpeedKmh=32.0,
+                    windDirection="ENE",
+                    droughtIndex=780,
+                    affectedAreaHectares=62.0,
+                    dispatchedUnitsCount=4,
+
+                    riskScorePercent=68,
+                    confidenceScore=0.92,
+                    primaryFactor="Coinciding extreme heat, critically low fuel moisture, high winds, drought stress",
+                    spreadVector="South-Westward spread potential along local wind corridor (ENE direction)",
+                    recommendedAction="Cut a 5 m fire line along the Masinagudi–Moyar road edge and post a watcher crew on the downwind slope.",
+                    aiExplanation="VIIRS detected two adjacent hotspots in dense lantana thickets. Late-March pre-monsoon heat, 14% humidity and gusting easterly winds favour fast surface spread toward the elephant corridor on the Sigur plateau."
+                ),
+                models.Incident(
+                    id="INC-2026-0892",
+                    codeName="MUD-KARGUDI-SMOULDER",
+                    title="Kargudi Range Leaf-Litter Fire in Dry Deciduous Forest",
+                    severity="WARNING",
+                    status="DISPATCHED",
+                    timestamp="2026-03-18T07:20:00Z",
+                    lat=11.58,
+                    lng=76.55,
+                    sector="Mudumalai TR - Kargudi Range - Dry Deciduous Teak with Bamboo Brush",
+                    altitudeMeters=960,
+                    tempCelsius=33.8,
+                    humidityPercent=24.0,
+                    windSpeedKmh=18.0,
+                    windDirection="NE",
+                    droughtIndex=610,
+                    affectedAreaHectares=12.0,
+                    dispatchedUnitsCount=2,
+
+                    riskScorePercent=53,
+                    confidenceScore=0.88,
+                    primaryFactor="Coinciding extreme heat, drought stress",
+                    spreadVector="South-Westward spread potential",
+                    recommendedAction="Dispatch the Kargudi anti-poaching watcher team with leaf blowers and beaters to contain the litter fire.",
+                    aiExplanation="A low-intensity surface fire is creeping through dry teak leaf litter and dead bamboo. Moderate winds limit spread, but drying bamboo brush could carry it into the crown if it reaches the stream-side clumps."
+                ),
+                models.Incident(
+                    id="INC-2026-0893",
+                    codeName="SATHY-DHIMBAM-WATER",
+                    title="Dhimbam Cell Water Stress and Elephant Movement Toward Ghat Road",
+                    severity="MODERATE",
+                    status="ACTIVE",
+                    timestamp="2026-03-18T09:05:00Z",
+                    lat=11.60,
+                    lng=77.20,
+                    sector="Sathyamangalam TR - Sathyamangalam Range - Dry Deciduous / Dhimbam Ghat",
+                    altitudeMeters=720,
+                    tempCelsius=35.6,
+                    humidityPercent=22.0,
+                    windSpeedKmh=14.0,
+                    windDirection="E",
+                    droughtIndex=690,
+                    affectedAreaHectares=100.0,
+                    dispatchedUnitsCount=1,
+
+                    riskScorePercent=40,
+                    confidenceScore=0.81,
+                    primaryFactor="Coinciding extreme heat, drought stress",
+                    spreadVector="North-Westward spread potential",
+                    recommendedAction="Schedule a tanker refill for the cell's artificial waterhole within 7 days and alert ghat-road traffic staff about elephant crossings.",
+                    aiExplanation="Sentinel-2 MNDWI shows open water in this 1 km cell down by about 60% since February, with no rain forecast before the pre-monsoon showers. Elephant herds are moving toward the ghat road in search of water, raising conflict risk."
+                ),
+            ]
+            for inc in mock_incidents:
+                db.add(inc)
+            db.commit()
+            logger.info("Successfully seeded mock incidents.")
+
+        # 2. Seed Dispatch Units
+        unit_count = db.query(models.DispatchUnit).count()
+        if unit_count == 0:
+            logger.info("Seeding mock dispatch units...")
+            mock_units = [
+                models.DispatchUnit(
+                    id="UNIT-TANKER-04",
+                    name="Aerial Tanker 04 (Hercules Firebird)",
+                    type="AERIAL_TANKER",
+                    status="DEPLOYED",
+                    assignedIncidentId="INC-2026-0891",
+                    personnelCount=3,
+                    etaMinutes=6
+                ),
+                models.DispatchUnit(
+                    id="UNIT-GROUND-A3",
+                    name="Hotshot Crew Alpha-3",
+                    type="GROUND_CREW",
+                    status="DEPLOYED",
+                    assignedIncidentId="INC-2026-0892",
+                    personnelCount=18,
+                    etaMinutes=12
+                ),
+                models.DispatchUnit(
+                    id="UNIT-DRONE-PATROL9",
+                    name="Autonomous Sentinel Drone #9",
+                    type="DRONE_PATROL",
+                    status="DEPLOYED",
+                    assignedIncidentId="INC-2026-0893",
+                    personnelCount=0,
+                    etaMinutes=2
+                ),
+                models.DispatchUnit(
+                    id="UNIT-COMMAND-01",
+                    name="Mobile Incident Command Center 1",
+                    type="COMMAND_VEHICLE",
+                    status="STANDBY",
+                    personnelCount=6,
+                    etaMinutes=0
+                )
+            ]
+            for unit in mock_units:
+                db.add(unit)
+            db.commit()
+            logger.info("Successfully seeded mock dispatch units.")
+
+        # 3. Seed patrol beats and a demo patrol for the operations workspace.
+        if db.query(models.Beat).count() == 0:
+            beats = [
+                models.Beat(id="BEAT-NORTH-RIDGE", name="North Ridge Fireline", sector="Sector 4B - High Elevation Pine", description="High-elevation fireline and wildlife-corridor patrol.", riskLevel="CRITICAL"),
+                models.Beat(id="BEAT-EAST-VALLEY", name="East Valley Corridor", sector="Sector 2A - Oak Scrub", description="Dry creek and public-access patrol route.", riskLevel="HIGH"),
+                models.Beat(id="BEAT-WEST-WATCH", name="West Watchtower Loop", sector="Sector 7C - Conifer Slope", description="Thermal anomaly and camera inspection route.", riskLevel="MODERATE"),
+            ]
+            db.add_all(beats)
+            db.commit()
+        if db.query(models.Patrol).count() == 0:
+            now = datetime.now(timezone.utc).isoformat()
+            db.add(models.Patrol(id="PATROL-ALPHA-01", name="Morning Ridge Sweep", officerName="Officer Meera", status="ACTIVE", scheduledFor=now, beatId="BEAT-NORTH-RIDGE", notes="Check wildlife corridor before aerial tanker pass.", createdAt=now, updatedAt=now))
+            db.commit()
+            
+    except Exception as se_err:
+        logger.error(f"Failed to seed database: {se_err}")
+        db.rollback()
+    finally:
+        db.close()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Seed database on startup
+    seed_database()
+    yield
+
+app = FastAPI(title="VanaDrishti AI API", version="0.1.0", lifespan=lifespan)
+
+# Enable CORS for frontend connection
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(incidents.router)
+app.include_router(patrols.router)
+
+@app.get("/health")
+def health_check() -> dict[str, str]:
+    return {"status": "ok"}
+
