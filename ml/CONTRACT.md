@@ -23,9 +23,10 @@ The only link between the ML side (`ml/`, Claude Code) and the app side (`fronte
   }
 ]
 ```
-- `p_fire`: model probability of a real forest fire (0–1)
-- `ci_low` / `ci_high`: 90% conformal interval
-- `label`: `"verified"` | `"uncertain"` | `"likely_false"`
+- `p_fire`: model probability of a real forest fire (0–1), calibrated with inductive Venn–Abers on a spatially held-out calibration set
+- `ci_low` / `ci_high`: Venn–Abers probability interval (p0, p1); always `ci_low <= p_fire <= ci_high`
+- `label`: `"verified"` | `"uncertain"` | `"likely_false"`, from a 90% Mondrian (class-conditional) conformal
+  prediction set: {fire} → verified, {no fire} → likely_false, both or neither → uncertain
 - `top_reasons`: exactly 3 short SHAP-based reasons, plain English
 - Alert lat/lng is public FIRMS data, so it may be exact (rounded to 3 decimals).
 
@@ -43,8 +44,13 @@ GeoJSON FeatureCollection; each Feature is a 1 km square Polygon with properties
 }
 ```
 - `stress_0_1`: 0 = plenty of water, 1 = dry
-- `days_to_dry`: predicted days until the cell's open water drops below 50% (null if none)
-- `ci_days`: 90% interval on `days_to_dry`
+  - forecast cells (>= 0.2 ha of January water): probability the cell's water halves within the next 32 days;
+    1.0 if it has already halved
+  - all other cells: distance to the nearest cell with >= 0.1 ha of open water this week, / 5 km, capped at 1
+- `days_to_dry`: predicted days until the cell's open water drops below 50% of its January level
+  (null if the cell has too little water to forecast; 0 if already below 50%; capped at the season end, 10 June)
+- `ci_days`: 90% interval on `days_to_dry` (survival quantiles widened by split-conformal calibration)
+- The real file is `ml/outputs/water_grid.geojson` from `python -m water_forecast.train` (issue week set by `--issue-date`)
 - `n_sources`: count of water bodies in the cell (count only)
 
 ### tanker_list.json — weekly priority list for water tankers

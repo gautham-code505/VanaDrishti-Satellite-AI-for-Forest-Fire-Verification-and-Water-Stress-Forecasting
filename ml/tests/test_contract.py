@@ -1,4 +1,4 @@
-"""Validate ml/outputs/mock_*.json against ml/CONTRACT.md."""
+"""Validate ml/outputs/mock_*.json and, when they exist, the real output files against ml/CONTRACT.md."""
 import json
 import math
 import re
@@ -23,6 +23,12 @@ def load(name):
     return json.loads(path.read_text())
 
 
+@pytest.fixture(params=["mock_", ""], ids=["mock", "real"])
+def prefix(request):
+    """Every contract test runs on the mock files and on the real files (skipped until generated)."""
+    return request.param
+
+
 def is_num(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 
@@ -39,9 +45,9 @@ def km_between(lat1, lng1, lat2, lng2):
 ALERT_KEYS = {"id", "lat", "lng", "date", "reserve", "source", "p_fire", "ci_low", "ci_high", "label", "top_reasons"}
 
 
-def test_alerts_schema_and_ranges():
-    alerts = load("mock_alerts_verified.json")
-    assert isinstance(alerts, list) and len(alerts) == 20
+def test_alerts_schema_and_ranges(prefix):
+    alerts = load(f"{prefix}alerts_verified.json")
+    assert isinstance(alerts, list) and (len(alerts) == 20 if prefix else len(alerts) > 0)
     ids = set()
     for a in alerts:
         assert set(a) == ALERT_KEYS, f"wrong keys in {a.get('id')}"
@@ -61,8 +67,8 @@ def test_alerts_schema_and_ranges():
         assert all(isinstance(r, str) and r.strip() for r in a["top_reasons"])
 
 
-def test_alerts_cover_both_reserves():
-    reserves = {a["reserve"] for a in load("mock_alerts_verified.json")}
+def test_alerts_cover_both_reserves(prefix):
+    reserves = {a["reserve"] for a in load(f"{prefix}alerts_verified.json")}
     assert {"Mudumalai", "Sathyamangalam"} <= reserves
 
 
@@ -70,11 +76,11 @@ def test_alerts_cover_both_reserves():
 CELL_KEYS = {"cell_id", "reserve", "week", "stress_0_1", "days_to_dry", "ci_days", "n_sources"}
 
 
-def test_grid_schema_and_ranges():
-    grid = load("mock_water_grid.geojson")
+def test_grid_schema_and_ranges(prefix):
+    grid = load(f"{prefix}water_grid.geojson")
     assert grid["type"] == "FeatureCollection"
     feats = grid["features"]
-    assert len(feats) == 30
+    assert len(feats) == 30 if prefix else len(feats) > 0
     ids = set()
     for f in feats:
         assert f["type"] == "Feature"
@@ -94,8 +100,8 @@ def test_grid_schema_and_ranges():
             assert isinstance(lo, int) and isinstance(hi, int) and 0 <= lo <= p["days_to_dry"] <= hi
 
 
-def test_grid_cells_are_1km_squares():
-    for f in load("mock_water_grid.geojson")["features"]:
+def test_grid_cells_are_1km_squares(prefix):
+    for f in load(f"{prefix}water_grid.geojson")["features"]:
         geom = f["geometry"]
         assert geom["type"] == "Polygon", "water data must be cells, never points"
         ring = geom["coordinates"][0]
@@ -109,8 +115,9 @@ def test_grid_cells_are_1km_squares():
         assert 0.95 <= height <= 1.05, f"{f['properties']['cell_id']} height {height:.3f} km"
 
 
-def test_grid_has_no_point_data():
-    text = (OUT / "mock_water_grid.geojson").read_text() if (OUT / "mock_water_grid.geojson").exists() else ""
+def test_grid_has_no_point_data(prefix):
+    path = OUT / f"{prefix}water_grid.geojson"
+    text = path.read_text() if path.exists() else ""
     if not text:
         pytest.skip("grid not generated")
     assert '"Point"' not in text and '"MultiPoint"' not in text
@@ -118,8 +125,8 @@ def test_grid_has_no_point_data():
         assert not {"lat", "lng", "lon", "latitude", "longitude"} & set(f["properties"])
 
 
-def test_grid_covers_both_reserves():
-    reserves = {f["properties"]["reserve"] for f in load("mock_water_grid.geojson")["features"]}
+def test_grid_covers_both_reserves(prefix):
+    reserves = {f["properties"]["reserve"] for f in load(f"{prefix}water_grid.geojson")["features"]}
     assert {"Mudumalai", "Sathyamangalam"} <= reserves
 
 
@@ -127,9 +134,9 @@ def test_grid_covers_both_reserves():
 TANKER_KEYS = {"rank", "cell_id", "reserve", "days_to_dry", "stress_0_1"}
 
 
-def test_tanker_list_matches_grid():
-    tankers = load("mock_tanker_list.json")
-    cells = {f["properties"]["cell_id"]: f["properties"] for f in load("mock_water_grid.geojson")["features"]}
+def test_tanker_list_matches_grid(prefix):
+    tankers = load(f"{prefix}tanker_list.json")
+    cells = {f["properties"]["cell_id"]: f["properties"] for f in load(f"{prefix}water_grid.geojson")["features"]}
     assert len(tankers) == 10
     assert [t["rank"] for t in tankers] == list(range(1, 11))
     for t in tankers:

@@ -10,7 +10,7 @@ Two ways to get the raw data:
 
 Output: ml/outputs/firms_alerts.csv, one row per alert inside the study bounding box, de-duplicated,
 with a stable id FIRMS_<YYYYMMDD>_<NNNN>. Reserve membership is decided later in Earth Engine with
-the real WDPA polygons (build_dataset.py). Alert locations are public FIRMS data (CONTRACT.md allows
+the bundled OSM reserve polygons (build_dataset.py). Alert locations are public FIRMS data (CONTRACT.md allows
 exact alert lat/lng, rounded to 3 decimals).
 
   python -m fire_verifier.load_firms --dry-run    # synthetic alerts, no network

@@ -1,27 +1,76 @@
 import logging
+from datetime import date
+
+from ai.src.evaluation import ml_outputs
 
 logger = logging.getLogger(__name__)
 
+_NO_ALERTS = object()
+
+
+def _incident_date(incident_data: dict) -> date | None:
+    stamp = incident_data.get("timestamp") or ""
+    try:
+        return date.fromisoformat(str(stamp)[:10])
+    except ValueError:
+        return None
+
+
 class ConfidenceEngine:
     """
-    Calculates the confidence score of incident risk assessments based on the presence,
-    completeness, and quality of incoming data.
+    Confidence of an incident assessment.
+
+    Primary (method "conformal"): when the incident matches a model-verified FIRMS alert
+    (ml/outputs/alerts_verified.json, within 1 km and 1 day), the confidence is that alert's
+    calibrated fire probability p_fire, with its Venn-Abers interval and 90% conformal label.
+    Fallback (method "data_completeness"): the share of required telemetry present and valid.
+    Data gaps are always reported.
     """
-    
+
     @staticmethod
-    def calculate_confidence(incident_data: dict) -> dict:
+    def calculate_confidence(incident_data: dict, alerts=_NO_ALERTS) -> dict:
         """
         Calculates a score between 0.0 and 1.0.
-        
+
         Input:
-            incident_data: dict with location, weather, and other sensor attributes.
-            
+            incident_data: dict with location, weather, timestamp and other sensor attributes.
+            alerts: verified alerts to match against (default: the ML output file, real or mock).
+
         Output:
             dict containing:
                 confidence_score: float (0.0 to 1.0)
+                method: "conformal" | "data_completeness"
                 factors_assessed: dict of checked points and their status
                 data_gaps: list of missing/low-quality fields
+                and, for "conformal": interval [ci_low, ci_high], label, alert_id
         """
+        result = ConfidenceEngine._data_completeness(incident_data)
+        location = incident_data.get("location", {})
+        lat, lng = location.get("lat"), location.get("lng")
+        if lat is None or lng is None:
+            return result
+        if alerts is _NO_ALERTS:
+            try:
+                alerts = ml_outputs.load("alerts_verified.json")
+            except (OSError, ValueError) as err:  # unreadable file: keep the fallback score
+                logger.warning(f"Verified alerts unavailable: {err}")
+                alerts = None
+        alert = ml_outputs.match_alert(lat, lng, _incident_date(incident_data), alerts)
+        if alert is None:
+            return result
+        result.update(
+            confidence_score=round(float(alert["p_fire"]), 2),
+            method="conformal",
+            interval=[alert["ci_low"], alert["ci_high"]],
+            label=alert["label"],
+            alert_id=alert["id"],
+        )
+        result["factors_assessed"]["verified_alert_match"] = True
+        return result
+
+    @staticmethod
+    def _data_completeness(incident_data: dict) -> dict:
+        """Share of required telemetry that is present and valid (the original FIOS score)."""
         factors = {}
         data_gaps = []
         
@@ -135,6 +184,7 @@ class ConfidenceEngine:
         
         return {
             "confidence_score": round(confidence_score, 2),
+            "method": "data_completeness",
             "factors_assessed": factors,
             "data_gaps": data_gaps
         }

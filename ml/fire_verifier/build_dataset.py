@@ -13,11 +13,14 @@ For each alert this script, in Earth Engine:
       - ERA5-Land day-of max temperature, relative humidity, wind; rain over the previous 7 and 30 days
     plus two local features from the alert table: detections within 1 km on ±1 day (same fire),
     and detections within 1 km in earlier years (recurring farm burning);
-  * computes the LABEL from Sentinel-2 dNBR (pre NBR − post NBR, 20 days after) in the 200 m buffer.
+  * computes the LABEL from Sentinel-2 dNBR (pre NBR − post NBR, 20 days after) in the 200 m buffer,
+    minus a background offset: the median dNBR in a 1–3 km ring around the alert. In the dry season
+    deciduous forest drops its leaves, so NBR falls everywhere (ring median ~0.09 in Jan–Feb 2019,
+    43% of rings >= 0.10); the offset removes that phenology (the "dNBR offset" of Key & Benson 2006).
 
-Label rule (see `label_alert`): 1 = real vegetation fire (dNBR p90 >= 0.10, the USGS low-severity
-threshold, on tree/shrub/grass), 0 = false or non-forest (dNBR p90 < 0.05, or cropland/built-up),
-blank = ambiguous or too cloudy (kept for review, excluded from training).
+Label rule (see `label_alert`), on offset dNBR = dNBR p90 − ring median: 1 = real vegetation fire
+(>= 0.10, the USGS low-severity threshold, on tree/shrub/grass), 0 = false or non-forest (< 0.05, or
+cropland/built-up), blank = ambiguous or too cloudy (kept for review, excluded from training).
 Every post-fire column starts with `lbl_` and must never be used as a model feature.
 
 Usage (run from ml/):
@@ -43,7 +46,7 @@ if __package__ in (None, ""):  # run by file path, e.g. python ml\fire_verifier\
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from common.ee_init import init_ee
-from common.reserves import RESERVES, reserve_geometry
+from common.reserves import RESERVES, local_reserve_lookup, reserve_geometry
 from fire_verifier.load_firms import OUT_CSV as ALERTS_CSV
 from fire_verifier.load_firms import dedupe_and_number, read_alerts, synthetic_alerts
 
@@ -59,6 +62,7 @@ ERA5_DAILY = "ECMWF/ERA5_LAND/DAILY_AGGR"
 
 PRE_DAYS, POST_DAYS = 30, 20
 BUFFER_M = 200  # ~ half a VIIRS 375 m pixel plus geolocation error
+BG_INNER_M, BG_OUTER_M = 1_000, 3_000  # background ring for the dNBR phenology offset
 LANDCOVER_RADIUS_M = 1_000
 CLOUD_SCORE_MIN = 0.60
 MIN_VALID_FRACTION = 0.5  # of the buffer, for pre and post composites
@@ -67,6 +71,7 @@ NATURAL_CLASSES = {10, 20, 30}  # tree, shrub, grassland
 NON_FOREST_CLASSES = {40, 50}  # cropland, built-up
 NEIGHBOUR_KM, NEIGHBOUR_DAYS = 1.0, 1
 CHUNK = 40  # alerts per Earth Engine request
+WORKERS = 4  # parallel requests; Earth Engine allows several concurrent requests per user
 SEED = 42
 
 FIRMS_FEATURES = ["frp", "bright_ti4", "bright_ti5", "scan", "track", "confidence_ord", "is_night"]
@@ -77,7 +82,7 @@ EE_FEATURES = [
     "t2m_max_c", "rh_pct", "wind_kmh", "wind_dir", "rain_7d_mm", "rain_30d_mm",
 ]
 LOCAL_FEATURES = ["n_same_fire_1km", "n_prev_years_1km", "month", "doy"]
-LABEL_COLUMNS = ["lbl_dnbr_p90", "lbl_dnbr_mean", "lbl_pre_valid", "lbl_post_valid", "label"]
+LABEL_COLUMNS = ["lbl_dnbr_p90", "lbl_dnbr_mean", "lbl_dnbr_bg", "lbl_pre_valid", "lbl_post_valid", "label"]
 OUT_FIELDS = (
     ["id", "lat", "lng", "date", "time", "reserve", "source"]
     + FIRMS_FEATURES + EE_FEATURES + LOCAL_FEATURES + LABEL_COLUMNS
@@ -91,14 +96,18 @@ COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "
 # --- Pure helpers (tested) ----------------------------------------------------
 
 
-def label_alert(dnbr_p90, lc_point, pre_valid, post_valid) -> int | None:
-    """1 = real vegetation fire, 0 = false / non-forest, None = ambiguous or not observable."""
+def label_alert(dnbr_p90, lc_point, pre_valid, post_valid, dnbr_bg) -> int | None:
+    """1 = real vegetation fire, 0 = false / non-forest, None = ambiguous or not observable.
+
+    dnbr_bg is the background (1–3 km ring median) dNBR; the rule uses dnbr_p90 − dnbr_bg.
+    """
     if lc_point is not None and int(lc_point) in NON_FOREST_CLASSES:
         return 0
-    if dnbr_p90 is None or pre_valid is None or post_valid is None:
+    if dnbr_p90 is None or dnbr_bg is None or pre_valid is None or post_valid is None:
         return None
     if pre_valid < MIN_VALID_FRACTION or post_valid < MIN_VALID_FRACTION:
         return None
+    dnbr_p90 = dnbr_p90 - dnbr_bg
     if dnbr_p90 >= BURN_DNBR:
         return 1 if lc_point is not None and int(lc_point) in NATURAL_CLASSES else None
     if dnbr_p90 < UNBURNED_DNBR:
@@ -188,9 +197,10 @@ def finish_row(alert: dict, reserve: str, ee_props: dict, local: dict) -> dict:
     row.update(local)
     row["lbl_dnbr_p90"] = ee_props.get("dnbr_p90")
     row["lbl_dnbr_mean"] = ee_props.get("dnbr_mean")
+    row["lbl_dnbr_bg"] = ee_props.get("dnbr_bg")
     row["lbl_pre_valid"] = ee_props.get("pre_valid")
     row["lbl_post_valid"] = ee_props.get("post_valid")
-    lab = label_alert(row["lbl_dnbr_p90"], row["lc_point"], row["lbl_pre_valid"], row["lbl_post_valid"])
+    lab = label_alert(row["lbl_dnbr_p90"], row["lc_point"], row["lbl_pre_valid"], row["lbl_post_valid"], row["lbl_dnbr_bg"])
     row["label"] = "" if lab is None else lab
     return row
 
@@ -199,7 +209,13 @@ def done_ids(path: Path) -> set[str]:
     if not path.exists():
         return set()
     with path.open(encoding="utf-8") as fh:
-        return {r["id"] for r in csv.DictReader(fh)}
+        reader = csv.DictReader(fh)
+        if reader.fieldnames and list(reader.fieldnames) != OUT_FIELDS:
+            raise SystemExit(
+                f"{path} was written by an older version (different columns). "
+                f"Rename or delete it, then run again."
+            )
+        return {r["id"] for r in reader}
 
 
 def append_rows(rows: Iterable[dict], path: Path) -> None:
@@ -229,7 +245,7 @@ def synthetic_ee_props(rng: random.Random, alert: dict) -> dict:
         "t2m_max_k": rng.uniform(301, 312), "dew_k": rng.uniform(280, 293),
         "u10": rng.uniform(-4, 4), "v10": rng.uniform(-4, 4),
         "rain_7d_m": rng.uniform(0, 0.004), "rain_30d_m": rng.uniform(0, 0.03),
-        "dnbr_p90": round(dnbr, 3), "dnbr_mean": round(dnbr * 0.7, 3),
+        "dnbr_p90": round(dnbr + 0.05, 3), "dnbr_mean": round(dnbr * 0.7, 3), "dnbr_bg": 0.05,
         "pre_valid": round(rng.uniform(0.3, 1.0), 2), "post_valid": round(rng.uniform(0.3, 1.0), 2),
     }
 
@@ -244,7 +260,13 @@ def _ee():
 
 
 def assign_reserves(alerts: Sequence[dict], boundaries: str | None) -> dict[str, str]:
-    """alert id -> reserve name, using the bundled OSM reserve polygons; alerts outside all reserves are omitted."""
+    """alert id -> reserve name, using the bundled OSM reserve polygons; alerts outside all reserves are omitted.
+
+    With the bundled outlines this runs locally in seconds; only a --boundaries asset needs Earth Engine.
+    """
+    lookup = None if boundaries else local_reserve_lookup()
+    if lookup is not None:
+        return {a["id"]: name for a in alerts if (name := lookup(a["lat"], a["lng"])) is not None}
     ee = _ee()
     geoms = {name: reserve_geometry(spec, boundaries)[0] for name, spec in RESERVES.items()}
     out: dict[str, str] = {}
@@ -278,9 +300,11 @@ def _sample_feature(f):
     ee = _ee()
     point = f.geometry()
     buf = point.buffer(BUFFER_M)
+    ring = point.buffer(BG_OUTER_M).difference(point.buffer(BG_INNER_M), 1)
     d = ee.Date(f.get("t"))
-    pre = _s2_indices(buf, d.advance(-PRE_DAYS, "day"), d)
-    post = _s2_indices(buf, d.advance(1, "day"), d.advance(1 + POST_DAYS, "day"))
+    region = point.buffer(BG_OUTER_M)  # composites cover the ring too
+    pre = _s2_indices(region, d.advance(-PRE_DAYS, "day"), d)
+    post = _s2_indices(region, d.advance(1, "day"), d.advance(1 + POST_DAYS, "day"))
     dnbr = pre.select("nbr").subtract(post.select("nbr")).rename("dnbr")
     # Share of the buffer with a cloud-free composite pixel (masked pixels count as 0).
     valid = ee.Image.cat(
@@ -289,6 +313,7 @@ def _sample_feature(f):
     ).reduceRegion(ee.Reducer.mean(), buf, 20)
     idx = pre.select(["ndvi", "ndmi", "nbr"], ["pre_ndvi", "pre_ndmi", "pre_nbr"]).reduceRegion(ee.Reducer.mean(), buf, 20)
     dn = dnbr.reduceRegion(ee.Reducer.mean().combine(ee.Reducer.percentile([90]), sharedInputs=True), buf, 20)
+    bg = dnbr.reduceRegion(ee.Reducer.median(), ring, 20)  # phenology offset; median resists burned patches
 
     wc = ee.ImageCollection(WORLDCOVER).first().select("Map")
     lc_point = wc.reduceRegion(ee.Reducer.mode(), point.buffer(15), 10).get("Map")
@@ -313,14 +338,18 @@ def _sample_feature(f):
     rain30 = era.filterDate(d.advance(-30, "day"), d).select("total_precipitation_sum").sum().rename("rain_30d_m")
     rain = rain7.addBands(rain30).reduceRegion(ee.Reducer.first(), point, 11_132)
 
-    props = (
-        ee.Dictionary(fracs).combine(terrain).combine(day_vals).combine(rain)
-        .combine(valid)
-        .combine(idx)
-        .set("dnbr_mean", dn.get("dnbr_mean")).set("dnbr_p90", dn.get("dnbr_p90"))
-        .set("lc_point", lc_point).set("id", f.get("id"))
-    )
-    return ee.Feature(None, props)  # geometry dropped server-side
+    props = ee.Dictionary(fracs).combine(terrain).combine(day_vals).combine(rain).combine(valid).combine(idx)
+    # Fully masked areas (e.g. a cloudy ring) give null; leave the key out instead of failing the chunk.
+    for key, value in (("dnbr_mean", dn.get("dnbr_mean")), ("dnbr_p90", dn.get("dnbr_p90")),
+                       ("dnbr_bg", bg.get("dnbr")), ("lc_point", lc_point)):
+        props = _set_if_present(props, key, value)
+    return ee.Feature(None, props.set("id", f.get("id")))  # geometry dropped server-side
+
+
+def _set_if_present(d, key: str, value):
+    """Server-side: d.set(key, value) unless value is null (ee.Dictionary.set rejects null)."""
+    ee = _ee()
+    return ee.Dictionary(ee.Algorithms.If(ee.Algorithms.IsEqual(value, None), d, ee.Dictionary(d).set(key, value)))
 
 
 def sample_chunk(alerts: Sequence[dict]) -> dict[str, dict]:
@@ -334,6 +363,28 @@ def sample_chunk(alerts: Sequence[dict]) -> dict[str, dict]:
     return {feat["properties"]["id"]: feat["properties"] for feat in result["features"]}
 
 
+def _error_text(err: Exception) -> str:
+    """Whole Earth Engine message on one line (the first line alone is just "Error in map(ID=..):")."""
+    return " ".join(str(err).split())[:300]
+
+
+def sample_resilient(alerts: Sequence[dict], sampler) -> tuple[dict[str, dict], dict[str, str]]:
+    """Run `sampler` on a chunk; if it fails, split in halves until single bad alerts are isolated.
+
+    One alert with a missing image must not throw away the other 39 in its chunk.
+    Returns (props by alert id, error text by failed alert id).
+    """
+    try:
+        return sampler(alerts), {}
+    except Exception as err:
+        if len(alerts) == 1:
+            return {}, {alerts[0]["id"]: _error_text(err)}
+    mid = len(alerts) // 2
+    left, left_err = sample_resilient(alerts[:mid], sampler)
+    right, right_err = sample_resilient(alerts[mid:], sampler)
+    return {**left, **right}, {**left_err, **right_err}
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build the fire-verifier training table.")
     parser.add_argument("--project", default=os.environ.get("EE_PROJECT"))
@@ -342,6 +393,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--boundaries", help="FeatureCollection asset with a 'reserve' property")
     parser.add_argument("--limit", type=int, help="only process this many new alerts (quick test)")
     parser.add_argument("--dry-run", action="store_true", help="synthetic alerts and samples, no Earth Engine")
+    parser.add_argument("--workers", type=int, default=WORKERS, help="parallel Earth Engine requests (default 4)")
     args = parser.parse_args(argv)
     args.out = args.out or (DRY_RUN_CSV if args.dry_run else OUT_CSV)
 
@@ -364,17 +416,33 @@ def main(argv: Sequence[str] | None = None) -> int:
         todo = todo[: args.limit]
     print(f"{len(already)} already done, {len(todo)} to process", file=sys.stderr)
 
-    failed = 0
-    for i in range(0, len(todo), CHUNK):
-        chunk = todo[i : i + CHUNK]
-        try:
-            props = {a["id"]: synthetic_ee_props(rng, a) for a in chunk} if args.dry_run else sample_chunk(chunk)
-        except Exception as err:  # keep going; a re-run retries only the missing alerts
-            failed += len(chunk)
-            print(f"chunk {i // CHUNK + 1} failed: {str(err).splitlines()[0][:150]}", file=sys.stderr)
-            continue
-        append_rows([finish_row(a, reserves[a["id"]], props.get(a["id"], {}), local[a["id"]]) for a in chunk], args.out)
-        print(f"{min(i + CHUNK, len(todo))}/{len(todo)} alerts sampled", file=sys.stderr)
+    failed = done = 0
+    chunks = [todo[i : i + CHUNK] for i in range(0, len(todo), CHUNK)]
+
+    def work(chunk):
+        if args.dry_run:
+            return chunk, {a["id"]: synthetic_ee_props(rng, a) for a in chunk}, {}
+        return (chunk, *sample_resilient(chunk, sample_chunk))
+
+    def save(chunk, props, errors):
+        nonlocal failed, done
+        for alert_id, text in errors.items():  # skipped, not written: a re-run retries only these
+            print(f"{alert_id} failed: {text}", file=sys.stderr)
+        failed += len(errors)
+        done += len(chunk)
+        append_rows([finish_row(a, reserves[a["id"]], props[a["id"]], local[a["id"]]) for a in chunk if a["id"] in props], args.out)
+        print(f"{done}/{len(todo)} alerts sampled", file=sys.stderr)
+
+    if args.dry_run or args.workers <= 1:
+        for chunk in chunks:
+            save(*work(chunk))
+    else:
+        # Requests run in threads; only this (main) thread writes the CSV, so rows never interleave.
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+
+        with ThreadPoolExecutor(max_workers=args.workers) as pool:
+            for fut in as_completed([pool.submit(work, c) for c in chunks]):
+                save(*fut.result())
 
     labels = []
     if args.out.exists():

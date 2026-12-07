@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.core.database import Base, engine, SessionLocal
 from backend.app.models import models
-from backend.app.api import incidents, patrols
+from backend.app.api import incidents, ml, patrols
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -207,6 +207,8 @@ app.add_middleware(
 
 app.include_router(incidents.router)
 app.include_router(patrols.router)
+app.include_router(ml.router)  # contract paths: /alerts/verified, /water/stress, /water/tankers
+app.include_router(ml.router, prefix="/api")
 
 @app.get("/health")
 def health_check() -> dict[str, str]:

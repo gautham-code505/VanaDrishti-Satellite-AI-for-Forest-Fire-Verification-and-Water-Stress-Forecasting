@@ -77,19 +77,22 @@ def test_fetch_uses_cache_and_never_puts_key_in_filename(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "dnbr, lc, pre, post, expected",
+    "dnbr, lc, pre, post, bg, expected",
     [
-        (0.25, 10, 0.9, 0.9, 1),  # burn scar in forest
-        (0.25, 40, 0.9, 0.9, 0),  # burn on cropland = not a forest fire
-        (0.02, 10, 0.9, 0.9, 0),  # no scar
-        (0.07, 10, 0.9, 0.9, None),  # ambiguous
-        (0.25, 10, 0.9, 0.2, None),  # too cloudy after
-        (None, 50, None, None, 0),  # built-up, no imagery needed
-        (0.25, 80, 0.9, 0.9, None),  # scar on water class: suspicious, leave for review
+        (0.25, 10, 0.9, 0.9, 0.0, 1),  # burn scar in forest
+        (0.25, 40, 0.9, 0.9, 0.0, 0),  # burn on cropland = not a forest fire
+        (0.02, 10, 0.9, 0.9, 0.0, 0),  # no scar
+        (0.07, 10, 0.9, 0.9, 0.0, None),  # ambiguous
+        (0.25, 10, 0.9, 0.2, 0.0, None),  # too cloudy after
+        (None, 50, None, None, None, 0),  # built-up, no imagery needed
+        (0.25, 80, 0.9, 0.9, 0.0, None),  # scar on water class: suspicious, leave for review
+        (0.12, 10, 0.9, 0.9, 0.09, 0),  # leaf drop everywhere (ring 0.09): no fire after the offset
+        (0.30, 10, 0.9, 0.9, 0.09, 1),  # clearly above the background: fire
+        (0.25, 10, 0.9, 0.9, None, None),  # no background (ring cloudy): can't tell
     ],
 )
-def test_label_rule(dnbr, lc, pre, post, expected):
-    assert bd.label_alert(dnbr, lc, pre, post) == expected
+def test_label_rule(dnbr, lc, pre, post, bg, expected):
+    assert bd.label_alert(dnbr, lc, pre, post, bg) == expected
 
 
 def test_relative_humidity_and_wind():
@@ -126,7 +129,7 @@ def test_finish_row_converts_units_and_labels():
              "frp": 7.4, "bright_ti4": 341.2, "bright_ti5": 296.1, "scan": 0.39, "track": 0.36,
              "confidence": "high", "daynight": "D"}
     props = {"t2m_max_k": 308.15, "dew_k": 288.15, "u10": 0.0, "v10": -5.0, "rain_7d_m": 0.0015,
-             "rain_30d_m": 0.02, "lc_point": 10, "dnbr_p90": 0.3, "pre_valid": 1.0, "post_valid": 1.0}
+             "rain_30d_m": 0.02, "lc_point": 10, "dnbr_p90": 0.3, "dnbr_bg": 0.05, "pre_valid": 1.0, "post_valid": 1.0}
     row = bd.finish_row(alert, "Mudumalai", props, {"n_same_fire_1km": 0, "n_prev_years_1km": 0, "month": 3, "doy": 72})
     assert row["t2m_max_c"] == 35.0 and row["rain_7d_mm"] == 1.5 and row["wind_dir"] == "N"
     assert row["confidence_ord"] == 2 and row["is_night"] == 0 and row["label"] == 1
@@ -149,6 +152,32 @@ def test_dry_runs_end_to_end_and_resume(tmp_path, monkeypatch):
     assert bd.main(["--dry-run", "--out", str(dataset_csv)]) == 0  # resume: nothing new appended
     assert len(list(csv.DictReader(dataset_csv.open(encoding="utf-8")))) == len(rows)
 
+    old = tmp_path / "old.csv"  # written before a column change: refuse to mix schemas
+    old.write_text("id,lat,lng,label\nx,11.5,76.5,1\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="older version"):
+        bd.main(["--dry-run", "--out", str(old)])
+
 
 def test_dry_run_never_writes_to_real_output_paths():
     assert bd.DRY_RUN_CSV != bd.OUT_CSV and lf.DRY_RUN_CSV != lf.OUT_CSV
+
+
+# ---------- resilient sampling ----------
+
+
+def test_one_bad_alert_does_not_drop_its_chunk():
+    from fire_verifier.build_dataset import sample_resilient
+
+    alerts = [{"id": f"A{i}"} for i in range(40)]
+    calls = []
+
+    def sampler(chunk):
+        calls.append(len(chunk))
+        if any(a["id"] == "A17" for a in chunk):
+            raise RuntimeError("Error in map(ID=17):\n  Image.select: Parameter 'input' is required.")
+        return {a["id"]: {"ok": 1} for a in chunk}
+
+    props, errors = sample_resilient(alerts, sampler)
+    assert set(props) == {f"A{i}" for i in range(40)} - {"A17"}
+    assert list(errors) == ["A17"] and "Parameter 'input' is required" in errors["A17"]
+    assert len(calls) < 20  # halving, not one request per alert

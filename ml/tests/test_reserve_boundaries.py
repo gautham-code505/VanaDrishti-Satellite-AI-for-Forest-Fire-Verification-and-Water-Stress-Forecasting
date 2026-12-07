@@ -69,3 +69,34 @@ def test_simplify_geometry_keeps_square_closed():
     square = {"type": "Polygon", "coordinates": [[[0, 0], [0.5, 0], [1, 0], [1, 1], [0, 1], [0, 0]]]}
     out = simplify_geometry(square, 0.001)
     assert out["coordinates"][0] == [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]
+
+
+# ---------- local point-in-reserve lookup ----------
+
+from common.reserves import local_reserve_lookup  # noqa: E402
+
+
+INSIDE = {  # (lat, lng) points well inside each OSM outline
+    "Mudumalai": (11.58, 76.58), "Bandipur": (11.70, 76.55), "Nagarhole": (12.05, 76.12),
+    "Anamalai": (10.31, 77.03), "Sathyamangalam": (11.53, 77.06),
+}
+
+
+def test_lookup_finds_point_inside_each_reserve_and_rejects_outside():
+    lookup = local_reserve_lookup()
+    assert set(INSIDE) == set(RESERVES)
+    for name, (lat, lng) in INSIDE.items():
+        assert lookup(lat, lng) == name
+    assert lookup(13.0, 80.27) is None  # Chennai
+    assert lookup(11.0, 76.95) is None  # Coimbatore city, between reserves
+
+
+def test_lookup_respects_holes(tmp_path):
+    square = [[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]
+    hole = [[4, 4], [6, 4], [6, 6], [4, 6], [4, 4]]
+    fc = {"features": [{"properties": {"reserve": "X"}, "geometry": {"type": "Polygon", "coordinates": [square, hole]}}]}
+    path = tmp_path / "b.geojson"
+    path.write_text(json.dumps(fc))
+    lookup = local_reserve_lookup(path)
+    assert lookup(2, 2) == "X" and lookup(5, 5) is None and lookup(20, 20) is None
+    assert local_reserve_lookup(tmp_path / "missing.geojson") is None
