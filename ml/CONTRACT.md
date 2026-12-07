@@ -44,8 +44,13 @@ GeoJSON FeatureCollection; each Feature is a 1 km square Polygon with properties
 }
 ```
 - `stress_0_1`: 0 = plenty of water, 1 = dry
-- `days_to_dry`: predicted days until the cell's open water drops below 50% (null if none)
-- `ci_days`: 90% interval on `days_to_dry`
+  - forecast cells (>= 0.2 ha of January water): probability the cell's water halves within the next 32 days;
+    1.0 if it has already halved
+  - all other cells: distance to the nearest cell with >= 0.1 ha of open water this week, / 5 km, capped at 1
+- `days_to_dry`: predicted days until the cell's open water drops below 50% of its January level
+  (null if the cell has too little water to forecast; 0 if already below 50%; capped at the season end, 10 June)
+- `ci_days`: 90% interval on `days_to_dry` (survival quantiles widened by split-conformal calibration)
+- The real file is `ml/outputs/water_grid.geojson` from `python -m water_forecast.train` (issue week set by `--issue-date`)
 - `n_sources`: count of water bodies in the cell (count only)
 
 ### tanker_list.json — weekly priority list for water tankers
