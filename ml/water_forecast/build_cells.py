@@ -91,14 +91,45 @@ def paths(dry_run: bool) -> dict[str, Path]:
 
 
 def periods(year: int) -> list[tuple[int, date, date]]:
-    """(index, start, end_exclusive) 16-day periods from SEASON_START to SEASON_END inclusive."""
-    start, last = date(year, *SEASON_START), date(year, *SEASON_END)
+    """(index, start, end_exclusive) full 16-day periods from SEASON_START, ending by SEASON_END.
+
+    A trailing partial period is dropped: a 2-day "period" has far less imagery than the
+    others and would look like a sudden data gap.
+    """
+    start, stop = date(year, *SEASON_START), date(year, *SEASON_END) + timedelta(days=1)
     out, i = [], 0
-    while start <= last:
-        end = min(start + timedelta(days=PERIOD_DAYS), last + timedelta(days=1))
+    while start + timedelta(days=PERIOD_DAYS) <= stop:
+        end = start + timedelta(days=PERIOD_DAYS)
         out.append((i, start, end))
         start, i = end, i + 1
     return out
+
+
+def _round_or_none(value, ndigits: int = 1):
+    return None if value is None else round(value, ndigits)
+
+
+def period_rows(props: dict, reserve: str, year: int) -> list[dict]:
+    """Turn one cell's batched Earth Engine sums (bands suffixed _<period>) into table rows.
+
+    valid_frac uses cell_m2, the cell's area inside the reserve measured in the same request,
+    so it is a true share in [0, 1].
+    """
+    cell_m2 = props.get("cell_m2") or 0.0
+    rows = []
+    for i, start, end in periods(year):
+        valid = props.get(f"valid_m2_{i}") or 0.0
+        rows.append({
+            "cell_id": props["cell_id"], "reserve": reserve, "year": year, "period": i,
+            "period_start": start.isoformat(), "period_end": (end - timedelta(days=1)).isoformat(),
+            "water_m2": round(props.get(f"water_m2_{i}") or 0.0, 1),
+            "valid_frac": round(min(1.0, valid / cell_m2), 3) if cell_m2 else 0.0,
+            "s1_frac": round(min(1.0, (props.get(f"s1_m2_{i}") or 0.0) / valid), 3) if valid else 0.0,
+            "rain_mm": _round_or_none(props.get(f"rain_mm_{i}")),
+            "pet_mm": _round_or_none(props.get(f"pet_mm_{i}")),
+            "t2m_c": _round_or_none(props.get(f"t2m_c_{i}")),
+        })
+    return rows
 
 
 def number_cells(centroids: Sequence[tuple[float, float]], code: str) -> list[str]:
@@ -255,18 +286,23 @@ def _water_image(region, flat, start: str, end: str):
     ).clip(region)
 
 
+def _footprint(region, flat):
+    """Anywhere that was water in January of any year (post-monsoon maximum extent; bodies
+    >= 0.1 ha, flat). Two periods x 7 years keeps the request inside Earth Engine limits."""
+    ee = _ee()
+    ever = ee.Image.constant(0)
+    for year in YEARS:
+        for _, start, end in periods(year)[:FOOTPRINT_PERIODS]:
+            ever = ever.Or(_water_image(region, flat, start.isoformat(), end.isoformat()).select("water").unmask(0))
+    return ever.clip(region)
+
+
 def build_grid(reserve: str, boundaries: str | None) -> list[dict]:
     ee = _ee()
     region, _ = reserve_geometry(RESERVES[reserve], boundaries)
     cells = region.coveringGrid(ee.Projection(UTM).atScale(CELL_M))
     flat = _flat(region)
-    # Footprint: anywhere that was water in January of any year (post-monsoon maximum extent;
-    # bodies >= 0.1 ha, flat). Two periods x 7 years keeps the request inside Earth Engine limits.
-    ever = ee.Image.constant(0)
-    for year in YEARS:
-        for _, start, end in periods(year)[:FOOTPRINT_PERIODS]:
-            ever = ever.Or(_water_image(region, flat, start.isoformat(), end.isoformat()).select("water").unmask(0))
-    ever = ever.clip(region)
+    ever = _footprint(region, flat)
     bodies = ever.selfMask().addBands(ee.Image.pixelArea()).reduceToVectors(
         geometry=region, scale=SCALE_M, crs=UTM, geometryType="polygon", eightConnected=True,
         reducer=ee.Reducer.sum(), maxPixels=1e10,
@@ -305,45 +341,40 @@ def _cells_fc(cells: list[dict]):
 
 
 def sample_periods(reserve: str, year: int, cells: list[dict], boundaries: str | None) -> list[dict]:
+    """All periods of one reserve-year in one Earth Engine request (footprint computed once).
+
+    Water is counted only inside the January footprint, i.e. inside the water bodies the grid
+    counted, so shadows, flooded fields or rain puddles elsewhere never count as water.
+    Weather is sampled at 1 km so every cell gets a value (ERA5-Land itself is ~11 km).
+    """
     ee = _ee()
     region, _ = reserve_geometry(RESERVES[reserve], boundaries)
     flat = _flat(region)
+    foot = _footprint(region, flat)
     fc = _cells_fc(cells)
     era = ee.ImageCollection(ERA5_DAILY)
-    rows = []
+    area = ee.Image.pixelArea()
+    water_bands = [area.clip(region).rename("cell_m2")]
+    met_bands = []
     for i, start, end in periods(year):
         s, e = start.isoformat(), end.isoformat()
         wat = _water_image(region, flat, s, e)
-        area = ee.Image.pixelArea()
-        img = ee.Image.cat(
-            area.updateMask(wat.select("water")).rename("water_m2"),
-            area.updateMask(wat.select("valid")).rename("valid_m2"),
-            area.updateMask(wat.select("s1")).rename("s1_m2"),
-        )
+        water_bands += [
+            area.updateMask(wat.select("water").And(foot)).rename(f"water_m2_{i}"),
+            area.updateMask(wat.select("valid")).rename(f"valid_m2_{i}"),
+            area.updateMask(wat.select("s1")).rename(f"s1_m2_{i}"),
+        ]
         weather = era.filterDate(s, e)
-        met = ee.Image.cat(
-            weather.select("total_precipitation_sum").sum().multiply(1000).rename("rain_mm"),
-            weather.select("potential_evaporation_sum").sum().multiply(-1000).rename("pet_mm"),  # ERA5 sign: negative = loss
-            weather.select("temperature_2m").mean().subtract(273.15).rename("t2m_c"),
-        )
-        water = img.reduceRegions(collection=fc, reducer=ee.Reducer.sum(), scale=SCALE_M, crs=UTM)
-        both = met.reduceRegions(collection=water, reducer=ee.Reducer.mean(), scale=11_132)
-        keep = ["cell_id", "area", "water_m2", "valid_m2", "s1_m2", "rain_mm", "pet_mm", "t2m_c"]
-        for f in both.map(lambda f: ee.Feature(None, f.toDictionary(keep))).getInfo()["features"]:
-            p = f["properties"]
-            cell_area = p.get("area") or 0.0
-            valid = p.get("valid_m2") or 0.0
-            rows.append({
-                "cell_id": p["cell_id"], "reserve": reserve, "year": year, "period": i,
-                "period_start": s, "period_end": (end - timedelta(days=1)).isoformat(),
-                "water_m2": round(p.get("water_m2") or 0.0, 1),
-                "valid_frac": round(valid / cell_area, 3) if cell_area else 0.0,
-                "s1_frac": round((p.get("s1_m2") or 0.0) / valid, 3) if valid else 0.0,
-                "rain_mm": None if p.get("rain_mm") is None else round(p["rain_mm"], 1),
-                "pet_mm": None if p.get("pet_mm") is None else round(p["pet_mm"], 1),
-                "t2m_c": None if p.get("t2m_c") is None else round(p["t2m_c"], 1),
-            })
-    return rows
+        met_bands += [
+            weather.select("total_precipitation_sum").sum().multiply(1000).rename(f"rain_mm_{i}"),
+            weather.select("potential_evaporation_sum").sum().multiply(-1000).rename(f"pet_mm_{i}"),  # ERA5 sign: negative = loss
+            weather.select("temperature_2m").mean().subtract(273.15).rename(f"t2m_c_{i}"),
+        ]
+    water = ee.Image.cat(water_bands).reduceRegions(collection=fc, reducer=ee.Reducer.sum(), scale=SCALE_M, crs=UTM)
+    both = ee.Image.cat(met_bands).reduceRegions(collection=water, reducer=ee.Reducer.mean(), scale=CELL_M, crs=UTM)
+    # Drop geometry server-side: only numbers per cell id come back.
+    feats = both.map(lambda f: ee.Feature(None, f.toDictionary())).getInfo()["features"]
+    return [row for f in feats for row in period_rows(f["properties"], reserve, year)]
 
 
 def sample_jrc(reserve: str, year: int, cells: list[dict], boundaries: str | None) -> list[dict]:

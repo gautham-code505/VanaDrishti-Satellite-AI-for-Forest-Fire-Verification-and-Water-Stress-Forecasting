@@ -16,11 +16,33 @@ CELL_RE = re.compile(r"^[A-Z]{3}_\d{4}$")
 def test_periods_cover_season_contiguously():
     ps = bc.periods(2024)
     assert ps[0][1] == date(2024, 1, 1)
-    assert ps[-1][2] == date(2024, 6, 11)  # end is exclusive: season ends 10 June
+    assert ps[-1][2] <= date(2024, 6, 11)  # end is exclusive: season ends by 10 June
     assert [p[0] for p in ps] == list(range(len(ps)))
     for (_, s1, e1), (_, s2, _) in zip(ps, ps[1:]):
-        assert e1 == s2 and (e1 - s1).days == bc.PERIOD_DAYS
-    assert 1 <= (ps[-1][2] - ps[-1][1]).days <= bc.PERIOD_DAYS
+        assert e1 == s2
+    assert all((e - s).days == bc.PERIOD_DAYS for _, s, e in ps)  # no short trailing period
+
+
+def test_every_year_has_ten_full_periods():
+    assert {len(bc.periods(y)) for y in bc.YEARS} == {10}
+
+
+def test_period_rows_fraction_bounds_and_missing_weather():
+    props = {"cell_id": "MUD_0001", "cell_m2": 400_000.0}
+    for i, _, _ in bc.periods(2024):
+        props.update({f"water_m2_{i}": 2_000.0, f"valid_m2_{i}": 400_050.0, f"s1_m2_{i}": 100_000.0,
+                      f"rain_mm_{i}": 3.04, f"pet_mm_{i}": 120.0, f"t2m_c_{i}": 25.0})
+    props.pop("t2m_c_0")
+    rows = bc.period_rows(props, "Mudumalai", 2024)
+    assert len(rows) == len(bc.periods(2024)) and list(rows[0]) == bc.PERIOD_FIELDS
+    assert rows[0]["valid_frac"] == 1.0  # edge rounding never pushes it above 1
+    assert rows[0]["s1_frac"] == 0.25 and rows[0]["rain_mm"] == 3.0
+    assert rows[0]["t2m_c"] is None and rows[1]["t2m_c"] == 25.0
+
+
+def test_period_rows_empty_cell_gives_zeros():
+    rows = bc.period_rows({"cell_id": "MUD_0002", "cell_m2": 0.0}, "Mudumalai", 2024)
+    assert all(r["valid_frac"] == 0.0 and r["s1_frac"] == 0.0 and r["water_m2"] == 0.0 for r in rows)
 
 
 def test_number_cells_is_north_to_south_then_west_to_east():
