@@ -23,9 +23,10 @@ The only link between the ML side (`ml/`, Claude Code) and the app side (`fronte
   }
 ]
 ```
-- `p_fire`: model probability of a real forest fire (0–1)
-- `ci_low` / `ci_high`: 90% conformal interval
-- `label`: `"verified"` | `"uncertain"` | `"likely_false"`
+- `p_fire`: model probability of a real forest fire (0–1), calibrated with inductive Venn–Abers on a spatially held-out calibration set
+- `ci_low` / `ci_high`: Venn–Abers probability interval (p0, p1); always `ci_low <= p_fire <= ci_high`
+- `label`: `"verified"` | `"uncertain"` | `"likely_false"`, from a 90% Mondrian (class-conditional) conformal
+  prediction set: {fire} → verified, {no fire} → likely_false, both or neither → uncertain
 - `top_reasons`: exactly 3 short SHAP-based reasons, plain English
 - Alert lat/lng is public FIRMS data, so it may be exact (rounded to 3 decimals).
 
