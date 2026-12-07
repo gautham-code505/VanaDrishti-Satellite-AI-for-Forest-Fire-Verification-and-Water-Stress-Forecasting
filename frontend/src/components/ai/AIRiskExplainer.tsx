@@ -40,7 +40,7 @@ export const AIRiskExplainer: React.FC<AIRiskExplainerProps> = ({ incident }) =>
         </div>
 
         <span className="badge badge-ai">
-          SECTOR 4B ALERT
+          {incident.location.sector.split(' - ')[0].toUpperCase()}
         </span>
       </div>
 
@@ -49,7 +49,7 @@ export const AIRiskExplainer: React.FC<AIRiskExplainerProps> = ({ incident }) =>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 600 }}>
           <span style={{ color: 'var(--text-muted)' }}>WILDFIRE SPREAD INDEX</span>
           <span style={{ color: 'var(--rose-danger)', fontWeight: 800, fontSize: '1.1rem' }}>
-            {aiRisk.riskScorePercent} / 100 (CRITICAL)
+            {aiRisk.riskScorePercent} / 100 ({incident.severity})
           </span>
         </div>
         <div style={{
@@ -104,7 +104,7 @@ export const AIRiskExplainer: React.FC<AIRiskExplainerProps> = ({ incident }) =>
           <div>
             <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>SPREAD VECTOR</div>
             <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--rose-danger)' }}>
-              NE Preserve
+              {aiRisk.spreadVector.split(' ')[0]}
             </div>
           </div>
         </div>

@@ -1,7 +1,7 @@
 import React from 'react';
-import { LayoutDashboard, Map, BrainCircuit, ShieldAlert, Truck, FileText, Settings, HelpCircle, Route } from 'lucide-react';
+import { LayoutDashboard, Map, BrainCircuit, ShieldAlert, Truck, FileText, Settings, HelpCircle, Route, Droplets } from 'lucide-react';
 
-export type TabType = 'overview' | 'map' | 'ai-risk' | 'incidents' | 'dispatch' | 'patrols' | 'reports';
+export type TabType = 'overview' | 'map' | 'ai-risk' | 'incidents' | 'dispatch' | 'patrols' | 'water-tankers' | 'reports';
 
 interface SidebarProps {
   activeTab: TabType;
@@ -16,6 +16,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
     { id: 'incidents', label: 'Active Incidents', icon: ShieldAlert, count: 3 },
     { id: 'dispatch', label: 'Unit Dispatch', icon: Truck },
     { id: 'patrols', label: 'Patrol Management', icon: Route },
+    { id: 'water-tankers', label: 'Water Tankers', icon: Droplets },
     { id: 'reports', label: 'Reports & Logs', icon: FileText },
   ];
 
@@ -32,7 +33,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
       position: 'sticky',
       top: 'var(--header-height)',
     }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <nav aria-label="Primary" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
         <div style={{ padding: '0 12px 10px 12px', fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-dim)', letterSpacing: '0.08em' }}>
           NAVIGATION MENU
         </div>
@@ -42,6 +43,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
           return (
             <button
               key={item.id}
+              type="button"
+              aria-current={isActive ? 'page' : undefined}
               onClick={() => setActiveTab(item.id as TabType)}
               style={{
                 display: 'flex',
@@ -75,7 +78,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
             </button>
           );
         })}
-      </div>
+      </nav>
 
       {/* Sidebar Footer */}
       <div className="glass-panel" style={{ padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
