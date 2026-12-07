@@ -35,12 +35,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const [selectedAlert, setSelectedAlert] = useState<VerifiedAlert | null>(null);
   const [dailyBrief, setDailyBrief] = useState<DailyBrief>(FALLBACK_DAILY_BRIEF);
   const [activePatrols, setActivePatrols] = useState(0);
-  const mapSectionRef = useRef<HTMLDivElement | null>(null);
+  const mapCardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (highlightedCellId && mapSectionRef.current) {
-      mapSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    if (!highlightedCellId) return;
+    const id = requestAnimationFrame(() => {
+      mapCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => cancelAnimationFrame(id);
   }, [highlightedCellId]);
 
   useEffect(() => {
@@ -180,29 +182,26 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       )}
 
       {/* Main Command Workspace Grid (Leaflet Map + "Why" Panel) */}
-      <div
-        ref={mapSectionRef}
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1.35fr) minmax(300px, 0.85fr)',
-          gap: '20px',
-          alignItems: 'stretch',
-        }}
-      >
-        <TacticalMap
-          incidents={incidentsList}
-          onSelectIncident={setSelectedIncident}
-          selectedIncidentId={selectedIncident.id}
-          alerts={mlData.alerts}
-          selectedAlertId={selectedAlert?.id ?? null}
-          onSelectAlert={handleSelectAlert}
-          waterGrid={mlData.waterGrid}
-          showWaterLayer={showWaterLayer}
-          onToggleWaterLayer={onToggleWaterLayer}
-          highlightedCellId={highlightedCellId}
-          loading={mlData.loading}
-          error={mlData.error}
-        />
+      <div className="command-workspace-grid">
+        <div
+          ref={mapCardRef}
+          style={{ scrollMarginTop: 'calc(var(--header-height) + 16px)', minWidth: 0, height: '100%' }}
+        >
+          <TacticalMap
+            incidents={incidentsList}
+            onSelectIncident={setSelectedIncident}
+            selectedIncidentId={selectedIncident.id}
+            alerts={mlData.alerts}
+            selectedAlertId={selectedAlert?.id ?? null}
+            onSelectAlert={handleSelectAlert}
+            waterGrid={mlData.waterGrid}
+            showWaterLayer={showWaterLayer}
+            onToggleWaterLayer={onToggleWaterLayer}
+            highlightedCellId={highlightedCellId}
+            loading={mlData.loading}
+            error={mlData.error}
+          />
+        </div>
 
         <AlertWhyPanel
           alert={selectedAlert}

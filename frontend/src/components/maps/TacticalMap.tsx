@@ -112,12 +112,19 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     );
   }, [highlightedCellId, waterGrid]);
 
-  const footerCoords = useMemo(() => {
+  const statusLine = useMemo(() => {
+    if (highlightedFeature) {
+      const { cell_id, reserve } = highlightedFeature.properties;
+      return `CELL ${cell_id} • ${reserve.toUpperCase()}`;
+    }
+    if (highlightedCellId) {
+      return `CELL ${highlightedCellId}`;
+    }
     if (selectedAlert) {
       return `${selectedAlert.lat.toFixed(4)}° N, ${selectedAlert.lng.toFixed(4)}° E • ${selectedAlert.reserve.toUpperCase()}`;
     }
     return '11.5800° N, 76.5500° E • MUDUMALAI, WESTERN GHATS';
-  }, [selectedAlert]);
+  }, [highlightedFeature, highlightedCellId, selectedAlert]);
 
   return (
     <div
@@ -431,7 +438,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
             <Radio size={12} color="var(--emerald-primary)" aria-hidden="true" />
-            {footerCoords}
+            {statusLine}
           </span>
           <span style={{ color: 'var(--text-dim)' }}>|</span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#ef4444' }}>

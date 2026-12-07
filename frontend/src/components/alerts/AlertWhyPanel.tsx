@@ -57,23 +57,24 @@ export const AlertWhyPanel: React.FC<AlertWhyPanelProps> = ({ alert, onClose }) 
       }}
     >
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
           <div
             style={{
               padding: '8px',
               borderRadius: '10px',
               background: meta.bgColor,
               border: `1px solid ${meta.borderColor}`,
+              flexShrink: 0,
             }}
           >
             <BrainCircuit size={20} color={meta.color} aria-hidden="true" />
           </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
               Fire Verification &ldquo;Why&rdquo; Panel
             </h3>
-            <span style={{ fontSize: '0.75rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: '0.75rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', wordBreak: 'break-all' }}>
               {alert.id}
             </span>
           </div>
@@ -109,39 +110,70 @@ export const AlertWhyPanel: React.FC<AlertWhyPanelProps> = ({ alert, onClose }) 
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-          gap: '10px',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))',
+          gap: '12px',
           background: 'rgba(0, 0, 0, 0.25)',
           padding: '12px',
           borderRadius: 'var(--radius-sm)',
           border: '1px solid var(--border-glass)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Calendar size={15} color="var(--cyan-ai)" aria-hidden="true" />
-          <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          <Calendar size={15} color="var(--cyan-ai)" aria-hidden="true" style={{ flexShrink: 0 }} />
+          <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: '0.68rem', color: 'var(--text-dim)', fontWeight: 700 }}>DATE</div>
-            <div style={{ fontSize: '0.82rem', fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--text-main)' }}>
+            <div
+              title={alert.date}
+              style={{
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                fontFamily: 'var(--font-mono)',
+                color: 'var(--text-main)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {alert.date}
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <MapPin size={15} color="var(--emerald-primary)" aria-hidden="true" />
-          <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          <MapPin size={15} color="var(--emerald-primary)" aria-hidden="true" style={{ flexShrink: 0 }} />
+          <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: '0.68rem', color: 'var(--text-dim)', fontWeight: 700 }}>RESERVE</div>
-            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-main)' }}>
+            <div
+              title={alert.reserve}
+              style={{
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                color: 'var(--text-main)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {alert.reserve}
             </div>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Satellite size={15} color="var(--amber-warning)" aria-hidden="true" />
-          <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          <Satellite size={15} color="var(--amber-warning)" aria-hidden="true" style={{ flexShrink: 0 }} />
+          <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: '0.68rem', color: 'var(--text-dim)', fontWeight: 700 }}>SOURCE</div>
-            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-main)' }}>
+            <div
+              title={alert.source}
+              style={{
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                color: 'var(--text-main)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {alert.source}
             </div>
           </div>
