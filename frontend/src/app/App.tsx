@@ -9,19 +9,25 @@ import { ReportsPage } from '../pages/Reports/ReportsPage';
 import { SettingsPage } from '../pages/Settings/SettingsPage';
 import { LoginPage } from '../pages/Login/LoginPage';
 import { PatrolsPage } from '../pages/Patrols/PatrolsPage';
+import { WaterTankersPage } from '../pages/WaterTankers/WaterTankersPage';
 import { DispatchModal } from '../components/dialogs/DispatchModal';
-import { MOCK_INCIDENTS, fetchIncidents, confirmUnitDispatch } from '../services/incidentService';
+import { fetchIncidents, confirmUnitDispatch } from '../services/incidentService';
 import { EmergencyIncident } from '../types/incident';
+import { useMlData } from '../hooks/useMlData';
 
 export const App: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const [dispatchIncident, setDispatchIncident] = useState<EmergencyIncident | null>(null);
   const [activeCount, setActiveCount] = useState<number>(3);
+  const [showWaterLayer, setShowWaterLayer] = useState<boolean>(true);
+  const [highlightedCellId, setHighlightedCellId] = useState<string | null>(null);
+
+  const mlData = useMlData();
 
   useEffect(() => {
-    fetchIncidents().then(data => {
-      setActiveCount(data.filter(i => i.status !== 'RESOLVED' && i.status !== 'CONTAINED').length);
+    fetchIncidents().then((data) => {
+      setActiveCount(data.filter((i) => i.status !== 'RESOLVED' && i.status !== 'CONTAINED').length);
     });
   }, [activeTab]);
 
@@ -31,11 +37,16 @@ export const App: React.FC = () => {
 
   const handleConfirmDispatch = (incidentId: string, unitId: string, notes: string) => {
     confirmUnitDispatch(incidentId, unitId, notes).then(() => {
-      console.log(`Unit ${unitId} dispatched to incident ${incidentId} with notes: ${notes}`);
-      fetchIncidents().then(data => {
-        setActiveCount(data.filter(i => i.status !== 'RESOLVED' && i.status !== 'CONTAINED').length);
+      fetchIncidents().then((data) => {
+        setActiveCount(data.filter((i) => i.status !== 'RESOLVED' && i.status !== 'CONTAINED').length);
       });
     });
+  };
+
+  const handleSelectTankerCell = (cellId: string) => {
+    setHighlightedCellId(cellId);
+    setShowWaterLayer(true);
+    setActiveTab('map');
   };
 
   if (!isAuthenticated) {
@@ -53,12 +64,16 @@ export const App: React.FC = () => {
         <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
 
         {/* Content Router */}
-        <main style={{ flex: 1, padding: '24px', overflowY: 'auto' }}>
-          {activeTab === 'overview' && <DashboardPage />}
-
-          {activeTab === 'map' && <DashboardPage />}
-
-          {activeTab === 'ai-risk' && <DashboardPage />}
+        <main style={{ flex: 1, padding: '24px', overflowY: 'auto', minWidth: 0 }}>
+          {(activeTab === 'overview' || activeTab === 'map' || activeTab === 'ai-risk') && (
+            <DashboardPage
+              mlData={mlData}
+              showWaterLayer={showWaterLayer}
+              onToggleWaterLayer={setShowWaterLayer}
+              highlightedCellId={highlightedCellId}
+              onClearHighlightedCell={() => setHighlightedCellId(null)}
+            />
+          )}
 
           {activeTab === 'incidents' && (
             <IncidentsPage onOpenDispatch={handleOpenDispatch} />
@@ -68,10 +83,20 @@ export const App: React.FC = () => {
 
           {activeTab === 'patrols' && <PatrolsPage />}
 
+          {activeTab === 'water-tankers' && (
+            <WaterTankersPage
+              tankers={mlData.tankers}
+              loading={mlData.loading}
+              error={mlData.error}
+              onRetry={mlData.reload}
+              onSelectCell={handleSelectTankerCell}
+            />
+          )}
+
           {activeTab === 'reports' && <ReportsPage />}
 
           {/* Settings Tab rendering when selected */}
-          {activeTab === ('settings' as any) && <SettingsPage />}
+          {activeTab === ('settings' as unknown as TabType) && <SettingsPage />}
         </main>
       </div>
 

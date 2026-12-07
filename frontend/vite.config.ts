@@ -8,11 +8,15 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      '@mocks': path.resolve(__dirname, '../ml/outputs'),
     },
   },
   server: {
     port: 3000,
     open: true,
+    fs: {
+      allow: ['..'],
+    },
     proxy: {
       '/api': {
         target: 'http://localhost:8000',

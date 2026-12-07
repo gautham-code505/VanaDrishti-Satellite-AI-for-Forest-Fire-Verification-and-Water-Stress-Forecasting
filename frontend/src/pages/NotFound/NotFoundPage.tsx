@@ -21,7 +21,7 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({ onReturnHome }) => {
         404 — SECTOR OUT OF BOUNDS
       </h1>
       <p style={{ color: 'var(--text-muted)', maxWidth: '400px' }}>
-        The requested tactical coordinate or telemetry channel is outside current Sierra Nevada command bounds.
+        The requested tactical coordinate or telemetry channel is outside current Western Ghats command bounds.
       </p>
       <button
         onClick={onReturnHome}

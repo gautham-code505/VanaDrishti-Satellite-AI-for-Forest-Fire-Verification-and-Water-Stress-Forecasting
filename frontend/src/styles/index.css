@@ -118,3 +118,128 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--cyan-ai);
   border: 1px solid rgba(6, 182, 212, 0.3);
 }
+
+.badge-neutral {
+  background: rgba(148, 163, 184, 0.15);
+  color: var(--text-muted);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+/* Focus indicators & accessibility utilities */
+:where(a:any-link, button, input, select, textarea, [tabindex='0']):focus-visible {
+  outline: 2px solid var(--emerald-primary);
+  outline-offset: 2px;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Responsive table container */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+}
+
+.tanker-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 0.85rem;
+}
+
+.tanker-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: rgba(9, 13, 22, 0.96);
+}
+
+.tanker-table th:has(> button) {
+  padding: 0;
+}
+
+.tanker-table th > button {
+  width: 100%;
+  min-block-size: 36px;
+  padding: 10px 12px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+@container (width < 600px) {
+  .tanker-table,
+  .tanker-table thead,
+  .tanker-table tbody,
+  .tanker-table tr,
+  .tanker-table th,
+  .tanker-table td {
+    display: block;
+  }
+
+  .tanker-table thead {
+    display: none;
+  }
+
+  .tanker-table tbody tr {
+    margin-block-end: 12px;
+    border: 1px solid var(--border-glass);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    background: rgba(15, 23, 42, 0.55);
+  }
+
+  .tanker-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+}
+
+/* Leaflet map dark integration */
+.leaflet-container {
+  background: #060a12;
+  font-family: var(--font-sans);
+}
+
+.vd-map-tooltip.leaflet-tooltip {
+  background: rgba(9, 13, 22, 0.94);
+  color: var(--text-main);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  padding: 8px 10px;
+  font-size: 0.78rem;
+}
+
+.vd-map-tooltip.leaflet-tooltip-top::before {
+  border-top-color: rgba(16, 185, 129, 0.35);
+}
+
+.leaflet-control-attribution {
+  background: rgba(9, 13, 22, 0.78) !important;
+  color: var(--text-dim) !important;
+  font-size: 10px !important;
+}
+
+.leaflet-control-attribution a {
+  color: var(--text-muted) !important;
+}

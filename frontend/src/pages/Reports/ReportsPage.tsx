@@ -65,7 +65,7 @@ export const ReportsPage: React.FC = () => {
             96.4%
           </div>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-            Evaluated on 48 historical Sierra anomalies
+            Evaluated on 48 historical Western Ghats anomalies
           </span>
         </div>
 
@@ -103,18 +103,18 @@ export const ReportsPage: React.FC = () => {
             </thead>
             <tbody>
               <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.04)' }}>
-                <td style={{ padding: '10px', color: 'var(--text-muted)' }}>2026-08-01</td>
-                <td style={{ padding: '10px', fontWeight: 700, color: 'var(--text-main)' }}>SIERRA-FIRE-ALPHA</td>
-                <td style={{ padding: '10px' }}>Sector 4B</td>
-                <td style={{ padding: '10px', color: 'var(--rose-danger)', fontWeight: 700 }}>94%</td>
+                <td style={{ padding: '10px', color: 'var(--text-muted)' }}>2026-03-18</td>
+                <td style={{ padding: '10px', fontWeight: 700, color: 'var(--text-main)' }}>MUD-MASINAGUDI-FIRE</td>
+                <td style={{ padding: '10px' }}>Mudumalai TR - Masinagudi</td>
+                <td style={{ padding: '10px', color: 'var(--rose-danger)', fontWeight: 700 }}>68%</td>
                 <td style={{ padding: '10px' }}><span className="badge badge-safe">CONTAINED</span></td>
                 <td style={{ padding: '10px' }}><button style={{ background: 'transparent', border: '1px solid var(--border-glass)', color: 'var(--cyan-ai)', padding: '4px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '0.75rem' }}>VIEW LOG</button></td>
               </tr>
               <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.04)' }}>
-                <td style={{ padding: '10px', color: 'var(--text-muted)' }}>2026-07-28</td>
-                <td style={{ padding: '10px', fontWeight: 700, color: 'var(--text-main)' }}>PINE-FLARE-BRAVO</td>
-                <td style={{ padding: '10px' }}>Sector 2A</td>
-                <td style={{ padding: '10px', color: 'var(--amber-warning)', fontWeight: 700 }}>68%</td>
+                <td style={{ padding: '10px', color: 'var(--text-muted)' }}>2026-03-15</td>
+                <td style={{ padding: '10px', fontWeight: 700, color: 'var(--text-main)' }}>MUD-KARGUDI-SMOULDER</td>
+                <td style={{ padding: '10px' }}>Mudumalai TR - Kargudi</td>
+                <td style={{ padding: '10px', color: 'var(--amber-warning)', fontWeight: 700 }}>53%</td>
                 <td style={{ padding: '10px' }}><span className="badge badge-safe">RESOLVED</span></td>
                 <td style={{ padding: '10px' }}><button style={{ background: 'transparent', border: '1px solid var(--border-glass)', color: 'var(--cyan-ai)', padding: '4px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '0.75rem' }}>VIEW LOG</button></td>
               </tr>
