@@ -71,6 +71,7 @@ NATURAL_CLASSES = {10, 20, 30}  # tree, shrub, grassland
 NON_FOREST_CLASSES = {40, 50}  # cropland, built-up
 NEIGHBOUR_KM, NEIGHBOUR_DAYS = 1.0, 1
 CHUNK = 40  # alerts per Earth Engine request
+WORKERS = 4  # parallel requests; Earth Engine allows several concurrent requests per user
 SEED = 42
 
 FIRMS_FEATURES = ["frp", "bright_ti4", "bright_ti5", "scan", "track", "confidence_ord", "is_night"]
@@ -337,14 +338,18 @@ def _sample_feature(f):
     rain30 = era.filterDate(d.advance(-30, "day"), d).select("total_precipitation_sum").sum().rename("rain_30d_m")
     rain = rain7.addBands(rain30).reduceRegion(ee.Reducer.first(), point, 11_132)
 
-    props = (
-        ee.Dictionary(fracs).combine(terrain).combine(day_vals).combine(rain)
-        .combine(valid)
-        .combine(idx)
-        .set("dnbr_mean", dn.get("dnbr_mean")).set("dnbr_p90", dn.get("dnbr_p90")).set("dnbr_bg", bg.get("dnbr"))
-        .set("lc_point", lc_point).set("id", f.get("id"))
-    )
-    return ee.Feature(None, props)  # geometry dropped server-side
+    props = ee.Dictionary(fracs).combine(terrain).combine(day_vals).combine(rain).combine(valid).combine(idx)
+    # Fully masked areas (e.g. a cloudy ring) give null; leave the key out instead of failing the chunk.
+    for key, value in (("dnbr_mean", dn.get("dnbr_mean")), ("dnbr_p90", dn.get("dnbr_p90")),
+                       ("dnbr_bg", bg.get("dnbr")), ("lc_point", lc_point)):
+        props = _set_if_present(props, key, value)
+    return ee.Feature(None, props.set("id", f.get("id")))  # geometry dropped server-side
+
+
+def _set_if_present(d, key: str, value):
+    """Server-side: d.set(key, value) unless value is null (ee.Dictionary.set rejects null)."""
+    ee = _ee()
+    return ee.Dictionary(ee.Algorithms.If(ee.Algorithms.IsEqual(value, None), d, ee.Dictionary(d).set(key, value)))
 
 
 def sample_chunk(alerts: Sequence[dict]) -> dict[str, dict]:
@@ -388,6 +393,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--boundaries", help="FeatureCollection asset with a 'reserve' property")
     parser.add_argument("--limit", type=int, help="only process this many new alerts (quick test)")
     parser.add_argument("--dry-run", action="store_true", help="synthetic alerts and samples, no Earth Engine")
+    parser.add_argument("--workers", type=int, default=WORKERS, help="parallel Earth Engine requests (default 4)")
     args = parser.parse_args(argv)
     args.out = args.out or (DRY_RUN_CSV if args.dry_run else OUT_CSV)
 
@@ -410,18 +416,33 @@ def main(argv: Sequence[str] | None = None) -> int:
         todo = todo[: args.limit]
     print(f"{len(already)} already done, {len(todo)} to process", file=sys.stderr)
 
-    failed = 0
-    for i in range(0, len(todo), CHUNK):
-        chunk = todo[i : i + CHUNK]
+    failed = done = 0
+    chunks = [todo[i : i + CHUNK] for i in range(0, len(todo), CHUNK)]
+
+    def work(chunk):
         if args.dry_run:
-            props, errors = {a["id"]: synthetic_ee_props(rng, a) for a in chunk}, {}
-        else:
-            props, errors = sample_resilient(chunk, sample_chunk)
+            return chunk, {a["id"]: synthetic_ee_props(rng, a) for a in chunk}, {}
+        return (chunk, *sample_resilient(chunk, sample_chunk))
+
+    def save(chunk, props, errors):
+        nonlocal failed, done
         for alert_id, text in errors.items():  # skipped, not written: a re-run retries only these
             print(f"{alert_id} failed: {text}", file=sys.stderr)
         failed += len(errors)
+        done += len(chunk)
         append_rows([finish_row(a, reserves[a["id"]], props[a["id"]], local[a["id"]]) for a in chunk if a["id"] in props], args.out)
-        print(f"{min(i + CHUNK, len(todo))}/{len(todo)} alerts sampled", file=sys.stderr)
+        print(f"{done}/{len(todo)} alerts sampled", file=sys.stderr)
+
+    if args.dry_run or args.workers <= 1:
+        for chunk in chunks:
+            save(*work(chunk))
+    else:
+        # Requests run in threads; only this (main) thread writes the CSV, so rows never interleave.
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+
+        with ThreadPoolExecutor(max_workers=args.workers) as pool:
+            for fut in as_completed([pool.submit(work, c) for c in chunks]):
+                save(*fut.result())
 
     labels = []
     if args.out.exists():
