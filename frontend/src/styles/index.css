@@ -244,6 +244,63 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--text-muted) !important;
 }
 
+/* MarkerCluster & custom alert dots */
+.vd-alert-dot-wrap {
+  background: transparent;
+  border: none;
+}
+
+.vd-alert-dot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2px solid rgba(9, 13, 22, 0.85);
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.65);
+}
+
+.vd-alert-dot.is-selected {
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.85);
+}
+
+.vd-cluster-marker {
+  background: transparent;
+  border: none;
+}
+
+.vd-cluster-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(9, 13, 22, 0.9);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+/* Styled native controls */
+.vd-select {
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-glass);
+  background: rgba(9, 13, 22, 0.92);
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vd-select:hover {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
 /* Header & Dashboard responsive layout */
 .vd-header {
   min-height: var(--header-height);

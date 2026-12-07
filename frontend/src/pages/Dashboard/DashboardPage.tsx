@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Flame, Wind, Truck, BrainCircuit, Route, MapPin, X } from 'lucide-react';
+import { Flame, Wind, Truck, BrainCircuit, Route, MapPin, X, Info, AlertTriangle, RefreshCw } from 'lucide-react';
 import { listPatrols } from '../../services/patrolService';
 import { MOCK_INCIDENTS, fetchIncidents } from '../../services/incidentService';
 import { EmergencyIncident } from '../../types/incident';
@@ -65,7 +65,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!selectedAlert && mlData.alerts.length > 0) {
+    if (mlData.alerts.length === 0) {
+      setSelectedAlert(null);
+      return;
+    }
+    const stillExists = selectedAlert && mlData.alerts.some((a) => a.id === selectedAlert.id);
+    if (!stillExists) {
       const firstVerified = mlData.alerts.find((a) => a.label === 'verified');
       setSelectedAlert(firstVerified ?? mlData.alerts[0]);
     }
@@ -82,6 +87,93 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Mock / Missing Data Banners */}
+      {mlData.hasMockData && (
+        <div
+          role="status"
+          className="glass-panel"
+          style={{
+            padding: '10px 16px',
+            borderColor: 'rgba(245, 158, 11, 0.45)',
+            background: 'rgba(245, 158, 11, 0.12)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            fontSize: '0.82rem',
+            fontWeight: 700,
+            color: 'var(--amber-warning)',
+          }}
+        >
+          <Info size={16} aria-hidden="true" />
+          <span>Demo data</span>
+        </div>
+      )}
+
+      {mlData.hasMissingData && (
+        <div
+          role="alert"
+          className="glass-panel"
+          style={{
+            padding: '10px 16px',
+            borderColor: 'var(--rose-danger)',
+            background: 'rgba(239, 68, 68, 0.12)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            fontSize: '0.82rem',
+            fontWeight: 700,
+            color: 'var(--rose-danger)',
+          }}
+        >
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>ML output missing</span>
+        </div>
+      )}
+
+      {/* ML Status Error Banner */}
+      {mlData.statusError && (
+        <div
+          role="alert"
+          className="glass-panel"
+          style={{
+            padding: '10px 16px',
+            borderColor: 'var(--rose-danger)',
+            background: 'rgba(239, 68, 68, 0.12)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px',
+            flexWrap: 'wrap',
+            fontSize: '0.82rem',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <AlertTriangle size={15} color="var(--rose-danger)" aria-hidden="true" />
+            {mlData.statusError}
+          </span>
+          <button
+            type="button"
+            onClick={mlData.reloadStatus}
+            style={{
+              minHeight: '28px',
+              padding: '4px 10px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid rgba(239, 68, 68, 0.45)',
+              background: 'rgba(239, 68, 68, 0.22)',
+              color: '#fff',
+              fontSize: '0.75rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+            }}
+          >
+            <RefreshCw size={12} aria-hidden="true" /> Retry
+          </button>
+        </div>
+      )}
+
       <AIDailyBrief brief={dailyBrief} />
 
       {/* Top Metric Telemetry Row */}
@@ -103,7 +195,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         />
         <MetricCard
           title="ML Verified Fires"
-          value={`${verifiedCount} / ${mlData.alerts.length}`}
+          value={mlData.alertsLoading ? '...' : `${verifiedCount} / ${mlData.alerts.length}`}
           subtitle="VIIRS alerts checked by LightGBM"
           icon={Flame}
           trend="Conformal 90% CI"
@@ -122,7 +214,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <MetricCard
           title="Aerial & Ground Dispatches"
           value="7 UNITS"
-          subtitle="Mudumalai & Sathyamangalam"
+          subtitle="5 Tiger Reserves"
           icon={Truck}
           trend="All EN-ROUTE"
           trendType="positive"
@@ -200,11 +292,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             selectedAlertId={selectedAlert?.id ?? null}
             onSelectAlert={handleSelectAlert}
             waterGrid={mlData.waterGrid}
+            waterWeek={mlData.waterWeek}
             showWaterLayer={showWaterLayer}
             onToggleWaterLayer={onToggleWaterLayer}
             highlightedCellId={highlightedCellId}
-            loading={mlData.loading}
-            error={mlData.error}
+            alertsLoading={mlData.alertsLoading}
+            alertsError={mlData.alertsError}
+            waterLoading={mlData.waterLoading}
+            waterError={mlData.waterError}
+            onRetryAlerts={mlData.reloadAlerts}
+            onRetryWater={mlData.reloadWater}
           />
         </div>
 
@@ -227,9 +324,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           alerts={mlData.alerts}
           selectedAlertId={selectedAlert?.id ?? null}
           onSelectAlert={handleSelectAlert}
-          loading={mlData.loading}
-          error={mlData.error}
-          onRetry={mlData.reload}
+          alertYear={mlData.alertYear}
+          onChangeYear={mlData.setAlertYear}
+          alertLabel={mlData.alertLabel}
+          onChangeLabel={mlData.setAlertLabel}
+          loading={mlData.alertsLoading}
+          error={mlData.alertsError}
+          onRetry={mlData.reloadAlerts}
         />
 
         <AIRiskExplainer incident={selectedIncident} />

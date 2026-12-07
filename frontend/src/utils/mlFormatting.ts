@@ -1,4 +1,12 @@
-import { AlertLabel } from '../types/ml';
+import { AlertLabel, ReserveName } from '../types/ml';
+
+export const RESERVES: ReserveName[] = [
+  'Mudumalai',
+  'Sathyamangalam',
+  'Anamalai',
+  'Bandipur',
+  'Nagarhole',
+];
 
 export interface AlertLabelStyle {
   text: string;
@@ -56,11 +64,14 @@ export function getWaterStressColor(stress: number): string {
 }
 
 export function formatDaysToDry(days: number | null): string {
-  return days === null ? 'no open water' : `${days} days`;
+  if (days === 0) return 'already below half';
+  if (days === null) return 'too little water to forecast';
+  return `${days} days`;
 }
 
 export function formatCiDays(ci: [number, number] | null): string {
-  return ci === null ? 'no open water' : `${ci[0]}–${ci[1]} days`;
+  if (ci === null) return 'too little water to forecast';
+  return `${ci[0]}–${ci[1]} days`;
 }
 
 export function toPercent(prob: number): number {

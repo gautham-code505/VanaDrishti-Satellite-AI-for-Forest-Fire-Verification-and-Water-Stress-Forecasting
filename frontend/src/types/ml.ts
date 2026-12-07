@@ -59,3 +59,17 @@ export interface TankerPriorityItem {
   days_to_dry: number | null;
   stress_0_1: number;
 }
+
+export type MlFileSource = 'real' | 'mock' | 'missing';
+
+export interface MlFileStatus {
+  source: MlFileSource;
+  file: string | null;
+}
+
+export interface MlStatusResponse {
+  'alerts_verified.json': MlFileStatus;
+  'water_grid.geojson': MlFileStatus;
+  'tanker_list.json': MlFileStatus;
+  water_week: string | null;
+}

@@ -1,41 +1,50 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Flame, RefreshCw, AlertTriangle } from 'lucide-react';
-import { AlertLabel, VerifiedAlert } from '../../types/ml';
+import { AlertYearFilter, AlertLabelFilter } from '../../hooks/useMlData';
+import { VerifiedAlert } from '../../types/ml';
 import { ALERT_LABEL_META, toPercent } from '../../utils/mlFormatting';
 
 interface VerifiedAlertsListProps {
   alerts: VerifiedAlert[];
   selectedAlertId: string | null;
   onSelectAlert: (alert: VerifiedAlert) => void;
+  alertYear: AlertYearFilter;
+  onChangeYear: (year: AlertYearFilter) => void;
+  alertLabel: AlertLabelFilter;
+  onChangeLabel: (label: AlertLabelFilter) => void;
   loading: boolean;
   error: string | null;
   onRetry: () => void;
 }
 
-type LabelFilter = 'all' | AlertLabel;
+const YEAR_OPTIONS: Array<{ value: AlertYearFilter; label: string }> = [
+  { value: '2025', label: '2025 (Default)' },
+  { value: '2024', label: '2024' },
+  { value: '2023', label: '2023' },
+  { value: '2022', label: '2022' },
+  { value: '2021', label: '2021' },
+  { value: '2020', label: '2020' },
+  { value: '2019', label: '2019' },
+  { value: 'all', label: 'All (2019–2025)' },
+];
+
+const INITIAL_LIST_LIMIT = 150;
 
 export const VerifiedAlertsList: React.FC<VerifiedAlertsListProps> = ({
   alerts,
   selectedAlertId,
   onSelectAlert,
+  alertYear,
+  onChangeYear,
+  alertLabel,
+  onChangeLabel,
   loading,
   error,
   onRetry,
 }) => {
-  const [filter, setFilter] = useState<LabelFilter>('all');
+  const [showAllRows, setShowAllRows] = useState(false);
 
-  const counts = useMemo(() => {
-    const c = { all: alerts.length, verified: 0, uncertain: 0, likely_false: 0 };
-    for (const a of alerts) {
-      c[a.label] += 1;
-    }
-    return c;
-  }, [alerts]);
-
-  const filtered = useMemo(
-    () => (filter === 'all' ? alerts : alerts.filter((a) => a.label === filter)),
-    [alerts, filter]
-  );
+  const visibleAlerts = showAllRows ? alerts : alerts.slice(0, INITIAL_LIST_LIMIT);
 
   return (
     <section
@@ -52,49 +61,78 @@ export const VerifiedAlertsList: React.FC<VerifiedAlertsListProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Flame size={18} color="var(--rose-danger)" aria-hidden="true" />
           <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
-            ML Verified Satellite Fire Alerts
+            ML Verified Satellite Fire Alerts ({alerts.length})
           </h3>
         </div>
 
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }} role="group" aria-label="Filter alerts by verification label">
-          {(
-            [
-              { id: 'all', label: `All (${counts.all})` },
-              { id: 'verified', label: `Verified (${counts.verified})` },
-              { id: 'uncertain', label: `Uncertain (${counts.uncertain})` },
-              { id: 'likely_false', label: `Likely False (${counts.likely_false})` },
-            ] as Array<{ id: LabelFilter; label: string }>
-          ).map((item) => {
-            const active = filter === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setFilter(item.id)}
-                style={{
-                  minHeight: '28px',
-                  padding: '4px 10px',
-                  borderRadius: 'var(--radius-sm)',
-                  border: `1px solid ${active ? 'var(--emerald-primary)' : 'var(--border-glass)'}`,
-                  background: active ? 'rgba(16, 185, 129, 0.16)' : 'rgba(255, 255, 255, 0.04)',
-                  color: active ? 'var(--emerald-primary)' : 'var(--text-muted)',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+        {/* Season / Year selector */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <label
+            htmlFor="alert-year-select"
+            style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)' }}
+          >
+            Season
+          </label>
+          <select
+            id="alert-year-select"
+            className="vd-select"
+            value={alertYear}
+            onChange={(e) => {
+              setShowAllRows(false);
+              onChangeYear(e.target.value as AlertYearFilter);
+            }}
+          >
+            {YEAR_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
         </div>
+      </div>
+
+      {/* Label filter */}
+      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }} role="group" aria-label="Filter alerts by verification label">
+        {(
+          [
+            { id: 'all', label: 'All Labels' },
+            { id: 'verified', label: 'Verified' },
+            { id: 'uncertain', label: 'Uncertain' },
+            { id: 'likely_false', label: 'Likely False' },
+          ] as Array<{ id: AlertLabelFilter; label: string }>
+        ).map((item) => {
+          const active = alertLabel === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setShowAllRows(false);
+                onChangeLabel(item.id);
+              }}
+              style={{
+                minHeight: '28px',
+                padding: '4px 10px',
+                borderRadius: 'var(--radius-sm)',
+                border: `1px solid ${active ? 'var(--emerald-primary)' : 'var(--border-glass)'}`,
+                background: active ? 'rgba(16, 185, 129, 0.16)' : 'rgba(255, 255, 255, 0.04)',
+                color: active ? 'var(--emerald-primary)' : 'var(--text-muted)',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {item.label}
+            </button>
+          );
+        })}
       </div>
 
       {loading && (
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '16px 0', color: 'var(--text-muted)' }}>
           <progress aria-label="Loading verified fire alerts" />
-          <span style={{ fontSize: '0.85rem' }}>Loading ML verified fire alerts...</span>
+          <span style={{ fontSize: '0.85rem' }}>Loading verified fire alerts...</span>
         </div>
       )}
 
@@ -142,70 +180,99 @@ export const VerifiedAlertsList: React.FC<VerifiedAlertsListProps> = ({
         </div>
       )}
 
-      {!loading && !error && (
-        <ul
-          style={{
-            listStyle: 'none',
-            margin: 0,
-            padding: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-            maxHeight: '320px',
-            overflowY: 'auto',
-          }}
-        >
-          {filtered.map((alert) => {
-            const meta = ALERT_LABEL_META[alert.label];
-            const isSelected = alert.id === selectedAlertId;
-            return (
-              <li key={alert.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelectAlert(alert)}
-                  style={{
-                    width: '100%',
-                    textAlign: 'left',
-                    padding: '10px 14px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: `1px solid ${isSelected ? meta.color : 'var(--border-glass)'}`,
-                    background: isSelected ? meta.bgColor : 'rgba(255, 255, 255, 0.03)',
-                    color: 'var(--text-main)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '12px',
-                    transition: 'var(--transition-fast)',
-                  }}
-                >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', fontWeight: 700 }}>
-                        {alert.id}
-                      </span>
-                      <span className={meta.badgeClass} style={{ fontSize: '0.65rem', padding: '2px 8px' }}>
-                        {meta.text.replace('_', ' ')}
-                      </span>
-                    </div>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                      {alert.reserve} • {alert.date} • {alert.source}
-                    </span>
-                  </div>
+      {!loading && !error && alerts.length === 0 && (
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', padding: '12px 0' }}>
+          No fire alerts match the selected season and label filter.
+        </p>
+      )}
 
-                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '0.92rem', color: meta.color }}>
-                      {toPercent(alert.p_fire)}%
+      {!loading && !error && alerts.length > 0 && (
+        <>
+          <ul
+            style={{
+              listStyle: 'none',
+              margin: 0,
+              padding: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              maxHeight: '320px',
+              overflowY: 'auto',
+            }}
+          >
+            {visibleAlerts.map((alert) => {
+              const meta = ALERT_LABEL_META[alert.label];
+              const isSelected = alert.id === selectedAlertId;
+              return (
+                <li key={alert.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectAlert(alert)}
+                    style={{
+                      width: '100%',
+                      textAlign: 'left',
+                      padding: '10px 14px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: `1px solid ${isSelected ? meta.color : 'var(--border-glass)'}`,
+                      background: isSelected ? meta.bgColor : 'rgba(255, 255, 255, 0.03)',
+                      color: 'var(--text-main)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                      transition: 'var(--transition-fast)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', fontWeight: 700 }}>
+                          {alert.id}
+                        </span>
+                        <span className={meta.badgeClass} style={{ fontSize: '0.65rem', padding: '2px 8px' }}>
+                          {meta.text.replace('_', ' ')}
+                        </span>
+                      </div>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                        {alert.reserve} • {alert.date} • {alert.source}
+                      </span>
                     </div>
-                    <div style={{ fontSize: '0.68rem', color: 'var(--text-dim)' }}>
-                      p_fire
+
+                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, fontSize: '0.92rem', color: meta.color }}>
+                        {toPercent(alert.p_fire)}%
+                      </div>
+                      <div style={{ fontSize: '0.68rem', color: 'var(--text-dim)' }}>
+                        p_fire
+                      </div>
                     </div>
-                  </div>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          {!showAllRows && alerts.length > INITIAL_LIST_LIMIT && (
+            <button
+              type="button"
+              onClick={() => setShowAllRows(true)}
+              style={{
+                alignSelf: 'flex-start',
+                minHeight: '28px',
+                padding: '4px 12px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--border-glass)',
+                background: 'rgba(255, 255, 255, 0.06)',
+                color: 'var(--cyan-ai)',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              Show all {alerts.length} alerts in list
+            </button>
+          )}
+        </>
       )}
     </section>
   );

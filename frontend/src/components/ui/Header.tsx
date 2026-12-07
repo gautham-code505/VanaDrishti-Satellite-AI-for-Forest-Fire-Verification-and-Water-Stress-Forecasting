@@ -3,9 +3,13 @@ import { ShieldAlert, Bell, Flame, Activity, Radio, User } from 'lucide-react';
 
 interface HeaderProps {
   activeIncidentsCount: number;
+  verifiedAlertsCount?: number | null;
 }
 
-export const Header: React.FC<HeaderProps> = ({ activeIncidentsCount }) => {
+export const Header: React.FC<HeaderProps> = ({
+  activeIncidentsCount,
+  verifiedAlertsCount = null,
+}) => {
   const [timeString, setTimeString] = useState<string>('');
 
   useEffect(() => {
@@ -60,8 +64,17 @@ export const Header: React.FC<HeaderProps> = ({ activeIncidentsCount }) => {
 
         <div className="glass-panel" style={{ padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
           <Activity size={14} color="var(--amber-warning)" style={{ flexShrink: 0 }} />
-          <span style={{ color: 'var(--text-muted)' }}>Active Wildfires:</span>
-          <span style={{ color: 'var(--rose-danger)', fontWeight: 700 }}>{activeIncidentsCount} SITES</span>
+          {verifiedAlertsCount !== null ? (
+            <>
+              <span style={{ color: 'var(--text-muted)' }}>Verified Fires:</span>
+              <span style={{ color: 'var(--rose-danger)', fontWeight: 700 }}>{verifiedAlertsCount} ALERTS</span>
+            </>
+          ) : (
+            <>
+              <span style={{ color: 'var(--text-muted)' }}>Active Incidents:</span>
+              <span style={{ color: 'var(--rose-danger)', fontWeight: 700 }}>{activeIncidentsCount} SITES</span>
+            </>
+          )}
         </div>
       </div>
 

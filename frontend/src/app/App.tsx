@@ -53,10 +53,14 @@ export const App: React.FC = () => {
     return <LoginPage onLoginSuccess={() => setIsAuthenticated(true)} />;
   }
 
+  const verifiedAlertsCount = mlData.alertsLoading || mlData.alertsError
+    ? null
+    : mlData.alerts.filter((a) => a.label === 'verified').length;
+
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-dark)' }}>
       {/* Header */}
-      <Header activeIncidentsCount={activeCount} />
+      <Header activeIncidentsCount={activeCount} verifiedAlertsCount={verifiedAlertsCount} />
 
       {/* Main Area */}
       <div style={{ display: 'flex', flex: 1 }}>
@@ -86,9 +90,12 @@ export const App: React.FC = () => {
           {activeTab === 'water-tankers' && (
             <WaterTankersPage
               tankers={mlData.tankers}
-              loading={mlData.loading}
-              error={mlData.error}
-              onRetry={mlData.reload}
+              reserve={mlData.tankerReserve}
+              onChangeReserve={mlData.setTankerReserve}
+              waterWeek={mlData.waterWeek}
+              loading={mlData.tankersLoading}
+              error={mlData.tankersError}
+              onRetry={mlData.reloadTankers}
               onSelectCell={handleSelectTankerCell}
             />
           )}
