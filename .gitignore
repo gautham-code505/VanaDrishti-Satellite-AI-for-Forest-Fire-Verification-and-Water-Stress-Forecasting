@@ -155,6 +155,7 @@ ml/outputs/*
 !ml/outputs/.gitkeep
 !ml/outputs/mock_*.json
 !ml/outputs/mock_*.geojson
+!ml/outputs/water_audit_week1.csv
 *.tif
 *.zarr/
 *.nc

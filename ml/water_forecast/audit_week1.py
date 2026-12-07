@@ -26,12 +26,18 @@ Usage (run from ml/):
     python -m water_forecast.audit_week1 --project <gcp-project-id>
     python -m water_forecast.audit_week1 --project <id> --reserves Bandipur Nagarhole
 
+Robustness ("strict") count: a body counts only if it loses >= 50% in at least
+STRICT_MIN_YEARS different years AND in each of those years the loss is still there in
+the last clear month, which must be April or May (so a single odd month - cloud
+edge, shadow, flooded field - cannot make a body "dry"). Both counts go in the CSV.
+
 The last line printed is the paper decision: >= DECISION_THRESHOLD bodies losing
 >= 50% in any dry season (all reserves together) -> water paper, else fire paper.
 
-Reserve boundaries come from WDPA (WCMC/WDPA/current/polygons) by name match;
-the matched WDPA names are printed so you can check them. Pass --boundaries
-with your own FeatureCollection asset (property "reserve") to override.
+Reserve boundaries come from the bundled OpenStreetMap outlines in
+ml/common/reserve_boundaries.geojson (the public WDPA no longer has India's parks);
+the OSM ids are printed so you can check them. Pass --boundaries with your own
+FeatureCollection asset (property "reserve") to override.
 """
 
 from __future__ import annotations
@@ -67,6 +73,8 @@ CLOUD_SCORE_MIN = 0.60  # Cloud Score+ cs_cdf; higher = clearer
 SCALE_M = 20  # B11 native resolution
 MAX_BODIES_PER_RESERVE = 5_000  # getInfo() feature limit guard
 DECISION_THRESHOLD = 50  # bodies losing >= 50% -> water is the main paper
+STRICT_MIN_YEARS = 2  # strict count: persistent loss in at least this many years
+STRICT_LAST_MONTH_MIN = 4  # strict count: last clear month must be April or later
 DRY_RUN_SEED = 42
 
 S2_SR = "COPERNICUS/S2_SR_HARMONIZED"
@@ -83,6 +91,8 @@ CSV_FIELDS = [
     "n_bodies_assessable",
     "n_bodies_lost_50pct_any_year",
     "pct_assessable_lost_50pct",
+    "n_bodies_lost_50pct_strict",
+    "pct_assessable_lost_50pct_strict",
     "years_with_data",
     *[f"n_lost_50pct_{y}" for y in YEARS],
 ]
@@ -126,6 +136,27 @@ def year_loss(body: Mapping[str, float], year: int) -> bool | None:
     return False if assessed else None
 
 
+def year_loss_persistent(body: Mapping[str, float], year: int) -> bool | None:
+    """Strict version of year_loss: is the >= 50% loss still there in the last clear month?
+
+    The last clear later month must be April or May; otherwise the year is not assessable
+    (None). A body that drops in March but is back above half by May returns False.
+    """
+    if year_loss(body, year) is None:
+        return None
+    footprint = float(body["footprint_m2"])
+    clear = [
+        m for m in LATER_MONTHS
+        if float(body.get(band("v", year, m)) or 0.0) >= MIN_VALID_FRACTION * footprint
+    ]
+    last = max(clear)
+    if last < STRICT_LAST_MONTH_MIN:
+        return None
+    baseline = float(body[band("w", year, BASELINE_MONTH)])
+    remaining = float(body.get(band("w", year, last)) or 0.0)
+    return 1.0 - remaining / baseline >= LOSS_THRESHOLD
+
+
 @dataclass
 class ReserveSummary:
     reserve: str
@@ -135,6 +166,7 @@ class ReserveSummary:
     water_area_ha: float = 0.0
     n_bodies_assessable: int = 0
     n_bodies_lost_50pct_any_year: int = 0
+    n_bodies_lost_strict: int = 0
     years_with_data: list[int] = field(default_factory=list)
     lost_by_year: dict[int, int] = field(default_factory=dict)
 
@@ -143,6 +175,9 @@ class ReserveSummary:
             round(100.0 * self.n_bodies_lost_50pct_any_year / self.n_bodies_assessable, 1)
             if self.n_bodies_assessable
             else ""
+        )
+        pct_strict = (
+            round(100.0 * self.n_bodies_lost_strict / self.n_bodies_assessable, 1) if self.n_bodies_assessable else ""
         )
         row: dict[str, object] = {
             "reserve": self.reserve,
@@ -153,6 +188,8 @@ class ReserveSummary:
             "n_bodies_assessable": self.n_bodies_assessable,
             "n_bodies_lost_50pct_any_year": self.n_bodies_lost_50pct_any_year,
             "pct_assessable_lost_50pct": pct,
+            "n_bodies_lost_50pct_strict": self.n_bodies_lost_strict,
+            "pct_assessable_lost_50pct_strict": pct_strict,
             "years_with_data": ";".join(str(y) for y in self.years_with_data),
         }
         for y in YEARS:
@@ -184,6 +221,9 @@ def summarise_reserve(
                 lost_by_year[y] += 1
         if any(assessed.values()):
             summary.n_bodies_lost_50pct_any_year += 1
+        persistent_years = sum(1 for y in YEARS if year_loss_persistent(body, y))
+        if persistent_years >= STRICT_MIN_YEARS:
+            summary.n_bodies_lost_strict += 1
 
     summary.years_with_data = sorted(years_seen)
     summary.lost_by_year = {y: lost_by_year[y] for y in summary.years_with_data}
@@ -223,9 +263,15 @@ def dry_run_summary(spec: ReserveSpec, rng: random.Random) -> ReserveSummary:
 
 
 def paper_decision(summaries: Sequence[ReserveSummary]) -> str:
-    total = sum(s.n_bodies_lost_50pct_any_year for s in summaries if s.status in ("ok", "dry-run"))
+    good = [s for s in summaries if s.status in ("ok", "dry-run")]
+    total = sum(s.n_bodies_lost_50pct_any_year for s in good)
+    strict = sum(s.n_bodies_lost_strict for s in good)
     paper = "WATER" if total >= DECISION_THRESHOLD else "FIRE"
-    return f"Decision: {total} water bodies lost >= 50% in a dry season (threshold {DECISION_THRESHOLD}) -> {paper} is the main paper"
+    robust = "holds" if (strict >= DECISION_THRESHOLD) == (total >= DECISION_THRESHOLD) else "FLIPS"
+    return (
+        f"Decision: {total} water bodies lost >= 50% in a dry season (threshold {DECISION_THRESHOLD}) -> {paper} is the main paper\n"
+        f"Robustness: {strict} bodies with persistent loss in >= {STRICT_MIN_YEARS} years -> decision {robust} under the strict rule"
+    )
 
 
 def write_csv(summaries: Sequence[ReserveSummary], path: Path) -> None:
@@ -330,7 +376,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--project", default=os.environ.get("EE_PROJECT"), help="GCP project for Earth Engine (or EE_PROJECT)")
     parser.add_argument("--reserves", nargs="+", choices=sorted(RESERVES), default=list(RESERVES))
-    parser.add_argument("--boundaries", help="FeatureCollection asset with a 'reserve' property (overrides WDPA)")
+    parser.add_argument("--boundaries", help="FeatureCollection asset with a 'reserve' property (overrides the bundled OSM outlines)")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="no Earth Engine: run the pipeline on synthetic data")
     mode.add_argument("--check", action="store_true", help="only test Earth Engine sign-in and reserve boundary matching")
@@ -363,7 +409,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     for s in summaries:
         print(
             f"[{s.reserve}] {s.status}: {s.n_water_bodies} bodies, "
-            f"{s.n_bodies_lost_50pct_any_year}/{s.n_bodies_assessable} assessable lost >=50%",
+            f"{s.n_bodies_lost_50pct_any_year}/{s.n_bodies_assessable} assessable lost >=50% "
+            f"(strict: {s.n_bodies_lost_strict})",
             file=sys.stderr,
         )
     write_csv(summaries, out)

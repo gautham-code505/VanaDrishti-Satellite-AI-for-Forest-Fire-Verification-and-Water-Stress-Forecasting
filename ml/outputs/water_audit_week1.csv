@@ -1,0 +1,6 @@
+reserve,status,reserve_area_km2,n_water_bodies,water_area_ha,n_bodies_assessable,n_bodies_lost_50pct_any_year,pct_assessable_lost_50pct,n_bodies_lost_50pct_strict,pct_assessable_lost_50pct_strict,years_with_data,n_lost_50pct_2018,n_lost_50pct_2019,n_lost_50pct_2020,n_lost_50pct_2021,n_lost_50pct_2022,n_lost_50pct_2023,n_lost_50pct_2024,n_lost_50pct_2025
+Mudumalai,ok,337.4,17,31.96,15,12,80.0,6,40.0,2018;2019;2020;2021;2022;2023;2024;2025,6,3,3,6,4,2,4,3
+Sathyamangalam,ok,791.5,64,51.42,49,45,91.8,32,65.3,2018;2019;2020;2021;2022;2023;2024;2025,17,16,25,27,24,19,18,17
+Anamalai,ok,961.2,106,1205.57,35,35,100.0,24,68.6,2018;2019;2020;2021;2022;2023;2024;2025,6,9,14,21,21,10,18,20
+Bandipur,ok,952.6,111,306.46,73,69,94.5,36,49.3,2018;2019;2020;2021;2022;2023;2024;2025,14,32,25,26,35,29,25,36
+Nagarhole,ok,682.8,159,1270.46,75,69,92.0,44,58.7,2018;2019;2020;2021;2022;2023;2024;2025,15,26,42,27,32,32,35,32

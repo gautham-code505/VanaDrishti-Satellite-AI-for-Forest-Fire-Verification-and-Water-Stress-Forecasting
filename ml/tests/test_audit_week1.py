@@ -87,3 +87,36 @@ def test_csv_has_no_location_columns():
 def test_dry_run_and_check_are_mutually_exclusive():
     with pytest.raises(SystemExit):
         audit.main(["--dry-run", "--check"])
+
+
+# ---------- strict (robustness) rule ----------
+
+
+def test_persistent_loss_needs_drop_still_there_in_last_clear_month():
+    assert audit.year_loss_persistent(body(2022, 800, [700, 500, 300]), 2022) is True  # dry by May
+    assert audit.year_loss_persistent(body(2022, 800, [300, 700, 780]), 2022) is False  # March blip, refilled
+
+
+def test_persistent_loss_unassessable_when_last_clear_month_is_march():
+    rec = body(2022, 800, [100, 100, 100])
+    rec[band("v", 2022, 4)] = rec[band("v", 2022, 5)] = 0.0  # April and May cloudy
+    assert audit.year_loss(rec, 2022) is True
+    assert audit.year_loss_persistent(rec, 2022) is None
+
+
+def test_strict_count_needs_two_years():
+    one_year = body(2022, 800, [100, 100, 100])
+    two_years = {**body(2021, 800, [100, 100, 100]), **body(2022, 800, [100, 100, 100])}
+    blips = {**body(2021, 800, [100, 700, 790]), **body(2022, 800, [100, 700, 790])}
+    s = audit.summarise_reserve("Bandipur", 900.0, [one_year, two_years, blips])
+    assert s.n_bodies_lost_50pct_any_year == 3
+    assert s.n_bodies_lost_strict == 1
+    assert s.as_row()["n_bodies_lost_50pct_strict"] == 1
+
+
+def test_decision_reports_robustness():
+    s = audit.ReserveSummary("Mudumalai", 1.0)
+    s.n_bodies_lost_50pct_any_year, s.n_bodies_lost_strict = 60, 55
+    assert "holds" in audit.paper_decision([s])
+    s.n_bodies_lost_strict = 20
+    assert "FLIPS" in audit.paper_decision([s])

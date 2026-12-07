@@ -4,7 +4,7 @@ Input:  ml/outputs/firms_alerts.csv          (from fire_verifier.load_firms)
 Output: ml/outputs/fire_dataset.csv          (resumable: re-running skips alerts already done)
 
 For each alert this script, in Earth Engine:
-  * assigns the reserve with the real WDPA polygons (alerts outside all five are dropped);
+  * assigns the reserve with the bundled OSM reserve polygons (alerts outside all five are dropped);
   * samples FEATURES known at alert time only:
       - FIRMS detection: FRP, brightness (I4, I5), scan/track, confidence, day/night
       - Sentinel-2 pre-fire (30 days before, Cloud Score+ masked) NDVI, NDMI, NBR in a 200 m buffer
@@ -244,7 +244,7 @@ def _ee():
 
 
 def assign_reserves(alerts: Sequence[dict], boundaries: str | None) -> dict[str, str]:
-    """alert id -> reserve name, using the WDPA polygons; alerts outside all reserves are omitted."""
+    """alert id -> reserve name, using the bundled OSM reserve polygons; alerts outside all reserves are omitted."""
     ee = _ee()
     geoms = {name: reserve_geometry(spec, boundaries)[0] for name, spec in RESERVES.items()}
     out: dict[str, str] = {}

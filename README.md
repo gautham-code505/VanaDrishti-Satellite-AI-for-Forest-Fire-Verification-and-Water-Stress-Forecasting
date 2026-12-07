@@ -21,7 +21,7 @@ VanaDrishti ("forest vision") is an AI decision-support system for forest office
 
 ## Data
 Sentinel-2 SR, Sentinel-1 GRD, NASA FIRMS (VIIRS), IMD gridded rain (0.25°) and temperature (1°), ERA5-Land,
-MODIS LST, Copernicus DEM, JRC Global Surface Water, WDPA boundaries. Processed in Google Earth Engine as
+MODIS LST, Copernicus DEM, JRC Global Surface Water, reserve boundaries from OpenStreetMap (WDPA no longer publishes India's parks). Processed in Google Earth Engine as
 8-day composites, 2017–2025.
 
 ## Quick start
