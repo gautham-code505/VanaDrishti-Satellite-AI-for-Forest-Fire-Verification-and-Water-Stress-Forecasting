@@ -37,6 +37,31 @@ pip install -r requirements.txt && uvicorn backend.app.main:app --reload
 npm install --prefix frontend && npm run dev
 ```
 
+## Reproducing the paper results
+Run from `ml/`, on a laptop (no Colab). Set `EE_PROJECT` to your Earth Engine project and
+`FIRMS_MAP_KEY` to your NASA FIRMS map key. Every script accepts `--dry-run` (synthetic data, no network).
+
+```bash
+cd ml
+# Water dry-up forecast
+python -m water_forecast.audit_week1 --project $EE_PROJECT       # week-1 feasibility audit
+python -m water_forecast.build_cells                             # 1 km cells, 16-day water + ERA5, JRC check
+python -m water_forecast.train                                   # survival model vs 3 baselines, app outputs
+
+# Fire alert verifier
+python -m fire_verifier.load_firms                               # VIIRS alerts 2019-2025 (needs FIRMS_MAP_KEY)
+python -m fire_verifier.build_dataset                            # Sentinel-2 dNBR labels + features (resumable)
+python -m fire_verifier.train                                    # leave-one-reserve-out LightGBM + conformal
+
+# Tables, figures and 95% bootstrap intervals -> ml/outputs/paper/
+python -m evaluation.make_paper_results
+pytest .
+```
+
+`make_paper_results` resamples whole blocks (water: one 1 km cell across all years; fire: one
+reserve-month), with seed 42 and 1,000 resamples. It reports each method and the paired gain of the model
+over each baseline. Its outputs (`results.json`, `table_*.csv|tex`, `fig_*.png|pdf`) are committed.
+
 ## Ethics
 Exact water-source locations are never published, because they show poachers where animals gather.
 Public outputs are aggregated to a 1 km grid; exact locations are shared only with the forest department.
