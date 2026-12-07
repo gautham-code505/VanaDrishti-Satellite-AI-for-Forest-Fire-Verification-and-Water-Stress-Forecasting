@@ -441,11 +441,11 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             {statusLine}
           </span>
           <span style={{ color: 'var(--text-dim)' }}>|</span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#ef4444' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#ef4444', whiteSpace: 'nowrap' }}>
             <Layers size={11} aria-hidden="true" /> Verified
           </span>
-          <span style={{ color: '#f59e0b' }}>Uncertain</span>
-          <span style={{ color: '#94a3b8' }}>Likely False</span>
+          <span style={{ color: '#f59e0b', whiteSpace: 'nowrap' }}>Uncertain</span>
+          <span style={{ color: '#94a3b8', whiteSpace: 'nowrap' }}>Likely False</span>
         </div>
       </div>
     </div>

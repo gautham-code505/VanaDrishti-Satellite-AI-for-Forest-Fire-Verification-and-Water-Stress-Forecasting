@@ -40,7 +40,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   useEffect(() => {
     if (!highlightedCellId) return;
     const id = requestAnimationFrame(() => {
-      mapCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const el = mapCardRef.current;
+      if (!el) return;
+      const headerHeight =
+        document.querySelector('header')?.getBoundingClientRect().height ?? 140;
+      const top = el.getBoundingClientRect().top + window.scrollY - headerHeight - 16;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
     });
     return () => cancelAnimationFrame(id);
   }, [highlightedCellId]);
