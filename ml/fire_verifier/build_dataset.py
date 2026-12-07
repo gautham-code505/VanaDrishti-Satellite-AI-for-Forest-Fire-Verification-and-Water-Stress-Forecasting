@@ -46,7 +46,7 @@ if __package__ in (None, ""):  # run by file path, e.g. python ml\fire_verifier\
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from common.ee_init import init_ee
-from common.reserves import RESERVES, reserve_geometry
+from common.reserves import RESERVES, local_reserve_lookup, reserve_geometry
 from fire_verifier.load_firms import OUT_CSV as ALERTS_CSV
 from fire_verifier.load_firms import dedupe_and_number, read_alerts, synthetic_alerts
 
@@ -259,7 +259,13 @@ def _ee():
 
 
 def assign_reserves(alerts: Sequence[dict], boundaries: str | None) -> dict[str, str]:
-    """alert id -> reserve name, using the bundled OSM reserve polygons; alerts outside all reserves are omitted."""
+    """alert id -> reserve name, using the bundled OSM reserve polygons; alerts outside all reserves are omitted.
+
+    With the bundled outlines this runs locally in seconds; only a --boundaries asset needs Earth Engine.
+    """
+    lookup = None if boundaries else local_reserve_lookup()
+    if lookup is not None:
+        return {a["id"]: name for a in alerts if (name := lookup(a["lat"], a["lng"])) is not None}
     ee = _ee()
     geoms = {name: reserve_geometry(spec, boundaries)[0] for name, spec in RESERVES.items()}
     out: dict[str, str] = {}
@@ -352,6 +358,28 @@ def sample_chunk(alerts: Sequence[dict]) -> dict[str, dict]:
     return {feat["properties"]["id"]: feat["properties"] for feat in result["features"]}
 
 
+def _error_text(err: Exception) -> str:
+    """Whole Earth Engine message on one line (the first line alone is just "Error in map(ID=..):")."""
+    return " ".join(str(err).split())[:300]
+
+
+def sample_resilient(alerts: Sequence[dict], sampler) -> tuple[dict[str, dict], dict[str, str]]:
+    """Run `sampler` on a chunk; if it fails, split in halves until single bad alerts are isolated.
+
+    One alert with a missing image must not throw away the other 39 in its chunk.
+    Returns (props by alert id, error text by failed alert id).
+    """
+    try:
+        return sampler(alerts), {}
+    except Exception as err:
+        if len(alerts) == 1:
+            return {}, {alerts[0]["id"]: _error_text(err)}
+    mid = len(alerts) // 2
+    left, left_err = sample_resilient(alerts[:mid], sampler)
+    right, right_err = sample_resilient(alerts[mid:], sampler)
+    return {**left, **right}, {**left_err, **right_err}
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build the fire-verifier training table.")
     parser.add_argument("--project", default=os.environ.get("EE_PROJECT"))
@@ -385,13 +413,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     failed = 0
     for i in range(0, len(todo), CHUNK):
         chunk = todo[i : i + CHUNK]
-        try:
-            props = {a["id"]: synthetic_ee_props(rng, a) for a in chunk} if args.dry_run else sample_chunk(chunk)
-        except Exception as err:  # keep going; a re-run retries only the missing alerts
-            failed += len(chunk)
-            print(f"chunk {i // CHUNK + 1} failed: {str(err).splitlines()[0][:150]}", file=sys.stderr)
-            continue
-        append_rows([finish_row(a, reserves[a["id"]], props.get(a["id"], {}), local[a["id"]]) for a in chunk], args.out)
+        if args.dry_run:
+            props, errors = {a["id"]: synthetic_ee_props(rng, a) for a in chunk}, {}
+        else:
+            props, errors = sample_resilient(chunk, sample_chunk)
+        for alert_id, text in errors.items():  # skipped, not written: a re-run retries only these
+            print(f"{alert_id} failed: {text}", file=sys.stderr)
+        failed += len(errors)
+        append_rows([finish_row(a, reserves[a["id"]], props[a["id"]], local[a["id"]]) for a in chunk if a["id"] in props], args.out)
         print(f"{min(i + CHUNK, len(todo))}/{len(todo)} alerts sampled", file=sys.stderr)
 
     labels = []

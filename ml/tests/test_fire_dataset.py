@@ -160,3 +160,24 @@ def test_dry_runs_end_to_end_and_resume(tmp_path, monkeypatch):
 
 def test_dry_run_never_writes_to_real_output_paths():
     assert bd.DRY_RUN_CSV != bd.OUT_CSV and lf.DRY_RUN_CSV != lf.OUT_CSV
+
+
+# ---------- resilient sampling ----------
+
+
+def test_one_bad_alert_does_not_drop_its_chunk():
+    from fire_verifier.build_dataset import sample_resilient
+
+    alerts = [{"id": f"A{i}"} for i in range(40)]
+    calls = []
+
+    def sampler(chunk):
+        calls.append(len(chunk))
+        if any(a["id"] == "A17" for a in chunk):
+            raise RuntimeError("Error in map(ID=17):\n  Image.select: Parameter 'input' is required.")
+        return {a["id"]: {"ok": 1} for a in chunk}
+
+    props, errors = sample_resilient(alerts, sampler)
+    assert set(props) == {f"A{i}" for i in range(40)} - {"A17"}
+    assert list(errors) == ["A17"] and "Parameter 'input' is required" in errors["A17"]
+    assert len(calls) < 20  # halving, not one request per alert

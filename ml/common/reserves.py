@@ -53,6 +53,44 @@ def local_boundary(name: str, path: Path = BOUNDARIES_FILE) -> dict | None:
     return None
 
 
+def _in_ring(lng: float, lat: float, ring) -> bool:
+    """Ray casting; edges are straight in lat/lng, matching ee.Geometry(..., geodesic=False)."""
+    inside = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+        if (y1 > lat) != (y2 > lat) and lng < x1 + (lat - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+    return inside
+
+
+def _in_geometry(lng: float, lat: float, geometry: dict) -> bool:
+    polys = [geometry["coordinates"]] if geometry["type"] == "Polygon" else geometry["coordinates"]
+    return any(_in_ring(lng, lat, poly[0]) and not any(_in_ring(lng, lat, hole) for hole in poly[1:]) for poly in polys)
+
+
+def local_reserve_lookup(path: Path = BOUNDARIES_FILE):
+    """Return a function (lat, lng) -> reserve name or None, using the bundled outlines, no Earth Engine.
+
+    None when the bundled file is missing (callers then fall back to Earth Engine).
+    """
+    if not path.exists():
+        return None
+    features = json.loads(path.read_text(encoding="utf-8"))["features"]
+    boxes = []
+    for f in features:
+        polys = [f["geometry"]["coordinates"]] if f["geometry"]["type"] == "Polygon" else f["geometry"]["coordinates"]
+        xs = [pt[0] for poly in polys for pt in poly[0]]
+        ys = [pt[1] for poly in polys for pt in poly[0]]
+        boxes.append((min(xs), min(ys), max(xs), max(ys), f["properties"]["reserve"], f["geometry"]))
+
+    def lookup(lat: float, lng: float) -> str | None:
+        for west, south, east, north, name, geometry in boxes:
+            if west <= lng <= east and south <= lat <= north and _in_geometry(lng, lat, geometry):
+                return name
+        return None
+
+    return lookup
+
+
 def reserve_geometry(spec: ReserveSpec, boundaries_asset: str | None = None):
     """Earth Engine geometry for a reserve, plus a description of where it came from.
 
