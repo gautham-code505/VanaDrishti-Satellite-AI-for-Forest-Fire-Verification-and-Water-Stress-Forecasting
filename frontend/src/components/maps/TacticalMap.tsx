@@ -33,6 +33,8 @@ import {
   ALERT_LABEL_META,
   formatCiDays,
   formatDaysToDry,
+  formatLat,
+  formatLng,
   getWaterStressColor,
   toPercent,
 } from '../../utils/mlFormatting';
@@ -319,7 +321,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 }) => {
   const [showAlerts, setShowAlerts] = useState<boolean>(true);
   const [internalShowWater, setInternalShowWater] = useState<boolean>(true);
-  const [showIncidents, setShowIncidents] = useState<boolean>(false);
+  const [showIncidents, setShowIncidents] = useState<boolean>(true);
 
   const waterLayerVisible = showWaterLayer ?? internalShowWater;
   const toggleWater = () => {
@@ -353,7 +355,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       return `CELL ${highlightedCellId}`;
     }
     if (selectedAlert) {
-      return `${selectedAlert.lat.toFixed(4)}° N, ${selectedAlert.lng.toFixed(4)}° E • ${selectedAlert.reserve.toUpperCase()}`;
+      return `${formatLat(selectedAlert.lat)}, ${formatLng(selectedAlert.lng)} • ${selectedAlert.reserve.toUpperCase()}`;
     }
     return '11.5800° N, 76.5500° E • MUDUMALAI, WESTERN GHATS';
   }, [highlightedFeature, highlightedCellId, selectedAlert]);

@@ -27,11 +27,13 @@ export const PatrolsPage: React.FC = () => {
   }, {}), [patrols]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault(); const form = new FormData(event.currentTarget);
+    event.preventDefault();
+    const formEl = event.currentTarget;
+    const form = new FormData(formEl);
     const payload = { name: String(form.get('name')), officerName: String(form.get('officerName')), scheduledFor: new Date(String(form.get('scheduledFor'))).toISOString(), beatId: String(form.get('beatId')) || undefined, notes: String(form.get('notes')) };
     try {
       if (editing) await updatePatrol(editing.id, payload); else await createPatrol(payload);
-      setEditing(null); event.currentTarget.reset(); await refresh();
+      setEditing(null); formEl.reset(); await refresh();
     } catch { setError('Unable to save the patrol. Check the selected beat and backend service.'); }
   };
   const setStatus = async (patrol: Patrol, status: PatrolStatus) => { try { await updatePatrol(patrol.id, { status }); await refresh(); } catch { setError('Unable to update patrol status.'); } };

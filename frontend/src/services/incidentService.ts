@@ -134,79 +134,127 @@ export const MOCK_DISPATCH_UNITS: DispatchUnit[] = [
   },
 ];
 
-export async function fetchIncidents(): Promise<EmergencyIncident[]> {
+async function extractErrorDetail(res: Response): Promise<string> {
+  let detail = `HTTP ${res.status} ${res.statusText}`.trim();
   try {
-    const res = await fetch('/api/incidents');
-    if (res.ok) return await res.json();
-  } catch (err) {
-    console.warn("FastAPI backend offline. Using frontend mock incident data.", err);
+    const body = (await res.json()) as { detail?: unknown };
+    if (typeof body?.detail === 'string' && body.detail.trim()) {
+      detail = body.detail;
+    } else if (body?.detail !== undefined) {
+      detail = JSON.stringify(body.detail);
+    }
+  } catch {
+    // keep status text
   }
-  return MOCK_INCIDENTS;
+  return detail;
+}
+
+export async function fetchIncidents(): Promise<EmergencyIncident[]> {
+  let res: Response;
+  try {
+    res = await fetch('/api/incidents');
+  } catch (err) {
+    console.warn('FastAPI backend offline. Using frontend mock incident data.', err);
+    return MOCK_INCIDENTS;
+  }
+  if (!res.ok) {
+    throw new Error(`Failed to load incidents: ${await extractErrorDetail(res)}`);
+  }
+  return (await res.json()) as EmergencyIncident[];
 }
 
 export async function fetchUnits(): Promise<DispatchUnit[]> {
+  let res: Response;
   try {
-    const res = await fetch('/api/units');
-    if (res.ok) return await res.json();
+    res = await fetch('/api/units');
   } catch (err) {
-    console.warn("FastAPI backend offline. Using frontend mock dispatch units.", err);
+    console.warn('FastAPI backend offline. Using frontend mock dispatch units.', err);
+    return MOCK_DISPATCH_UNITS;
   }
-  return MOCK_DISPATCH_UNITS;
+  if (!res.ok) {
+    throw new Error(`Failed to load dispatch units: ${await extractErrorDetail(res)}`);
+  }
+  return (await res.json()) as DispatchUnit[];
 }
 
 export async function triggerEvaluateIncident(id: string): Promise<EmergencyIncident> {
+  let res: Response;
   try {
-    const res = await fetch(`/api/incidents/${id}/evaluate`, { method: 'POST' });
-    if (res.ok) return await res.json();
-  } catch (err) {
-    console.error("FastAPI backend offline or error during evaluation:", err);
+    res = await fetch(`/api/incidents/${id}/evaluate`, { method: 'POST' });
+  } catch {
+    throw new Error('Backend offline: unable to evaluate incident.');
   }
-  const match = MOCK_INCIDENTS.find(i => i.id === id);
-  if (!match) throw new Error("Incident not found");
-  return match;
+  if (!res.ok) {
+    throw new Error(`Failed to evaluate incident: ${await extractErrorDetail(res)}`);
+  }
+  return (await res.json()) as EmergencyIncident;
 }
 
-export async function confirmUnitDispatch(incidentId: string, unitId: string, notes: string): Promise<EmergencyIncident> {
+export async function confirmUnitDispatch(
+  incidentId: string,
+  unitId: string,
+  notes: string
+): Promise<EmergencyIncident> {
+  let res: Response;
   try {
-    const res = await fetch(`/api/incidents/${incidentId}/dispatch`, {
+    res = await fetch(`/api/incidents/${incidentId}/dispatch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ unitId, notes })
+      body: JSON.stringify({ unitId, notes }),
     });
-    if (res.ok) return await res.json();
-  } catch (err) {
-    console.error("FastAPI backend offline or error during dispatch:", err);
+  } catch {
+    throw new Error('Backend offline: unable to dispatch unit.');
   }
-  // Local fallback mutation
-  const match = MOCK_INCIDENTS.find(i => i.id === incidentId);
-  if (match) {
-    match.status = 'DISPATCHED';
-    match.dispatchedUnitsCount += 1;
-    const u = MOCK_DISPATCH_UNITS.find(unit => unit.id === unitId);
-    if (u) {
-      u.status = 'DEPLOYED';
-      u.assignedIncidentId = incidentId;
-    }
+  if (!res.ok) {
+    throw new Error(`Failed to dispatch unit: ${await extractErrorDetail(res)}`);
   }
-  return match || MOCK_INCIDENTS[0];
+  return (await res.json()) as EmergencyIncident;
 }
 
-export async function resolveIncident(incidentId: string, outcome: string = 'CONTAINED'): Promise<any> {
-  try {
-    const res = await fetch(`/api/incidents/${incidentId}/resolve?outcome=${outcome}`, { method: 'POST' });
-    if (res.ok) return await res.json();
-  } catch (err) {
-    console.error("FastAPI backend offline or error during resolution:", err);
-  }
-  return null;
+export interface AIReportItem {
+  id?: number | null;
+  incidentId: string;
+  codeName: string;
+  generatedAt: string;
+  affectedAreaHectares: number;
+  outcome: string;
+  personnelEngaged: number;
+  averageEtaMinutes: number;
+  executiveSummary: string;
+  dispatchEffectivenessRating: string;
+  tacticalAnalysis: string;
+  lessonsLearned: string[];
+  reforestationRiskLevel: string;
 }
 
-export async function fetchReports(): Promise<any[]> {
+export async function resolveIncident(
+  incidentId: string,
+  outcome: string = 'CONTAINED'
+): Promise<AIReportItem> {
+  let res: Response;
   try {
-    const res = await fetch('/api/reports');
-    if (res.ok) return await res.json();
-  } catch (err) {
-    console.warn("FastAPI backend offline. Using mock report stats.", err);
+    res = await fetch(`/api/incidents/${incidentId}/resolve?outcome=${encodeURIComponent(outcome)}`, {
+      method: 'POST',
+    });
+  } catch {
+    throw new Error('Backend offline: unable to resolve incident.');
   }
-  return [];
+  if (!res.ok) {
+    throw new Error(`Failed to resolve incident: ${await extractErrorDetail(res)}`);
+  }
+  return (await res.json()) as AIReportItem;
+}
+
+export async function fetchReports(): Promise<AIReportItem[]> {
+  let res: Response;
+  try {
+    res = await fetch('/api/reports');
+  } catch (err) {
+    console.warn('FastAPI backend offline. Using empty reports list.', err);
+    return [];
+  }
+  if (!res.ok) {
+    throw new Error(`Failed to load reports: ${await extractErrorDetail(res)}`);
+  }
+  return (await res.json()) as AIReportItem[];
 }
