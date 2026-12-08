@@ -77,3 +77,13 @@ export function formatCiDays(ci: [number, number] | null): string {
 export function toPercent(prob: number): number {
   return Math.max(0, Math.min(100, Math.round(prob * 100)));
 }
+
+export function formatLat(lat: number, decimals = 4): string {
+  const dir = lat >= 0 ? 'N' : 'S';
+  return `${Math.abs(lat).toFixed(decimals)}° ${dir}`;
+}
+
+export function formatLng(lng: number, decimals = 4): string {
+  const dir = lng >= 0 ? 'E' : 'W';
+  return `${Math.abs(lng).toFixed(decimals)}° ${dir}`;
+}

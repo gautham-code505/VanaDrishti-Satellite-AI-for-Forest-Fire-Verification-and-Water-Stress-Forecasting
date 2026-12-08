@@ -18,6 +18,8 @@ export interface WeatherTelemetry {
 export interface AIRiskAnalysis {
   riskScorePercent: number;
   confidenceScore: number;
+  confidenceMethod?: string;
+  method?: string;
   primaryFactor: string;
   spreadVector: string;
   recommendedAction: string;

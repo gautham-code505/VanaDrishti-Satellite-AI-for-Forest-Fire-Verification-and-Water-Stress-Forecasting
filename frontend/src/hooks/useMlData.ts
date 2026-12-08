@@ -35,6 +35,9 @@ export interface MlDataState {
   waterWeek: string | null;
   reloadStatus: () => void;
 
+  /** Unfiltered alerts for the selected season (used for verified counts & latest verified bell list). */
+  seasonAlerts: VerifiedAlert[];
+  /** Alerts filtered by both season and label filter (shown on map & alert stream). */
   alerts: VerifiedAlert[];
   alertsLoading: boolean;
   alertsError: string | null;
@@ -65,7 +68,7 @@ export function useMlData(): MlDataState {
 
   const [alertYear, setAlertYear] = useState<AlertYearFilter>('2025');
   const [alertLabel, setAlertLabel] = useState<AlertLabelFilter>('all');
-  const [alerts, setAlerts] = useState<VerifiedAlert[]>([]);
+  const [seasonAlerts, setSeasonAlerts] = useState<VerifiedAlert[]>([]);
   const [alertsLoading, setAlertsLoading] = useState<boolean>(true);
   const [alertsError, setAlertsError] = useState<string | null>(null);
   const [alertsNonce, setAlertsNonce] = useState<number>(0);
@@ -113,12 +116,12 @@ export function useMlData(): MlDataState {
 
     const from = alertYear === 'all' ? undefined : `${alertYear}-01-01`;
     const to = alertYear === 'all' || alertYear === '2025' ? undefined : `${alertYear}-12-31`;
-    const label = alertLabel === 'all' ? undefined : alertLabel;
 
-    loadVerifiedAlerts({ from, to, label })
+    // Fetch season alerts without label so verified totals remain accurate across label filters.
+    loadVerifiedAlerts({ from, to })
       .then((data) => {
         if (cancelled) return;
-        setAlerts(data);
+        setSeasonAlerts(data);
         setAlertsLoading(false);
       })
       .catch((err: unknown) => {
@@ -130,7 +133,15 @@ export function useMlData(): MlDataState {
     return () => {
       cancelled = true;
     };
-  }, [alertYear, alertLabel, alertsNonce]);
+  }, [alertYear, alertsNonce]);
+
+  const alerts = useMemo(
+    () =>
+      alertLabel === 'all'
+        ? seasonAlerts
+        : seasonAlerts.filter((a) => a.label === alertLabel),
+    [seasonAlerts, alertLabel]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -204,6 +215,7 @@ export function useMlData(): MlDataState {
     hasMissingData,
     waterWeek,
     reloadStatus,
+    seasonAlerts,
     alerts,
     alertsLoading,
     alertsError,

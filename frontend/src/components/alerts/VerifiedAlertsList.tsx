@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Flame, RefreshCw, AlertTriangle } from 'lucide-react';
 import { AlertYearFilter, AlertLabelFilter } from '../../hooks/useMlData';
 import { VerifiedAlert } from '../../types/ml';
@@ -28,7 +28,7 @@ const YEAR_OPTIONS: Array<{ value: AlertYearFilter; label: string }> = [
   { value: 'all', label: 'All (2019–2025)' },
 ];
 
-const INITIAL_LIST_LIMIT = 150;
+const PAGE_SIZE = 200;
 
 export const VerifiedAlertsList: React.FC<VerifiedAlertsListProps> = ({
   alerts,
@@ -42,9 +42,14 @@ export const VerifiedAlertsList: React.FC<VerifiedAlertsListProps> = ({
   error,
   onRetry,
 }) => {
-  const [showAllRows, setShowAllRows] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState<number>(PAGE_SIZE);
 
-  const visibleAlerts = showAllRows ? alerts : alerts.slice(0, INITIAL_LIST_LIMIT);
+  useEffect(() => {
+    setVisibleLimit(PAGE_SIZE);
+  }, [alertYear, alertLabel]);
+
+  const visibleAlerts = alerts.slice(0, visibleLimit);
+  const remaining = Math.max(0, alerts.length - visibleAlerts.length);
 
   return (
     <section
@@ -78,7 +83,6 @@ export const VerifiedAlertsList: React.FC<VerifiedAlertsListProps> = ({
             className="vd-select"
             value={alertYear}
             onChange={(e) => {
-              setShowAllRows(false);
               onChangeYear(e.target.value as AlertYearFilter);
             }}
           >
@@ -108,7 +112,6 @@ export const VerifiedAlertsList: React.FC<VerifiedAlertsListProps> = ({
               type="button"
               aria-pressed={active}
               onClick={() => {
-                setShowAllRows(false);
                 onChangeLabel(item.id);
               }}
               style={{
@@ -252,26 +255,30 @@ export const VerifiedAlertsList: React.FC<VerifiedAlertsListProps> = ({
             })}
           </ul>
 
-          {!showAllRows && alerts.length > INITIAL_LIST_LIMIT && (
-            <button
-              type="button"
-              onClick={() => setShowAllRows(true)}
-              style={{
-                alignSelf: 'flex-start',
-                minHeight: '28px',
-                padding: '4px 12px',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-glass)',
-                background: 'rgba(255, 255, 255, 0.06)',
-                color: 'var(--cyan-ai)',
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              Show all {alerts.length} alerts in list
-            </button>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+              Showing {visibleAlerts.length} of {alerts.length} alerts
+            </span>
+            {remaining > 0 && (
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((n) => n + PAGE_SIZE)}
+                style={{
+                  minHeight: '28px',
+                  padding: '4px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--border-glass)',
+                  background: 'rgba(255, 255, 255, 0.06)',
+                  color: 'var(--cyan-ai)',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Show more ({Math.min(PAGE_SIZE, remaining)} more)
+              </button>
+            )}
+          </div>
         </>
       )}
     </section>
