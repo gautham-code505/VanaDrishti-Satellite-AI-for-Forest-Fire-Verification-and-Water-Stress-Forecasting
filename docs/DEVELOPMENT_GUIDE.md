@@ -22,6 +22,12 @@ SQLite (`forestvigil.db` in the repository root) after a connection timeout. For
 The API reads `ml/outputs/`. To use outputs from another checkout, set `VANADRISHTI_ML_OUTPUTS` to that folder
 before starting it. `GET /api/ml/status` shows whether each file is real or mock.
 
+Sign-in: set `DEMO_PASSWORD` (any value, 10+ characters) before starting the API to create the six demo
+accounts listed in `ml/CONTRACT.md` (only accounts that do not exist yet are created). Locally, tokens are
+signed with a fixed development secret; a deployment must set `AUTH_SECRET` (a long random string) or login
+returns 503. On Vercel set both with `npx.cmd vercel env add AUTH_SECRET production` and
+`npx.cmd vercel env add DEMO_PASSWORD production`, then redeploy.
+
 To rebuild the ML outputs, follow "Reproducing the paper results" in the [README](../README.md).
 
 ## Branches and folders

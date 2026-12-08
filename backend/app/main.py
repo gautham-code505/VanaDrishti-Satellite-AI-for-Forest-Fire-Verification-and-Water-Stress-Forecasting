@@ -6,7 +6,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.core.database import Base, engine, SessionLocal
 from backend.app.models import models
-from backend.app.api import incidents, ml, patrols
+import os
+
+from backend.app.api import auth as auth_api, field, incidents, ml, patrols
+from backend.app.core.security import hash_password
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -21,6 +24,37 @@ except Exception as e:
     logger.error(f"Error creating database tables: {e}")
 
 from contextlib import asynccontextmanager
+
+# Demo accounts (ml/CONTRACT.md). Created only when DEMO_PASSWORD is set; existing accounts are never changed.
+DEMO_USERS = [
+    ("director.mudumalai", "Field Director, Mudumalai", "FIELD_DIRECTOR", "Mudumalai", None, None),
+    ("rfo.masinagudi", "RFO, Masinagudi Range", "RANGE_OFFICER", "Mudumalai", "Masinagudi Range", None),
+    ("guard.masinagudi", "Forest Guard, Masinagudi Beat", "FIELD_STAFF", "Mudumalai", "Masinagudi Range", "BEAT-MASINAGUDI"),
+    ("rfo.bhavanisagar", "RFO, Bhavanisagar Range", "RANGE_OFFICER", "Sathyamangalam", "Bhavanisagar Range", None),
+    ("analyst", "Research Analyst", "ANALYST", None, None, None),
+    ("viewer", "Guest Viewer", "VIEWER", None, None, None),
+]
+
+
+def seed_demo_users(db) -> int:
+    password = os.environ.get("DEMO_PASSWORD")
+    if not password:
+        return 0
+    existing = {u.username for u in db.query(models.User).all()}
+    now = datetime.now(timezone.utc).isoformat()
+    added = 0
+    for username, name, role, reserve, range_name, beat_id in DEMO_USERS:
+        if username in existing:
+            continue
+        db.add(models.User(
+            id=f"USR-{username.upper().replace('.', '-')}", username=username, displayName=name,
+            passwordHash=hash_password(password), role=role, reserve=reserve, rangeName=range_name,
+            beatId=beat_id, active=1, createdAt=now,
+        ))
+        added += 1
+    db.commit()
+    return added
+
 
 def seed_database():
     """
@@ -189,7 +223,11 @@ def seed_database():
             now = datetime.now(timezone.utc).isoformat()
             db.add(models.Patrol(id="PATROL-ALPHA-01", name="Masinagudi Morning Sweep", officerName="Officer Meera", status="ACTIVE", scheduledFor=now, beatId="BEAT-MASINAGUDI", notes="Check the elephant corridor before the bambi-bucket sortie.", createdAt=now, updatedAt=now))
             db.commit()
-            
+
+        added = seed_demo_users(db)
+        if added:
+            logger.info(f"Created {added} demo accounts.")
+
     except Exception as se_err:
         logger.error(f"Failed to seed database: {se_err}")
         db.rollback()
@@ -213,6 +251,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth_api.router)
+app.include_router(field.router)
 app.include_router(incidents.router)
 app.include_router(patrols.router)
 app.include_router(ml.router)  # contract paths: /alerts/verified, /water/stress, /water/tankers

@@ -9,8 +9,10 @@ from __future__ import annotations
 from datetime import date
 from typing import Literal, Optional
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
+from backend.app.core import auth
+from backend.app.models import models
 from backend.app.services import ml_data
 
 Reserve = Literal["Mudumalai", "Sathyamangalam", "Anamalai", "Bandipur", "Nagarhole"]
@@ -38,7 +40,9 @@ def verified_alerts(
     start: Optional[date] = Query(None, alias="from", description="first date, YYYY-MM-DD"),
     end: Optional[date] = Query(None, alias="to", description="last date, YYYY-MM-DD"),
     label: Optional[AlertLabel] = None,
+    user: models.User = Depends(auth.get_current_user),
 ) -> list[dict]:
+    reserve = auth.ml_reserve(user, reserve)
     if start and end and start > end:
         raise HTTPException(status_code=422, detail="'from' must not be after 'to'")
     try:
@@ -48,7 +52,9 @@ def verified_alerts(
 
 
 @router.get("/water/stress")
-def water_stress(reserve: Optional[Reserve] = None, week: Optional[str] = Query(None, pattern=WEEK_PATTERN)) -> dict:
+def water_stress(reserve: Optional[Reserve] = None, week: Optional[str] = Query(None, pattern=WEEK_PATTERN),
+                 user: models.User = Depends(auth.get_current_user)) -> dict:
+    reserve = auth.ml_reserve(user, reserve)
     try:
         _check_week(week)
         return ml_data.water_grid(reserve)
@@ -57,7 +63,9 @@ def water_stress(reserve: Optional[Reserve] = None, week: Optional[str] = Query(
 
 
 @router.get("/water/tankers")
-def water_tankers(reserve: Optional[Reserve] = None, week: Optional[str] = Query(None, pattern=WEEK_PATTERN)) -> list[dict]:
+def water_tankers(reserve: Optional[Reserve] = None, week: Optional[str] = Query(None, pattern=WEEK_PATTERN),
+                  user: models.User = Depends(auth.get_current_user)) -> list[dict]:
+    reserve = auth.ml_reserve(user, reserve)
     try:
         _check_week(week)
         return ml_data.tankers(reserve)
@@ -66,6 +74,6 @@ def water_tankers(reserve: Optional[Reserve] = None, week: Optional[str] = Query
 
 
 @router.get("/ml/status")
-def ml_status() -> dict:
+def ml_status(user: models.User = Depends(auth.get_current_user)) -> dict:
     """Whether each file is the real model output or a mock, and the water forecast week."""
     return ml_data.status()
