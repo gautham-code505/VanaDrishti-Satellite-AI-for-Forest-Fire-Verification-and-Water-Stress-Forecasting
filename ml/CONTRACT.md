@@ -71,3 +71,64 @@ GeoJSON FeatureCollection; each Feature is a 1 km square Polygon with properties
 - `GET /water/tankers?reserve=&week=` → tanker_list.json (re-ranked within `reserve` when given)
 - `GET /ml/status` → `source` (`real` | `mock` | `missing`) per file, and `water_week`
 - Full reference: `docs/API_DOCUMENTATION.md`
+
+## Auth, roles and field reports (backend; the frontend must follow this)
+
+Every endpoint except `GET /health`, `GET /api/auth/accounts`, `POST /api/auth/select` and `POST /api/auth/login` needs `Authorization: Bearer <accessToken>`.
+No token or an expired one → **401**; a role that may not do the action, or data outside the user's area → **403**.
+
+### Sign in by choosing a role (current demo mode, no password)
+- `GET /api/auth/accounts` (no token) → `User[]`: the 6 role accounts below, in display order
+- `POST /api/auth/select` `{ "username": "rfo.masinagudi" }` → same body as login (`accessToken`, `user`, ...)
+- Only the role accounts can be chosen. `ROLE_PICKER=0` on the server turns this off (list empty, select → 403);
+  password login below keeps working either way.
+
+### Login with a password (for later, real accounts)
+- `POST /api/auth/login` `{ "username": "...", "password": "..." }` →
+  `{ "accessToken": "...", "tokenType": "bearer", "expiresAt": "ISO time", "user": User }` (tokens last 12 h)
+- `GET /api/auth/me` → `User`
+- `User`: `{ "id", "username", "displayName", "role", "reserve", "rangeName", "beatId", "active" }`
+  (`reserve` / `rangeName` / `beatId` are `null` when the user is not limited to one)
+
+### Roles (`role`)
+| Role | Area | May |
+|---|---|---|
+| `FIELD_DIRECTOR` | one reserve | everything in the reserve; the only role that may dispatch `AERIAL_TANKER` units; manage users of the reserve; read the audit log |
+| `RANGE_OFFICER` | one range | create / evaluate / resolve incidents, dispatch ground and drone units, manage beats and patrols, field reports |
+| `FIELD_STAFF` | one beat | read their range; report a new incident; file field reports; change only the `status` of patrols on their beat |
+| `ANALYST` | all reserves | read everything, including the audit log; no changes |
+| `VIEWER` | all reserves | read everything except users and the audit log; no changes (judges, visitors) |
+
+The area of an incident or beat comes from its `sector`: `"<Reserve> TR - <Range> - ..."`.
+ML endpoints are limited to the user's reserve (asking for another reserve → 403).
+
+### Users (FIELD_DIRECTOR only, own reserve)
+- `GET /api/users` → `User[]`
+- `POST /api/users` `{ "username", "displayName", "password" (>= 10 chars), "role": RANGE_OFFICER | FIELD_STAFF | VIEWER, "rangeName", "beatId" }` → `User` (201)
+- `PATCH /api/users/{id}` `{ "active": false }` → `User`
+
+### Field reports (ground truth from staff)
+- `POST /api/field-reports`
+  - fire check: `{ "kind": "FIRE", "alertId" or "incidentId", "verdict": "FIRE" | "NO_FIRE" | "CANNOT_REACH", "note" }`
+  - water check: `{ "kind": "WATER", "cellId": "MUD_0412", "verdict": "OK" | "LOW" | "DRY", "note" }`
+  - `note` ≤ 500 chars; a water note with coordinate-like numbers is rejected (422): **1 km cells only**
+  → `FieldReport` (201): `{ "id", "kind", "alertId", "incidentId", "cellId", "verdict", "note", "reserve", "username", "createdAt" }`
+- `GET /api/field-reports?kind=&reserve=` → `FieldReport[]`, newest first, within the user's area
+- `GET /api/field-reports/agreement?reserve=` → model label vs staff verdict on alerts:
+  `{ "n": 12, "agree": 10, "agreement": 0.83, "matrix": { "verified": {"FIRE": 9, "NO_FIRE": 1}, "uncertain": {...}, "likely_false": {...} } }`
+  (`agree` counts verified+FIRE and likely_false+NO_FIRE; uncertain and CANNOT_REACH are not counted)
+
+### Audit log (FIELD_DIRECTOR: own reserve; ANALYST: all)
+- `GET /api/audit?limit=100` → `[{ "id", "at", "username", "role", "action", "targetType", "targetId", "reserve", "detail" }]`, newest first
+- Actions logged: `LOGIN`, `LOGIN_ROLE`, `INCIDENT_CREATE`, `INCIDENT_EVALUATE`, `DISPATCH`, `RESOLVE`, `PATROL_CREATE`, `PATROL_UPDATE`,
+  `PATROL_DELETE`, `BEAT_CREATE`, `BEAT_UPDATE`, `BEAT_DELETE`, `ASSIGNMENT_CHANGE`, `FIELD_REPORT`, `USER_CREATE`, `USER_UPDATE`
+
+### Role accounts (always created at startup; a password works only if `DEMO_PASSWORD` is set, shared by all six)
+| Username | Role | Area |
+|---|---|---|
+| `director.mudumalai` | FIELD_DIRECTOR | Mudumalai |
+| `rfo.masinagudi` | RANGE_OFFICER | Mudumalai / Masinagudi Range |
+| `guard.masinagudi` | FIELD_STAFF | Mudumalai / Masinagudi Range / BEAT-MASINAGUDI |
+| `rfo.bhavanisagar` | RANGE_OFFICER | Sathyamangalam / Bhavanisagar Range |
+| `analyst` | ANALYST | all |
+| `viewer` | VIEWER | all |

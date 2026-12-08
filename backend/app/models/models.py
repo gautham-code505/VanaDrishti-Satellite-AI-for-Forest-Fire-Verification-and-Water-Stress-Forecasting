@@ -130,3 +130,52 @@ class PatrolAssignment(Base):
 
     patrol = relationship("Patrol", back_populates="assignments")
     beat = relationship("Beat", back_populates="assignments")
+
+
+class User(Base):
+    """An officer account. Role and area (reserve / range / beat) decide what it may see and do."""
+    __tablename__ = "users"
+
+    id = Column(String, primary_key=True, index=True)
+    username = Column(String, unique=True, nullable=False, index=True)
+    displayName = Column(String, nullable=False)
+    passwordHash = Column(String, nullable=False)
+    role = Column(String, nullable=False)  # FIELD_DIRECTOR | RANGE_OFFICER | FIELD_STAFF | ANALYST | VIEWER
+    reserve = Column(String, nullable=True)  # None = all reserves
+    rangeName = Column(String, nullable=True)  # None = whole reserve
+    beatId = Column(String, nullable=True)
+    active = Column(Integer, default=1)
+    createdAt = Column(String, nullable=False)
+
+
+class AuditLog(Base):
+    """Who did what, when: dispatches, resolutions, patrol and user changes, logins."""
+    __tablename__ = "audit_log"
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    at = Column(String, nullable=False)
+    userId = Column(String, nullable=True)
+    username = Column(String, nullable=False)
+    role = Column(String, nullable=False)
+    action = Column(String, nullable=False)
+    targetType = Column(String, nullable=True)
+    targetId = Column(String, nullable=True)
+    reserve = Column(String, nullable=True)
+    detail = Column(Text, default="")
+
+
+class FieldReport(Base):
+    """Ground truth from field staff: a fire alert checked on the ground, or a 1 km water cell's state."""
+    __tablename__ = "field_reports"
+
+    id = Column(String, primary_key=True, index=True)
+    kind = Column(String, nullable=False)  # FIRE | WATER
+    alertId = Column(String, nullable=True)
+    incidentId = Column(String, nullable=True)
+    cellId = Column(String, nullable=True)  # 1 km cell id only, never a water-source location
+    verdict = Column(String, nullable=False)
+    note = Column(Text, default="")
+    reserve = Column(String, nullable=True)
+    userId = Column(String, nullable=False)
+    username = Column(String, nullable=False)
+    createdAt = Column(String, nullable=False)

@@ -1,4 +1,5 @@
-import { EmergencyIncident, DispatchUnit } from '../types/incident';
+import { EmergencyIncident, DispatchUnit, LocationCoordinates, WeatherTelemetry, SeverityLevel } from '../types/incident';
+import { apiRequest, ApiError, NetworkOfflineError } from './apiClient';
 
 export const MOCK_INCIDENTS: EmergencyIncident[] = [
   {
@@ -71,8 +72,8 @@ export const MOCK_INCIDENTS: EmergencyIncident[] = [
     status: 'ACTIVE',
     timestamp: '2026-03-18T09:05:00Z',
     location: {
-      lat: 11.60,
-      lng: 77.20,
+      lat: 11.6,
+      lng: 77.2,
       sector: 'Sathyamangalam TR - Sathyamangalam Range - Dry Deciduous / Dhimbam Ghat',
       altitudeMeters: 720,
     },
@@ -88,7 +89,7 @@ export const MOCK_INCIDENTS: EmergencyIncident[] = [
       confidenceScore: 0.81,
       primaryFactor: 'Coinciding extreme heat, drought stress',
       spreadVector: 'North-Westward spread potential',
-      recommendedAction: 'Schedule a tanker refill for the cell\'s artificial waterhole within 7 days and alert ghat-road traffic staff about elephant crossings.',
+      recommendedAction: "Schedule a tanker refill for the cell's artificial waterhole within 7 days and alert ghat-road traffic staff about elephant crossings.",
       aiExplanation: 'Sentinel-2 MNDWI shows open water in this 1 km cell down by about 60% since February, with no rain forecast before the pre-monsoon showers. Elephant herds are moving toward the ghat road in search of water, raising conflict risk.',
     },
     dispatchedUnitsCount: 1,
@@ -99,95 +100,93 @@ export const MOCK_INCIDENTS: EmergencyIncident[] = [
 export const MOCK_DISPATCH_UNITS: DispatchUnit[] = [
   {
     id: 'UNIT-TANKER-04',
-    name: 'Aerial Tanker 04 (Hercules Firebird)',
+    name: 'Mi-17 Bambi Bucket Sortie (IAF Sulur)',
     type: 'AERIAL_TANKER',
     status: 'DEPLOYED',
     assignedIncidentId: 'INC-2026-0891',
-    personnelCount: 3,
-    etaMinutes: 6,
+    personnelCount: 4,
+    etaMinutes: 25,
   },
   {
     id: 'UNIT-GROUND-A3',
-    name: 'Hotshot Crew Alpha-3',
+    name: 'Kargudi Anti-Poaching Watchers',
     type: 'GROUND_CREW',
     status: 'DEPLOYED',
     assignedIncidentId: 'INC-2026-0892',
-    personnelCount: 18,
+    personnelCount: 8,
     etaMinutes: 12,
   },
   {
     id: 'UNIT-DRONE-PATROL9',
-    name: 'Autonomous Sentinel Drone #9',
+    name: 'Sathyamangalam Thermal Drone 9',
     type: 'DRONE_PATROL',
     status: 'DEPLOYED',
     assignedIncidentId: 'INC-2026-0893',
     personnelCount: 0,
-    etaMinutes: 2,
+    etaMinutes: 5,
   },
   {
     id: 'UNIT-COMMAND-01',
-    name: 'Mobile Incident Command Center 1',
+    name: 'Theppakadu Range Command Jeep',
     type: 'COMMAND_VEHICLE',
     status: 'STANDBY',
-    personnelCount: 6,
+    personnelCount: 4,
     etaMinutes: 0,
   },
 ];
 
-async function extractErrorDetail(res: Response): Promise<string> {
-  let detail = `HTTP ${res.status} ${res.statusText}`.trim();
-  try {
-    const body = (await res.json()) as { detail?: unknown };
-    if (typeof body?.detail === 'string' && body.detail.trim()) {
-      detail = body.detail;
-    } else if (body?.detail !== undefined) {
-      detail = JSON.stringify(body.detail);
-    }
-  } catch {
-    // keep status text
-  }
-  return detail;
-}
-
 export async function fetchIncidents(): Promise<EmergencyIncident[]> {
-  let res: Response;
   try {
-    res = await fetch('/api/incidents');
+    return await apiRequest<EmergencyIncident[]>('/api/incidents');
   } catch (err) {
-    console.warn('FastAPI backend offline. Using frontend mock incident data.', err);
-    return MOCK_INCIDENTS;
+    if (err instanceof NetworkOfflineError) {
+      console.warn('FastAPI backend offline. Using fallback incident data.', err);
+      return MOCK_INCIDENTS;
+    }
+    throw err;
   }
-  if (!res.ok) {
-    throw new Error(`Failed to load incidents: ${await extractErrorDetail(res)}`);
-  }
-  return (await res.json()) as EmergencyIncident[];
 }
 
 export async function fetchUnits(): Promise<DispatchUnit[]> {
-  let res: Response;
   try {
-    res = await fetch('/api/units');
+    return await apiRequest<DispatchUnit[]>('/api/units');
   } catch (err) {
-    console.warn('FastAPI backend offline. Using frontend mock dispatch units.', err);
-    return MOCK_DISPATCH_UNITS;
+    if (err instanceof NetworkOfflineError) {
+      console.warn('FastAPI backend offline. Using fallback dispatch units.', err);
+      return MOCK_DISPATCH_UNITS;
+    }
+    throw err;
   }
-  if (!res.ok) {
-    throw new Error(`Failed to load dispatch units: ${await extractErrorDetail(res)}`);
-  }
-  return (await res.json()) as DispatchUnit[];
+}
+
+export interface IncidentCreatePayload {
+  codeName: string;
+  title: string;
+  severity: SeverityLevel;
+  location: LocationCoordinates;
+  weather: WeatherTelemetry;
+  affectedAreaHectares: number;
+}
+
+export async function createIncident(payload: IncidentCreatePayload): Promise<EmergencyIncident> {
+  return apiRequest<EmergencyIncident>('/api/incidents', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function triggerEvaluateIncident(id: string): Promise<EmergencyIncident> {
-  let res: Response;
   try {
-    res = await fetch(`/api/incidents/${id}/evaluate`, { method: 'POST' });
-  } catch {
-    throw new Error('Backend offline: unable to evaluate incident.');
+    return await apiRequest<EmergencyIncident>(`/api/incidents/${id}/evaluate`, {
+      method: 'POST',
+    });
+  } catch (err) {
+    if (err instanceof NetworkOfflineError) {
+      throw new Error('Backend offline: unable to evaluate incident.');
+    }
+    throw err;
   }
-  if (!res.ok) {
-    throw new Error(`Failed to evaluate incident: ${await extractErrorDetail(res)}`);
-  }
-  return (await res.json()) as EmergencyIncident;
 }
 
 export async function confirmUnitDispatch(
@@ -195,21 +194,21 @@ export async function confirmUnitDispatch(
   unitId: string,
   notes: string
 ): Promise<EmergencyIncident> {
-  let res: Response;
   try {
-    res = await fetch(`/api/incidents/${incidentId}/dispatch`, {
+    return await apiRequest<EmergencyIncident>(`/api/incidents/${incidentId}/dispatch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ unitId, notes }),
     });
-  } catch {
-    throw new Error('Backend offline: unable to dispatch unit.');
+  } catch (err) {
+    if (err instanceof NetworkOfflineError) {
+      throw new Error('Backend offline: unable to dispatch unit.');
+    }
+    if (err instanceof ApiError) {
+      throw new Error(err.status === 409 || err.status === 403 ? err.detail : `Failed to dispatch unit: ${err.detail}`);
+    }
+    throw err;
   }
-  if (!res.ok) {
-    const detail = await extractErrorDetail(res);
-    throw new Error(res.status === 409 ? detail : `Failed to dispatch unit: ${detail}`);
-  }
-  return (await res.json()) as EmergencyIncident;
 }
 
 export interface AIReportItem {
@@ -232,30 +231,27 @@ export async function resolveIncident(
   incidentId: string,
   outcome: string = 'CONTAINED'
 ): Promise<AIReportItem> {
-  let res: Response;
   try {
-    res = await fetch(`/api/incidents/${incidentId}/resolve?outcome=${encodeURIComponent(outcome)}`, {
-      method: 'POST',
-    });
-  } catch {
-    throw new Error('Backend offline: unable to resolve incident.');
+    return await apiRequest<AIReportItem>(
+      `/api/incidents/${incidentId}/resolve?outcome=${encodeURIComponent(outcome)}`,
+      { method: 'POST' }
+    );
+  } catch (err) {
+    if (err instanceof NetworkOfflineError) {
+      throw new Error('Backend offline: unable to resolve incident.');
+    }
+    throw err;
   }
-  if (!res.ok) {
-    throw new Error(`Failed to resolve incident: ${await extractErrorDetail(res)}`);
-  }
-  return (await res.json()) as AIReportItem;
 }
 
 export async function fetchReports(): Promise<AIReportItem[]> {
-  let res: Response;
   try {
-    res = await fetch('/api/reports');
+    return await apiRequest<AIReportItem[]>('/api/reports');
   } catch (err) {
-    console.warn('FastAPI backend offline. Using empty reports list.', err);
-    return [];
+    if (err instanceof NetworkOfflineError) {
+      console.warn('FastAPI backend offline. Using empty reports list.', err);
+      return [];
+    }
+    throw err;
   }
-  if (!res.ok) {
-    throw new Error(`Failed to load reports: ${await extractErrorDetail(res)}`);
-  }
-  return (await res.json()) as AIReportItem[];
 }

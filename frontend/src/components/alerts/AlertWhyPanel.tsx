@@ -112,7 +112,7 @@ export const AlertWhyPanel: React.FC<AlertWhyPanelProps> = ({ alert, onClose }) 
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(115px, 1fr))',
           gap: '12px',
-          background: 'rgba(0, 0, 0, 0.25)',
+          background: 'var(--bg-subtle)',
           padding: '12px',
           borderRadius: 'var(--radius-sm)',
           border: '1px solid var(--border-glass)',
@@ -185,7 +185,7 @@ export const AlertWhyPanel: React.FC<AlertWhyPanelProps> = ({ alert, onClose }) 
         style={{
           padding: '14px',
           borderRadius: 'var(--radius-sm)',
-          background: 'rgba(255, 255, 255, 0.03)',
+          background: 'var(--bg-subtle)',
           border: '1px solid var(--border-glass)',
           display: 'flex',
           flexDirection: 'column',
@@ -209,7 +209,7 @@ export const AlertWhyPanel: React.FC<AlertWhyPanelProps> = ({ alert, onClose }) 
             position: 'relative',
             height: '16px',
             borderRadius: '9999px',
-            background: 'rgba(255, 255, 255, 0.08)',
+            background: 'var(--bg-surface)',
             border: '1px solid var(--border-glass)',
           }}
         >
@@ -236,8 +236,7 @@ export const AlertWhyPanel: React.FC<AlertWhyPanelProps> = ({ alert, onClose }) 
               width: '4px',
               transform: 'translateX(-50%)',
               borderRadius: '2px',
-              background: '#ffffff',
-              boxShadow: `0 0 8px ${meta.color}`,
+              background: 'var(--text-main)',
             }}
           />
         </div>
@@ -264,7 +263,7 @@ export const AlertWhyPanel: React.FC<AlertWhyPanelProps> = ({ alert, onClose }) 
         style={{
           padding: '14px',
           borderRadius: 'var(--radius-sm)',
-          background: 'rgba(6, 182, 212, 0.06)',
+          background: 'var(--cyan-glow)',
           borderLeft: `3px solid ${meta.color}`,
           display: 'flex',
           flexDirection: 'column',

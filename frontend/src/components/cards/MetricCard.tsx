@@ -46,7 +46,7 @@ export const MetricCard: React.FC<MetricCardProps> = ({
         <div style={{
           padding: '8px',
           borderRadius: '10px',
-          background: 'rgba(255, 255, 255, 0.04)',
+          background: 'var(--bg-subtle)',
           border: '1px solid var(--border-glass)',
           display: 'flex',
           alignItems: 'center',

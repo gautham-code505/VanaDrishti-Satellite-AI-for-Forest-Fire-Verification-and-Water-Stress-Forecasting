@@ -3,6 +3,19 @@
 Base URL: `http://localhost:8000`. Interactive docs (Swagger) are at `http://localhost:8000/docs` while the
 backend runs. The Vite dev server proxies `/api/*` to the backend, so the dashboard always calls `/api/...`.
 
+## Sign-in, roles and areas
+
+Every endpoint except `GET /health`, `GET /api/auth/accounts`, `POST /api/auth/select` and `POST /api/auth/login`
+needs `Authorization: Bearer <accessToken>`. For now the sign-in screen picks a role account with one click
+(`POST /api/auth/select`, no password). Missing or expired token → 401; wrong role or outside the user's area → 403.
+Five roles: Field Director (one reserve), Range Officer (one range), Field Staff (one beat), Analyst and
+Viewer (all reserves, read-only). Field reports, user management and the audit log are new endpoints.
+Exact shapes, the role table and the demo accounts: `ml/CONTRACT.md`, "Auth, roles and field reports".
+
+Passwords are stored as salted scrypt hashes; tokens are HS256 JWTs signed with `AUTH_SECRET` (or a secret
+derived from the Postgres `DATABASE_URL`) and last 12 h.
+Each request reloads the user, so a deactivated account stops working at once.
+
 ## ML endpoints (fire verifier and water forecast)
 
 These serve the files the ML pipeline writes to `ml/outputs/`, unchanged, in the shapes fixed by
@@ -138,7 +151,7 @@ within 1 km and 1 day of it (`method: "conformal"`); otherwise from data complet
 | --- | --- |
 | `confidenceMethod` | `"conformal"` or `"data_completeness"` |
 | `confidenceInterval` | `[ci_low, ci_high]` (conformal only) |
-| `confidenceLabel` | `verified`, `rejected` or `uncertain` (conformal only) |
+| `confidenceLabel` | `verified`, `uncertain` or `likely_false` (conformal only) |
 | `matchedAlertId` | id of the matched alert in `alerts_verified.json` (conformal only) |
 
 Dispatch returns **409** when the unit is already deployed to another incident, or when the

@@ -6,6 +6,7 @@ from sqlalchemy.orm import sessionmaker
 from backend.app.main import app
 from backend.app.core.database import Base, get_db
 from backend.app.models import models
+from backend.app.core.auth import get_current_user
 
 import os
 
@@ -31,6 +32,19 @@ def override_get_db():
 app.dependency_overrides[get_db] = override_get_db
 
 client = TestClient(app)
+
+
+# These tests cover the endpoints themselves; roles and areas are tested in test_auth.py.
+_TEST_DIRECTOR = models.User(id="USR-TEST", username="test.director", displayName="Test Director",
+                             passwordHash="-", role="FIELD_DIRECTOR", reserve=None, rangeName=None,
+                             beatId=None, active=1, createdAt="")
+
+
+@pytest.fixture(autouse=True)
+def _signed_in():
+    app.dependency_overrides[get_current_user] = lambda: _TEST_DIRECTOR
+    yield
+    app.dependency_overrides.pop(get_current_user, None)
 
 @pytest.fixture(autouse=True)
 def setup_and_teardown_db():

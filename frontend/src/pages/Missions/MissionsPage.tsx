@@ -101,9 +101,9 @@ export const MissionsPage: React.FC<MissionsPageProps> = ({ refreshTrigger = 0 }
               minHeight: '30px',
               padding: '4px 12px',
               borderRadius: 'var(--radius-sm)',
-              border: '1px solid rgba(239, 68, 68, 0.45)',
-              background: 'rgba(239, 68, 68, 0.22)',
-              color: '#fff',
+              border: '1px solid rgba(228, 87, 46, 0.45)',
+              background: 'rgba(228, 87, 46, 0.14)',
+              color: 'var(--text-main)',
               fontSize: '0.78rem',
               fontWeight: 700,
               cursor: 'pointer',
@@ -159,7 +159,8 @@ export const MissionsPage: React.FC<MissionsPageProps> = ({ refreshTrigger = 0 }
 
               <div
                 style={{
-                  background: 'rgba(0, 0, 0, 0.25)',
+                  background: 'var(--bg-subtle)',
+                  border: '1px solid var(--border-glass)',
                   padding: '10px 12px',
                   borderRadius: 'var(--radius-sm)',
                   display: 'flex',

@@ -52,8 +52,8 @@ export const IncidentTable: React.FC<IncidentTableProps> = ({
                   key={inc.id}
                   onClick={() => onSelectIncident(inc)}
                   style={{
-                    borderBottom: '1px solid rgba(255, 255, 255, 0.04)',
-                    background: isSelected ? 'rgba(16, 185, 129, 0.08)' : 'transparent',
+                    borderBottom: '1px solid var(--border-glass)',
+                    background: isSelected ? 'rgba(31, 77, 58, 0.08)' : 'transparent',
                     cursor: 'pointer',
                     transition: 'var(--transition-fast)',
                   }}
@@ -95,7 +95,7 @@ export const IncidentTable: React.FC<IncidentTableProps> = ({
 
                   <td style={{ padding: '12px' }}>
                     <button style={{
-                      background: 'rgba(255, 255, 255, 0.05)',
+                      background: 'var(--bg-subtle)',
                       border: '1px solid var(--border-glass)',
                       padding: '4px 10px',
                       borderRadius: 'var(--radius-sm)',

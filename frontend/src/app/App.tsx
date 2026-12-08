@@ -1,42 +1,92 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { AlertTriangle, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, ShieldAlert, X } from 'lucide-react';
 import '../styles/index.css';
+import { AuthProvider, useAuth } from '../contexts/AuthContext';
+import { ROLE_HOME_TAB, ROLE_TABS, TabType } from '../config/roles';
 import { Header } from '../components/ui/Header';
-import { Sidebar, TabType } from '../components/ui/Sidebar';
-import { DashboardPage } from '../pages/Dashboard/DashboardPage';
+import { Sidebar } from '../components/ui/Sidebar';
+import { DispatchModal } from '../components/dialogs/DispatchModal';
+import { SignInPage } from '../pages/Auth/SignInPage';
+import { ReserveTodayPage } from '../pages/ReserveToday/ReserveTodayPage';
+import { MapPage } from '../pages/Map/MapPage';
+import { AlertTriagePage } from '../pages/AlertTriage/AlertTriagePage';
+import { MyBeatTodayPage } from '../pages/MyBeatToday/MyBeatTodayPage';
+import { ModelRoomPage } from '../pages/ModelRoom/ModelRoomPage';
 import { IncidentsPage } from '../pages/Incidents/IncidentsPage';
 import { MissionsPage } from '../pages/Missions/MissionsPage';
-import { ReportsPage } from '../pages/Reports/ReportsPage';
-import { SettingsPage } from '../pages/Settings/SettingsPage';
-import { LoginPage } from '../pages/Login/LoginPage';
 import { PatrolsPage } from '../pages/Patrols/PatrolsPage';
 import { WaterTankersPage } from '../pages/WaterTankers/WaterTankersPage';
-import { DispatchModal } from '../components/dialogs/DispatchModal';
-import { fetchIncidents, confirmUnitDispatch } from '../services/incidentService';
+import { FieldReportsPage } from '../pages/FieldReports/FieldReportsPage';
+import { ReportsPage } from '../pages/Reports/ReportsPage';
+import { UsersPage } from '../pages/Users/UsersPage';
+import { AuditLogPage } from '../pages/AuditLog/AuditLogPage';
+import { SettingsPage } from '../pages/Settings/SettingsPage';
+import { confirmUnitDispatch, fetchIncidents } from '../services/incidentService';
 import { EmergencyIncident } from '../types/incident';
 import { VerifiedAlert } from '../types/ml';
 import { useMlData } from '../hooks/useMlData';
 
-export const App: React.FC = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
-  const [activeTab, setActiveTabState] = useState<TabType>('overview');
-  const [tabNavVersion, setTabNavVersion] = useState<number>(0);
+const AppShell: React.FC = () => {
+  const {
+    user,
+    role,
+    accessToken,
+    forbiddenToast,
+    clearForbiddenToast,
+  } = useAuth();
+
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [activeTab, setActiveTabState] = useState<TabType>('reserve-today');
   const [dispatchIncident, setDispatchIncident] = useState<EmergencyIncident | null>(null);
   const [activeCount, setActiveCount] = useState<number>(0);
   const [incidentsVersion, setIncidentsVersion] = useState<number>(0);
   const [showWaterLayer, setShowWaterLayer] = useState<boolean>(true);
   const [highlightedCellId, setHighlightedCellId] = useState<string | null>(null);
   const [headerSelectedAlert, setHeaderSelectedAlert] = useState<VerifiedAlert | null>(null);
+  const [fieldReportAlertFilter, setFieldReportAlertFilter] = useState<string | null>(null);
   const [dispatchErrorToast, setDispatchErrorToast] = useState<string | null>(null);
 
-  const mlData = useMlData();
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
 
-  const setActiveTab = useCallback((tab: TabType) => {
-    setActiveTabState(tab);
-    setTabNavVersion((v) => v + 1);
-  }, []);
+  const authKey = user ? `${user.id}:${accessToken ?? ''}` : null;
+  const mlData = useMlData(authKey);
+
+  // Land each role on its default home tab on sign-in or role switch.
+  useEffect(() => {
+    if (!user) return;
+    setActiveTabState(ROLE_HOME_TAB[user.role]);
+    setHighlightedCellId(null);
+    setHeaderSelectedAlert(null);
+    setFieldReportAlertFilter(null);
+    setDispatchIncident(null);
+    setDispatchErrorToast(null);
+  }, [user?.id, user?.role]);
+
+  const allowedTabs = useMemo(
+    () => (role ? ROLE_TABS[role] : []),
+    [role]
+  );
+
+  const safeActiveTab: TabType = useMemo(() => {
+    if (!role) return 'reserve-today';
+    return allowedTabs.includes(activeTab) ? activeTab : ROLE_HOME_TAB[role];
+  }, [role, allowedTabs, activeTab]);
+
+  const setActiveTab = useCallback(
+    (tab: TabType) => {
+      if (role && !ROLE_TABS[role].includes(tab)) return;
+      setActiveTabState(tab);
+    },
+    [role]
+  );
 
   const refreshActiveIncidentsCount = useCallback(() => {
+    if (!user) {
+      setActiveCount(0);
+      return;
+    }
     fetchIncidents()
       .then((data) => {
         setActiveCount(
@@ -44,15 +94,15 @@ export const App: React.FC = () => {
         );
       })
       .catch(() => undefined);
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     refreshActiveIncidentsCount();
-  }, [activeTab, incidentsVersion, refreshActiveIncidentsCount]);
+  }, [user?.id, safeActiveTab, incidentsVersion, refreshActiveIncidentsCount]);
 
-  const handleOpenDispatch = (incident: EmergencyIncident) => {
+  const handleOpenDispatch = useCallback((incident: EmergencyIncident) => {
     setDispatchIncident(incident);
-  };
+  }, []);
 
   const handleConfirmDispatch = async (
     incidentId: string,
@@ -82,6 +132,11 @@ export const App: React.FC = () => {
     setActiveTab('map');
   };
 
+  const handleAskFieldStaff = (alertId: string) => {
+    setFieldReportAlertFilter(alertId);
+    setActiveTab('field-reports');
+  };
+
   const latestVerifiedAlerts = useMemo(
     () =>
       [...mlData.seasonAlerts]
@@ -91,7 +146,6 @@ export const App: React.FC = () => {
     [mlData.seasonAlerts]
   );
 
-  // Unfiltered verified count for the selected season (independent of label filter).
   const verifiedAlertsCount =
     mlData.alertsLoading || mlData.alertsError
       ? null
@@ -104,39 +158,36 @@ export const App: React.FC = () => {
     setActiveTab('map');
   };
 
-  if (!isAuthenticated) {
-    return <LoginPage onLoginSuccess={() => setIsAuthenticated(true)} />;
+  if (!user || !role) {
+    return <SignInPage />;
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-dark)' }}>
-      {/* Header */}
+    <div className="vd-app-shell">
       <Header
         activeIncidentsCount={activeCount}
         verifiedAlertsCount={verifiedAlertsCount}
         latestVerifiedAlerts={latestVerifiedAlerts}
         onSelectVerifiedAlert={handleSelectHeaderAlert}
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
       />
 
-      {/* Main Area */}
-      <div style={{ display: 'flex', flex: 1 }}>
-        {/* Sidebar */}
+      <div className="vd-workspace">
         <Sidebar
-          activeTab={activeTab}
+          role={role}
+          activeTab={safeActiveTab}
           setActiveTab={setActiveTab}
           activeIncidentsCount={activeCount}
         />
 
-        {/* Content Router */}
-        <main style={{ flex: 1, padding: '24px', overflowY: 'auto', minWidth: 0 }}>
-          {(activeTab === 'overview' || activeTab === 'map' || activeTab === 'ai-risk') && (
-            <DashboardPage
-              activeTab={activeTab}
-              tabNavVersion={tabNavVersion}
-              incidentsVersion={incidentsVersion}
+        <main className="vd-main">
+          {safeActiveTab === 'reserve-today' && (
+            <ReserveTodayPage
               mlData={mlData}
+              incidentsVersion={incidentsVersion}
               showWaterLayer={showWaterLayer}
-              onToggleWaterLayer={setShowWaterLayer}
+              onToggleWaterLayer={() => setShowWaterLayer((prev) => !prev)}
               highlightedCellId={highlightedCellId}
               onClearHighlightedCell={() => setHighlightedCellId(null)}
               onOpenDispatch={handleOpenDispatch}
@@ -144,7 +195,33 @@ export const App: React.FC = () => {
             />
           )}
 
-          {activeTab === 'incidents' && (
+          {safeActiveTab === 'map' && (
+            <MapPage
+              mlData={mlData}
+              incidentsVersion={incidentsVersion}
+              showWaterLayer={showWaterLayer}
+              onToggleWaterLayer={() => setShowWaterLayer((prev) => !prev)}
+              highlightedCellId={highlightedCellId}
+              onClearHighlightedCell={() => setHighlightedCellId(null)}
+              externalSelectedAlert={headerSelectedAlert}
+            />
+          )}
+
+          {safeActiveTab === 'alert-triage' && (
+            <AlertTriagePage
+              mlData={mlData}
+              incidentsVersion={incidentsVersion}
+              onIncidentCreated={handleIncidentUpdated}
+              onOpenDispatch={handleOpenDispatch}
+              onAskFieldStaff={handleAskFieldStaff}
+            />
+          )}
+
+          {safeActiveTab === 'my-beat' && <MyBeatTodayPage mlData={mlData} />}
+
+          {safeActiveTab === 'model-room' && <ModelRoomPage />}
+
+          {safeActiveTab === 'incidents' && (
             <IncidentsPage
               onOpenDispatch={handleOpenDispatch}
               refreshTrigger={incidentsVersion}
@@ -152,11 +229,11 @@ export const App: React.FC = () => {
             />
           )}
 
-          {activeTab === 'dispatch' && <MissionsPage refreshTrigger={incidentsVersion} />}
+          {safeActiveTab === 'dispatch' && <MissionsPage refreshTrigger={incidentsVersion} />}
 
-          {activeTab === 'patrols' && <PatrolsPage />}
+          {safeActiveTab === 'patrols' && <PatrolsPage />}
 
-          {activeTab === 'water-tankers' && (
+          {safeActiveTab === 'water-tankers' && (
             <WaterTankersPage
               tankers={mlData.tankers}
               reserve={mlData.tankerReserve}
@@ -169,13 +246,24 @@ export const App: React.FC = () => {
             />
           )}
 
-          {activeTab === 'reports' && <ReportsPage />}
+          {safeActiveTab === 'field-reports' && (
+            <FieldReportsPage
+              mlData={mlData}
+              filterAlertId={fieldReportAlertFilter}
+              onClearFilterAlert={() => setFieldReportAlertFilter(null)}
+            />
+          )}
 
-          {activeTab === 'settings' && <SettingsPage />}
+          {safeActiveTab === 'reports' && <ReportsPage />}
+
+          {safeActiveTab === 'users' && <UsersPage />}
+
+          {safeActiveTab === 'audit-log' && <AuditLogPage />}
+
+          {safeActiveTab === 'settings' && <SettingsPage />}
         </main>
       </div>
 
-      {/* Interactive Unit Dispatch Modal */}
       {dispatchIncident && (
         <DispatchModal
           incident={dispatchIncident}
@@ -184,52 +272,107 @@ export const App: React.FC = () => {
         />
       )}
 
-      {/* Dispatch Error Toast (e.g., 409 Conflict) */}
-      {dispatchErrorToast && (
+      {/* Toast Stack: 403 Permission Toast + Dispatch Error Toast (e.g. 409) */}
+      {(forbiddenToast || dispatchErrorToast) && (
         <div
-          role="alert"
-          className="glass-panel"
           style={{
             position: 'fixed',
-            bottom: '24px',
-            right: '24px',
-            zIndex: 200,
-            maxWidth: '420px',
-            padding: '14px 16px',
-            background: 'rgba(127, 29, 29, 0.96)',
-            border: '1px solid var(--rose-danger)',
-            color: '#fff',
+            bottom: '20px',
+            right: '20px',
+            zIndex: 250,
             display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            gap: '12px',
-            fontSize: '0.84rem',
-            boxShadow: '0 12px 32px rgba(0, 0, 0, 0.55)',
+            flexDirection: 'column',
+            gap: '10px',
+            maxWidth: '420px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-            <AlertTriangle size={17} color="#fca5a5" aria-hidden="true" style={{ flexShrink: 0, marginTop: '2px' }} />
-            <span>{dispatchErrorToast}</span>
-          </div>
-          <button
-            type="button"
-            aria-label="Dismiss error toast"
-            onClick={() => setDispatchErrorToast(null)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: '#fecaca',
-              cursor: 'pointer',
-              padding: '2px',
-              display: 'inline-flex',
-            }}
-          >
-            <X size={15} aria-hidden="true" />
-          </button>
+          {forbiddenToast && (
+            <div
+              role="alert"
+              style={{
+                padding: '12px 14px',
+                borderRadius: 'var(--radius-sm)',
+                background: '#B45309',
+                border: '1px solid #F59E0B',
+                color: '#FFFFFF',
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: '10px',
+                fontSize: '0.84rem',
+                boxShadow: 'var(--shadow-md)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                <ShieldAlert size={17} aria-hidden="true" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <span>{forbiddenToast}</span>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss permission alert"
+                onClick={clearForbiddenToast}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#FFFFFF',
+                  cursor: 'pointer',
+                  padding: '2px',
+                  display: 'inline-flex',
+                }}
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {dispatchErrorToast && (
+            <div
+              role="alert"
+              style={{
+                padding: '12px 14px',
+                borderRadius: 'var(--radius-sm)',
+                background: '#991B1B',
+                border: '1px solid #E4572E',
+                color: '#FFFFFF',
+                display: 'flex',
+                alignItems: 'flex-start',
+                justifyContent: 'space-between',
+                gap: '10px',
+                fontSize: '0.84rem',
+                boxShadow: 'var(--shadow-md)',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                <AlertTriangle size={17} aria-hidden="true" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <span>{dispatchErrorToast}</span>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss error toast"
+                onClick={() => setDispatchErrorToast(null)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#FFFFFF',
+                  cursor: 'pointer',
+                  padding: '2px',
+                  display: 'inline-flex',
+                }}
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
   );
 };
+
+export const App: React.FC = () => (
+  <AuthProvider>
+    <AppShell />
+  </AuthProvider>
+);
 
 export default App;

@@ -20,23 +20,23 @@ export const ALERT_LABEL_META: Record<AlertLabel, AlertLabelStyle> = {
   verified: {
     text: 'verified',
     badgeClass: 'badge badge-critical',
-    color: '#ef4444',
-    bgColor: 'rgba(239, 68, 68, 0.16)',
-    borderColor: 'rgba(239, 68, 68, 0.45)',
+    color: '#E4572E',
+    bgColor: 'rgba(228, 87, 46, 0.12)',
+    borderColor: 'rgba(228, 87, 46, 0.4)',
   },
   uncertain: {
     text: 'uncertain',
     badgeClass: 'badge badge-warning',
-    color: '#f59e0b',
-    bgColor: 'rgba(245, 158, 11, 0.16)',
-    borderColor: 'rgba(245, 158, 11, 0.45)',
+    color: '#B86B11',
+    bgColor: 'rgba(184, 107, 17, 0.12)',
+    borderColor: 'rgba(184, 107, 17, 0.4)',
   },
   likely_false: {
     text: 'likely_false',
     badgeClass: 'badge badge-neutral',
-    color: '#94a3b8',
-    bgColor: 'rgba(148, 163, 184, 0.14)',
-    borderColor: 'rgba(148, 163, 184, 0.4)',
+    color: '#8A8F98',
+    bgColor: 'rgba(138, 143, 152, 0.14)',
+    borderColor: 'rgba(138, 143, 152, 0.4)',
   },
 };
 
@@ -45,21 +45,21 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 /**
- * Interpolates green (#10b981) -> amber (#f59e0b) -> red (#ef4444) by stress_0_1 in [0, 1].
+ * Interpolates water blue (#2B7BB9) -> amber (#D9822B) -> fire red (#E4572E) by stress_0_1 in [0, 1].
  */
 export function getWaterStressColor(stress: number): string {
   const s = Math.max(0, Math.min(1, stress));
   if (s <= 0.5) {
     const t = s / 0.5;
-    const r = lerp(16, 245, t);
-    const g = lerp(185, 158, t);
-    const b = lerp(129, 11, t);
+    const r = lerp(43, 217, t);
+    const g = lerp(123, 130, t);
+    const b = lerp(185, 43, t);
     return `rgb(${r}, ${g}, ${b})`;
   }
   const t = (s - 0.5) / 0.5;
-  const r = lerp(245, 239, t);
-  const g = lerp(158, 68, t);
-  const b = lerp(11, 68, t);
+  const r = lerp(217, 228, t);
+  const g = lerp(130, 87, t);
+  const b = lerp(43, 46, t);
   return `rgb(${r}, ${g}, ${b})`;
 }
 

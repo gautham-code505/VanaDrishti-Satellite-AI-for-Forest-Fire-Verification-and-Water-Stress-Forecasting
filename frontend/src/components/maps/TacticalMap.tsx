@@ -21,6 +21,7 @@ import {
   RefreshCw,
   Shield,
 } from 'lucide-react';
+import { AlertYearFilter } from '../../hooks/useMlData';
 import { EmergencyIncident } from '../../types/incident';
 import {
   AlertLabel,
@@ -59,7 +60,7 @@ function buildWaterTooltipHtml(props: WaterCellProperties): string {
   const stressPct = Math.round(props.stress_0_1 * 100);
   return `
     <div style="display:flex;flex-direction:column;gap:3px;">
-      <strong style="font-family:var(--font-mono);color:#fff;">${cellId} &bull; ${reserve}</strong>
+      <strong style="font-family:var(--font-mono);">${cellId} &bull; ${reserve}</strong>
       <span>Days to dry: <strong>${daysText}</strong></span>
       <span>90% CI: <strong>${ciText}</strong></span>
       <span>Stress: <strong>${stressPct}%</strong> (${week})</span>
@@ -134,15 +135,15 @@ const AlertClusterLayer: React.FC<AlertClusterLayerProps> = ({
       spiderfyOnMaxZoom: true,
       iconCreateFunction: (cluster) => {
         const children = cluster.getAllChildMarkers();
-        let accent = '#94a3b8';
+        let accent = '#8A8F98';
         for (const child of children) {
           const lbl = labelByMarker.get(child);
           if (lbl === 'verified') {
-            accent = '#ef4444';
+            accent = '#E4572E';
             break;
           }
           if (lbl === 'uncertain') {
-            accent = '#f59e0b';
+            accent = '#B86B11';
           }
         }
         const count = cluster.getChildCount();
@@ -171,7 +172,7 @@ const AlertClusterLayer: React.FC<AlertClusterLayerProps> = ({
         `<div style="display:flex;flex-direction:column;gap:2px;">
           <strong style="font-family:var(--font-mono);">${escapeHtml(alert.id)}</strong>
           <span>${escapeHtml(alert.reserve)} &bull; ${escapeHtml(meta.text.replace('_', ' '))} (${toPercent(alert.p_fire)}%)</span>
-          <span style="color:#94a3b8;font-size:0.72rem;">${escapeHtml(alert.date)}</span>
+          <span style="color:var(--text-dim);font-size:0.72rem;">${escapeHtml(alert.date)}</span>
         </div>`,
         { direction: 'top', offset: [0, -6], className: 'vd-map-tooltip' }
       );
@@ -225,11 +226,11 @@ const WaterGridCanvasLayer: React.FC<WaterGridCanvasLayerProps> = ({
         const fillColor = getWaterStressColor(props?.stress_0_1 ?? 0);
         const isHighlighted = props?.cell_id === highlightedRef.current;
         return {
-          color: isHighlighted ? '#ffffff' : fillColor,
+          color: isHighlighted ? '#1B1F1D' : fillColor,
           weight: isHighlighted ? 3 : 0.75,
           opacity: isHighlighted ? 1 : 0.65,
           fillColor,
-          fillOpacity: isHighlighted ? 0.72 : 0.38,
+          fillOpacity: isHighlighted ? 0.75 : 0.42,
         };
       },
       onEachFeature: (feature, layer) => {
@@ -260,11 +261,11 @@ const WaterGridCanvasLayer: React.FC<WaterGridCanvasLayerProps> = ({
       const fillColor = getWaterStressColor(props?.stress_0_1 ?? 0);
       const isHighlighted = props?.cell_id === highlightedCellId;
       return {
-        color: isHighlighted ? '#ffffff' : fillColor,
+        color: isHighlighted ? '#1B1F1D' : fillColor,
         weight: isHighlighted ? 3 : 0.75,
         opacity: isHighlighted ? 1 : 0.65,
         fillColor,
-        fillOpacity: isHighlighted ? 0.72 : 0.38,
+        fillOpacity: isHighlighted ? 0.75 : 0.42,
       };
     });
     if (highlightedCellId) {
@@ -292,6 +293,8 @@ interface TacticalMapProps {
   showWaterLayer?: boolean;
   onToggleWaterLayer?: (next: boolean) => void;
   highlightedCellId?: string | null;
+  alertYear?: AlertYearFilter;
+  onChangeAlertYear?: (year: AlertYearFilter) => void;
   alertsLoading?: boolean;
   alertsError?: string | null;
   waterLoading?: boolean;
@@ -312,6 +315,8 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   showWaterLayer,
   onToggleWaterLayer,
   highlightedCellId = null,
+  alertYear,
+  onChangeAlertYear,
   alertsLoading = false,
   alertsError = null,
   waterLoading = false,
@@ -372,7 +377,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       style={{
         height: '100%',
         minHeight: '500px',
-        padding: '20px',
+        padding: '18px',
         display: 'flex',
         flexDirection: 'column',
         gap: '12px',
@@ -393,8 +398,8 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <Navigation size={18} color="var(--emerald-primary)" aria-hidden="true" />
-          <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)' }}>
-            Western Ghats GIS • Mudumalai &amp; Sathyamangalam
+          <h3 style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-main)' }}>
+            Western Ghats Map · Mudumalai &amp; Sathyamangalam
           </h3>
           {waterWeek && (
             <span className="badge badge-ai" style={{ fontSize: '0.68rem', padding: '2px 8px' }}>
@@ -410,7 +415,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           style={{
             display: 'flex',
             gap: '4px',
-            background: 'rgba(0, 0, 0, 0.4)',
+            background: 'var(--bg-subtle)',
             padding: '4px',
             borderRadius: 'var(--radius-sm)',
             border: '1px solid var(--border-glass)',
@@ -423,13 +428,13 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             onClick={() => setShowAlerts((v) => !v)}
             style={{
               background: showAlerts ? 'var(--rose-danger)' : 'transparent',
-              color: showAlerts ? '#fff' : 'var(--text-muted)',
+              color: showAlerts ? '#FFFFFF' : 'var(--text-muted)',
               border: 'none',
               padding: '5px 10px',
               minHeight: '28px',
               borderRadius: '4px',
               fontSize: '0.75rem',
-              fontWeight: 600,
+              fontWeight: 700,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -444,8 +449,8 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             aria-pressed={waterLayerVisible}
             onClick={toggleWater}
             style={{
-              background: waterLayerVisible ? 'var(--amber-warning)' : 'transparent',
-              color: waterLayerVisible ? '#090d16' : 'var(--text-muted)',
+              background: waterLayerVisible ? 'var(--cyan-ai)' : 'transparent',
+              color: waterLayerVisible ? '#FFFFFF' : 'var(--text-muted)',
               border: 'none',
               padding: '5px 10px',
               minHeight: '28px',
@@ -466,8 +471,8 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             aria-pressed={showIncidents}
             onClick={() => setShowIncidents((v) => !v)}
             style={{
-              background: showIncidents ? 'var(--cyan-ai)' : 'transparent',
-              color: showIncidents ? '#090d16' : 'var(--text-muted)',
+              background: showIncidents ? 'var(--emerald-primary)' : 'transparent',
+              color: showIncidents ? '#FFFFFF' : 'var(--text-muted)',
               border: 'none',
               padding: '5px 10px',
               minHeight: '28px',
@@ -485,13 +490,65 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         </div>
       </div>
 
+      {/* Season Slider (2019–2025) */}
+      {alertYear !== undefined && onChangeAlertYear && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            flexWrap: 'wrap',
+            padding: '8px 12px',
+            borderRadius: 'var(--radius-sm)',
+            background: 'var(--bg-subtle)',
+            border: '1px solid var(--border-glass)',
+            fontSize: '0.78rem',
+          }}
+        >
+          <label htmlFor="map-season-slider" style={{ fontWeight: 700, color: 'var(--text-main)' }}>
+            Fire Season:
+          </label>
+          <input
+            id="map-season-slider"
+            type="range"
+            min={2019}
+            max={2025}
+            step={1}
+            disabled={alertYear === 'all'}
+            value={alertYear === 'all' ? 2025 : Number(alertYear)}
+            onChange={(e) => onChangeAlertYear(e.target.value as AlertYearFilter)}
+            style={{ accentColor: 'var(--rose-danger)', flex: '1 1 160px', padding: 0, border: 'none', background: 'transparent' }}
+          />
+          <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 800, color: 'var(--rose-danger)', minWidth: '48px' }}>
+            {alertYear === 'all' ? 'All' : alertYear}
+          </span>
+          <button
+            type="button"
+            aria-pressed={alertYear === 'all'}
+            onClick={() => onChangeAlertYear(alertYear === 'all' ? '2025' : 'all')}
+            style={{
+              padding: '4px 10px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--border-glass)',
+              background: alertYear === 'all' ? 'var(--emerald-primary)' : 'var(--bg-surface)',
+              color: alertYear === 'all' ? '#FFFFFF' : 'var(--text-main)',
+              fontSize: '0.72rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            All (2019–2025)
+          </button>
+        </div>
+      )}
+
       {/* Leaflet Map Surface */}
       <div
         style={{
           flex: 1,
-          minHeight: '380px',
+          minHeight: '360px',
           borderRadius: 'var(--radius-sm)',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
+          border: '1px solid var(--border-glass)',
           position: 'relative',
           overflow: 'hidden',
         }}
@@ -505,8 +562,8 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
               zIndex: 500,
               padding: '8px 12px',
               borderRadius: 'var(--radius-sm)',
-              background: 'rgba(9, 13, 22, 0.9)',
-              border: '1px solid rgba(6, 182, 212, 0.45)',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-glass)',
               display: 'flex',
               alignItems: 'center',
               gap: '10px',
@@ -536,9 +593,8 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
               zIndex: 500,
               padding: '10px 14px',
               borderRadius: 'var(--radius-sm)',
-              background: 'rgba(127, 29, 29, 0.94)',
-              border: '1px solid var(--rose-danger)',
-              color: '#fff',
+              background: 'var(--rose-danger)',
+              color: '#FFFFFF',
               fontSize: '0.8rem',
               display: 'flex',
               flexDirection: 'column',
@@ -568,9 +624,9 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
                       minHeight: '26px',
                       padding: '3px 10px',
                       borderRadius: '4px',
-                      border: '1px solid rgba(255, 255, 255, 0.35)',
-                      background: 'rgba(255, 255, 255, 0.14)',
-                      color: '#fff',
+                      border: '1px solid rgba(255, 255, 255, 0.5)',
+                      background: 'rgba(255, 255, 255, 0.2)',
+                      color: '#FFFFFF',
                       fontSize: '0.74rem',
                       fontWeight: 700,
                       cursor: 'pointer',
@@ -591,7 +647,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           center={MUDUMALAI_CENTER}
           zoom={DEFAULT_ZOOM}
           preferCanvas
-          style={{ width: '100%', height: '100%', minHeight: '380px' }}
+          style={{ width: '100%', height: '100%', minHeight: '360px' }}
           scrollWheelZoom
         >
           <TileLayer
@@ -617,7 +673,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             onSelectAlert={onSelectAlert}
           />
 
-          {/* Active FIOS Incident Markers (when toggled on) */}
+          {/* Active Incidents */}
           {showIncidents &&
             incidents.map((inc) => {
               const isSelected = inc.id === selectedIncidentId;
@@ -627,9 +683,9 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
                   center={[inc.location.lat, inc.location.lng]}
                   radius={isSelected ? 11 : 8}
                   pathOptions={{
-                    color: '#06b6d4',
+                    color: '#1F4D3A',
                     weight: isSelected ? 3 : 2,
-                    fillColor: '#06b6d4',
+                    fillColor: '#1F4D3A',
                     fillOpacity: 0.45,
                   }}
                   eventHandlers={{
@@ -660,35 +716,36 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             gap: '10px',
             fontSize: '0.7rem',
             fontFamily: 'var(--font-mono)',
-            color: 'var(--emerald-primary)',
-            background: 'rgba(9, 13, 22, 0.88)',
+            color: 'var(--text-main)',
+            background: 'var(--bg-surface)',
             padding: '6px 10px',
             borderRadius: '6px',
-            border: '1px solid rgba(16, 185, 129, 0.35)',
+            border: '1px solid var(--border-glass)',
             pointerEvents: 'none',
+            boxShadow: '0 2px 6px rgba(27, 31, 29, 0.14)',
           }}
         >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: 'var(--emerald-primary)' }}>
             <Radio size={12} color="var(--emerald-primary)" aria-hidden="true" />
             {statusLine}
           </span>
           <span style={{ color: 'var(--text-dim)' }}>|</span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#ef4444', whiteSpace: 'nowrap' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#E4572E', fontWeight: 700, whiteSpace: 'nowrap' }}>
             <Layers size={11} aria-hidden="true" /> Verified
           </span>
-          <span style={{ color: '#f59e0b', whiteSpace: 'nowrap' }}>Uncertain</span>
-          <span style={{ color: '#94a3b8', whiteSpace: 'nowrap' }}>Likely False</span>
+          <span style={{ color: '#B86B11', fontWeight: 700, whiteSpace: 'nowrap' }}>Uncertain</span>
+          <span style={{ color: '#8A8F98', fontWeight: 700, whiteSpace: 'nowrap' }}>Likely False</span>
         </div>
       </div>
 
-      {/* Water-Stress Layer Legend */}
+      {/* Water-Stress Layer Legend (Blue -> Red) */}
       {waterLayerVisible && (
         <div
           aria-label="Water-stress layer legend"
           style={{
             padding: '10px 14px',
             borderRadius: 'var(--radius-sm)',
-            background: 'rgba(0, 0, 0, 0.3)',
+            background: 'var(--bg-subtle)',
             border: '1px solid var(--border-glass)',
             display: 'flex',
             flexDirection: 'column',
@@ -700,18 +757,18 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             <span style={{ fontWeight: 700, color: 'var(--text-main)' }}>
               Water Stress Scale ({waterWeek ? `Forecast for ${waterWeek}` : '1 km cells'})
             </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontFamily: 'var(--font-mono)', fontSize: '0.72rem' }}>
-              <span style={{ color: '#10b981' }}>0.0</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 700 }}>
+              <span style={{ color: '#2B7BB9' }}>0.0</span>
               <span
                 aria-hidden="true"
                 style={{
-                  width: '110px',
+                  width: '120px',
                   height: '8px',
                   borderRadius: '9999px',
-                  background: 'linear-gradient(90deg, #10b981 0%, #f59e0b 50%, #ef4444 100%)',
+                  background: 'linear-gradient(90deg, #2B7BB9 0%, #D9822B 50%, #E4572E 100%)',
                 }}
               />
-              <span style={{ color: '#ef4444' }}>1.0</span>
+              <span style={{ color: '#E4572E' }}>1.0</span>
             </div>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 18px', color: 'var(--text-muted)' }}>
