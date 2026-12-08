@@ -206,7 +206,8 @@ export async function confirmUnitDispatch(
     throw new Error('Backend offline: unable to dispatch unit.');
   }
   if (!res.ok) {
-    throw new Error(`Failed to dispatch unit: ${await extractErrorDetail(res)}`);
+    const detail = await extractErrorDetail(res);
+    throw new Error(res.status === 409 ? detail : `Failed to dispatch unit: ${detail}`);
   }
   return (await res.json()) as EmergencyIncident;
 }

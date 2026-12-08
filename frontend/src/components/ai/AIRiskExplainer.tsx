@@ -11,17 +11,12 @@ import {
 } from 'lucide-react';
 import { EmergencyIncident } from '../../types/incident';
 import { triggerEvaluateIncident } from '../../services/incidentService';
+import { ConfidenceMethodBadge } from '../incidents/ConfidenceMethodBadge';
 
 interface AIRiskExplainerProps {
   incident: EmergencyIncident;
   onOpenDispatch?: (incident: EmergencyIncident) => void;
   onIncidentEvaluated?: (updated: EmergencyIncident) => void;
-}
-
-function formatConfidenceMethod(method?: string): string | null {
-  if (method === 'conformal') return 'Verifier (conformal)';
-  if (method === 'data_completeness') return 'Data completeness';
-  return method || null;
 }
 
 export const AIRiskExplainer: React.FC<AIRiskExplainerProps> = ({
@@ -34,7 +29,6 @@ export const AIRiskExplainer: React.FC<AIRiskExplainerProps> = ({
   const { aiRisk, weather } = incident;
 
   const isClosed = incident.status === 'RESOLVED' || incident.status === 'CONTAINED';
-  const methodLabel = formatConfidenceMethod(aiRisk.confidenceMethod ?? aiRisk.method);
 
   const handleEvaluate = async () => {
     setEvaluating(true);
@@ -80,7 +74,6 @@ export const AIRiskExplainer: React.FC<AIRiskExplainerProps> = ({
             </h3>
             <span style={{ fontSize: '0.75rem', color: 'var(--cyan-ai)' }}>
               {incident.codeName} • Model Confidence {(aiRisk.confidenceScore * 100).toFixed(0)}%
-              {methodLabel ? ` (${methodLabel})` : ''}
             </span>
           </div>
         </div>
@@ -89,6 +82,8 @@ export const AIRiskExplainer: React.FC<AIRiskExplainerProps> = ({
           {incident.location.sector.split(' - ')[0].toUpperCase()}
         </span>
       </div>
+
+      <ConfidenceMethodBadge aiRisk={aiRisk} />
 
       {evalError && (
         <div
@@ -262,7 +257,7 @@ export const AIRiskExplainer: React.FC<AIRiskExplainerProps> = ({
             }}
           >
             <RefreshCw size={14} aria-hidden="true" />
-            <span>{evaluating ? 'EVALUATING...' : 'EVALUATE'}</span>
+            <span>{evaluating ? 'RE-EVALUATING...' : 'RE-EVALUATE'}</span>
           </button>
         </div>
       </div>
