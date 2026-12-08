@@ -65,7 +65,9 @@ GeoJSON FeatureCollection; each Feature is a 1 km square Polygon with properties
 4. Reserves: `Mudumalai`, `Sathyamangalam`, `Anamalai`, `Bandipur`, `Nagarhole`.
 5. Until real outputs exist, `ml/outputs/mock_*.json` follows this exact schema; the app reads mocks first, then switches to the real files.
 
-## API (backend, built later)
-- `GET /alerts/verified?reserve=&from=&to=` → alerts_verified.json rows
-- `GET /water/stress?reserve=&week=` → water_grid.geojson
-- `GET /water/tankers?reserve=&week=` → tanker_list.json
+## API (backend/app/api/ml.py; also mounted under /api)
+- `GET /alerts/verified?reserve=&from=&to=&label=` → alerts_verified.json rows, newest first
+- `GET /water/stress?reserve=&week=` → water_grid.geojson (404 if `week` is not the forecast week)
+- `GET /water/tankers?reserve=&week=` → tanker_list.json (re-ranked within `reserve` when given)
+- `GET /ml/status` → `source` (`real` | `mock` | `missing`) per file, and `water_week`
+- Full reference: `docs/API_DOCUMENTATION.md`
