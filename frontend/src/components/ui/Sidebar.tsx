@@ -1,85 +1,83 @@
 import React from 'react';
 import {
+  BarChart3,
+  ClipboardCheck,
+  Droplets,
+  FileText,
+  Flame,
+  Footprints,
+  History,
   LayoutDashboard,
+  LucideIcon,
   Map,
-  BrainCircuit,
+  Route,
+  Settings,
   ShieldAlert,
   Truck,
-  FileText,
-  Settings,
-  HelpCircle,
-  Route,
-  Droplets,
-  LucideIcon,
+  Users,
 } from 'lucide-react';
+import { ROLE_TABS, TabType } from '../../config/roles';
+import { Role } from '../../types/auth';
 
-export type TabType =
-  | 'overview'
-  | 'map'
-  | 'ai-risk'
-  | 'incidents'
-  | 'dispatch'
-  | 'patrols'
-  | 'water-tankers'
-  | 'reports'
-  | 'settings';
+export type { TabType };
 
 interface SidebarProps {
+  role: Role;
   activeTab: TabType;
   setActiveTab: (tab: TabType) => void;
   activeIncidentsCount: number;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
+  role,
   activeTab,
   setActiveTab,
   activeIncidentsCount,
 }) => {
-  const navItems: Array<{
+  const allowedTabs = ROLE_TABS[role] ?? [];
+
+  const allItems: Array<{
     id: TabType;
     label: string;
     icon: LucideIcon;
-    badge?: string;
     count?: number;
   }> = [
-    { id: 'overview', label: 'Command Overview', icon: LayoutDashboard },
-    { id: 'map', label: 'Tactical GIS Map', icon: Map, badge: 'LIVE' },
-    { id: 'ai-risk', label: 'AI Risk Engine', icon: BrainCircuit, badge: 'AI' },
-    { id: 'incidents', label: 'Active Incidents', icon: ShieldAlert, count: activeIncidentsCount },
-    { id: 'dispatch', label: 'Unit Dispatch', icon: Truck },
-    { id: 'patrols', label: 'Patrol Management', icon: Route },
+    { id: 'reserve-today', label: 'Reserve Today', icon: LayoutDashboard },
+    { id: 'alert-triage', label: 'Alert Triage', icon: Flame },
+    { id: 'my-beat', label: 'My Beat Today', icon: Footprints },
+    { id: 'model-room', label: 'Model Room', icon: BarChart3 },
+    { id: 'map', label: 'Map', icon: Map },
+    { id: 'incidents', label: 'Incidents', icon: ShieldAlert, count: activeIncidentsCount },
+    { id: 'dispatch', label: 'Dispatch', icon: Truck },
+    { id: 'patrols', label: 'Patrols', icon: Route },
     { id: 'water-tankers', label: 'Water Tankers', icon: Droplets },
-    { id: 'reports', label: 'Reports & Logs', icon: FileText },
+    {
+      id: 'field-reports',
+      label: role === 'FIELD_STAFF' ? 'Report Fire / Water' : 'Field Reports',
+      icon: ClipboardCheck,
+    },
+    { id: 'reports', label: 'Reports', icon: FileText },
+    { id: 'users', label: 'Users', icon: Users },
+    { id: 'audit-log', label: 'Audit Log', icon: History },
   ];
 
+  const navItems = allItems.filter((item) => allowedTabs.includes(item.id));
+  const canOpenSettings = role === 'FIELD_DIRECTOR' || role === 'RANGE_OFFICER';
   const isSettingsActive = activeTab === 'settings';
 
   return (
-    <aside
-      style={{
-        width: 'var(--sidebar-width)',
-        height: 'calc(100vh - var(--header-height))',
-        background: 'rgba(9, 13, 22, 0.95)',
-        borderRight: '1px solid var(--border-glass)',
-        padding: '20px 12px',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        position: 'sticky',
-        top: 'var(--header-height)',
-      }}
-    >
-      <nav aria-label="Primary" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+    <aside className="vd-sidebar">
+      <nav aria-label="Primary" className="vd-sidebar-nav" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
         <div
           style={{
-            padding: '0 12px 10px 12px',
-            fontSize: '0.7rem',
+            padding: '0 10px 8px 10px',
+            fontSize: '0.68rem',
             fontWeight: 700,
             color: 'var(--text-dim)',
             letterSpacing: '0.08em',
           }}
         >
-          NAVIGATION MENU
+          OPERATIONS MENU
         </div>
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -94,30 +92,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                padding: '10px 14px',
+                gap: '8px',
+                padding: '9px 12px',
                 borderRadius: 'var(--radius-sm)',
-                background: isActive
-                  ? 'linear-gradient(90deg, rgba(16, 185, 129, 0.18) 0%, rgba(6, 182, 212, 0.08) 100%)'
-                  : 'transparent',
-                border: isActive ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid transparent',
-                color: isActive ? 'var(--emerald-primary)' : 'var(--text-muted)',
-                fontWeight: isActive ? 600 : 400,
-                fontSize: '0.85rem',
+                background: isActive ? 'var(--emerald-primary)' : 'transparent',
+                border: '1px solid transparent',
+                color: isActive ? '#FFFFFF' : 'var(--text-main)',
+                fontWeight: isActive ? 700 : 500,
+                fontSize: '0.84rem',
                 cursor: 'pointer',
                 transition: 'var(--transition-fast)',
+                textAlign: 'left',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Icon size={18} color={isActive ? 'var(--emerald-primary)' : 'var(--text-dim)'} />
+              <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+                <Icon size={17} color={isActive ? '#FFFFFF' : 'var(--emerald-primary)'} />
                 <span>{item.label}</span>
               </div>
-              {item.badge && (
-                <span className="badge badge-ai" style={{ fontSize: '0.6rem', padding: '2px 6px' }}>
-                  {item.badge}
-                </span>
-              )}
               {typeof item.count === 'number' && item.count > 0 && (
-                <span className="badge badge-critical" style={{ fontSize: '0.65rem', padding: '2px 6px' }}>
+                <span
+                  className="badge badge-critical"
+                  style={{
+                    fontSize: '0.65rem',
+                    padding: '2px 6px',
+                    background: isActive ? '#FFFFFF' : 'var(--rose-glow)',
+                    color: isActive ? '#E4572E' : 'var(--rose-danger)',
+                  }}
+                >
                   {item.count}
                 </span>
               )}
@@ -126,44 +127,33 @@ export const Sidebar: React.FC<SidebarProps> = ({
         })}
       </nav>
 
-      {/* Sidebar Footer */}
-      <div className="glass-panel" style={{ padding: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        <button
-          type="button"
-          aria-current={isSettingsActive ? 'page' : undefined}
-          onClick={() => setActiveTab('settings')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontSize: '0.75rem',
-            padding: '6px 8px',
-            borderRadius: 'var(--radius-sm)',
-            border: isSettingsActive ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid transparent',
-            background: isSettingsActive ? 'rgba(16, 185, 129, 0.14)' : 'transparent',
-            color: isSettingsActive ? 'var(--emerald-primary)' : 'var(--text-muted)',
-            fontWeight: isSettingsActive ? 600 : 400,
-            cursor: 'pointer',
-            textAlign: 'left',
-          }}
-        >
-          <Settings size={14} color={isSettingsActive ? 'var(--emerald-primary)' : 'var(--text-dim)'} />
-          <span>System Config v1.4</span>
-        </button>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontSize: '0.75rem',
-            padding: '4px 8px',
-            color: 'var(--text-muted)',
-          }}
-        >
-          <HelpCircle size={14} color="var(--text-dim)" />
-          <span>VanaDrishti Docs &amp; Protocol</span>
+      {canOpenSettings && (
+        <div className="glass-panel" style={{ padding: '8px' }}>
+          <button
+            type="button"
+            aria-current={isSettingsActive ? 'page' : undefined}
+            onClick={() => setActiveTab('settings')}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              fontSize: '0.78rem',
+              padding: '6px 8px',
+              borderRadius: 'var(--radius-sm)',
+              border: 'none',
+              background: isSettingsActive ? 'var(--emerald-primary)' : 'transparent',
+              color: isSettingsActive ? '#FFFFFF' : 'var(--text-muted)',
+              fontWeight: isSettingsActive ? 700 : 500,
+              cursor: 'pointer',
+              textAlign: 'left',
+            }}
+          >
+            <Settings size={14} color={isSettingsActive ? '#FFFFFF' : 'var(--text-dim)'} />
+            <span>System Config</span>
+          </button>
         </div>
-      </div>
+      )}
     </aside>
   );
 };

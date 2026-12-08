@@ -51,8 +51,7 @@ export const AIRiskExplainer: React.FC<AIRiskExplainerProps> = ({
         display: 'flex',
         flexDirection: 'column',
         gap: '18px',
-        border: '1px solid rgba(6, 182, 212, 0.3)',
-        boxShadow: '0 0 25px rgba(6, 182, 212, 0.12)',
+        border: '1px solid var(--border-glass)',
       }}
     >
       {/* Header */}
@@ -91,9 +90,9 @@ export const AIRiskExplainer: React.FC<AIRiskExplainerProps> = ({
           style={{
             padding: '10px 12px',
             borderRadius: 'var(--radius-sm)',
-            background: 'rgba(239, 68, 68, 0.14)',
-            border: '1px solid rgba(239, 68, 68, 0.4)',
-            color: '#fff',
+            background: 'rgba(228, 87, 46, 0.12)',
+            border: '1px solid rgba(228, 87, 46, 0.4)',
+            color: 'var(--text-main)',
             fontSize: '0.8rem',
           }}
         >
@@ -220,8 +219,8 @@ export const AIRiskExplainer: React.FC<AIRiskExplainerProps> = ({
             disabled={isClosed || !onOpenDispatch}
             onClick={() => onOpenDispatch?.(incident)}
             style={{
-              background: isClosed ? 'rgba(148, 163, 184, 0.25)' : 'var(--emerald-primary)',
-              color: isClosed ? 'var(--text-muted)' : '#090d16',
+              background: isClosed ? 'var(--bg-subtle)' : 'var(--emerald-primary)',
+              color: isClosed ? 'var(--text-muted)' : '#ffffff',
               border: 'none',
               padding: '8px 16px',
               borderRadius: 'var(--radius-sm)',

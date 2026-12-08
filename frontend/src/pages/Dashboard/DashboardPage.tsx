@@ -17,7 +17,7 @@ import { DailyBrief } from '../../types/dailyBrief';
 import { FALLBACK_DAILY_BRIEF, fetchDailyBrief } from '../../services/dailyBriefService';
 
 interface DashboardPageProps {
-  activeTab: TabType;
+  activeTab: TabType | 'overview' | 'ai-risk';
   tabNavVersion: number;
   incidentsVersion: number;
   mlData: MlDataState;
@@ -67,7 +67,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       return () => cancelAnimationFrame(id);
     }
     const id = requestAnimationFrame(() => {
-      if (activeTab === 'overview') {
+      if (activeTab === 'overview' || activeTab === 'reserve-today') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       } else if (activeTab === 'map') {
         scrollBelowHeader(mapWorkspaceRef.current);

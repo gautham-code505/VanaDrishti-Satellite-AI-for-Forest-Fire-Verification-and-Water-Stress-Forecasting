@@ -7,6 +7,7 @@ import {
   VerifiedAlert,
   WaterGridGeoJSON,
 } from '../types/ml';
+import { apiRequest } from './apiClient';
 
 export type { MlFileStatus, MlStatusResponse };
 
@@ -39,32 +40,9 @@ function buildQuery(params?: Record<string, string | undefined>): string {
   return qs ? `?${qs}` : '';
 }
 
-async function fetchApiJson<T>(url: string, errorPrefix: string): Promise<T> {
-  let response: Response;
+async function fetchWithPrefix<T>(url: string, errorPrefix: string): Promise<T> {
   try {
-    response = await fetch(url);
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
-    throw new Error(`${errorPrefix}: ${detail}`);
-  }
-
-  if (!response.ok) {
-    let detail = `HTTP ${response.status} ${response.statusText}`.trim();
-    try {
-      const body = (await response.json()) as { detail?: unknown };
-      if (typeof body?.detail === 'string' && body.detail.trim().length > 0) {
-        detail = body.detail;
-      } else if (body?.detail !== undefined) {
-        detail = JSON.stringify(body.detail);
-      }
-    } catch {
-      // Response body was not JSON; retain HTTP status detail.
-    }
-    throw new Error(`${errorPrefix}: ${detail}`);
-  }
-
-  try {
-    return (await response.json()) as T;
+    return await apiRequest<T>(url);
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     throw new Error(`${errorPrefix}: ${detail}`);
@@ -84,7 +62,7 @@ export async function loadVerifiedAlerts(
         }
       : undefined
   );
-  const data = await fetchApiJson<unknown>(
+  const data = await fetchWithPrefix<unknown>(
     `/api/alerts/verified${query}`,
     'Failed to load verified alerts data'
   );
@@ -105,7 +83,7 @@ export async function loadWaterGrid(
         }
       : undefined
   );
-  const parsed = await fetchApiJson<unknown>(
+  const parsed = await fetchWithPrefix<unknown>(
     `/api/water/stress${query}`,
     'Failed to load water-stress grid'
   );
@@ -133,7 +111,7 @@ export async function loadTankerList(
         }
       : undefined
   );
-  const data = await fetchApiJson<unknown>(
+  const data = await fetchWithPrefix<unknown>(
     `/api/water/tankers${query}`,
     'Failed to load water tanker priority list'
   );
@@ -146,7 +124,7 @@ export async function loadTankerList(
 }
 
 export async function loadMlStatus(): Promise<MlStatusResponse> {
-  return fetchApiJson<MlStatusResponse>(
+  return fetchWithPrefix<MlStatusResponse>(
     '/api/ml/status',
     'Failed to load ML data status'
   );

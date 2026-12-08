@@ -35,9 +35,7 @@ export interface MlDataState {
   waterWeek: string | null;
   reloadStatus: () => void;
 
-  /** Unfiltered alerts for the selected season (used for verified counts & latest verified bell list). */
   seasonAlerts: VerifiedAlert[];
-  /** Alerts filtered by both season and label filter (shown on map & alert stream). */
   alerts: VerifiedAlert[];
   alertsLoading: boolean;
   alertsError: string | null;
@@ -60,27 +58,29 @@ export interface MlDataState {
   reloadTankers: () => void;
 }
 
-export function useMlData(): MlDataState {
+export function useMlData(authKey: string | null): MlDataState {
+  const enabled = Boolean(authKey);
+
   const [status, setStatus] = useState<MlStatusResponse | null>(null);
-  const [statusLoading, setStatusLoading] = useState<boolean>(true);
+  const [statusLoading, setStatusLoading] = useState<boolean>(false);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [statusNonce, setStatusNonce] = useState<number>(0);
 
   const [alertYear, setAlertYear] = useState<AlertYearFilter>('2025');
   const [alertLabel, setAlertLabel] = useState<AlertLabelFilter>('all');
   const [seasonAlerts, setSeasonAlerts] = useState<VerifiedAlert[]>([]);
-  const [alertsLoading, setAlertsLoading] = useState<boolean>(true);
+  const [alertsLoading, setAlertsLoading] = useState<boolean>(false);
   const [alertsError, setAlertsError] = useState<string | null>(null);
   const [alertsNonce, setAlertsNonce] = useState<number>(0);
 
   const [waterGrid, setWaterGrid] = useState<WaterGridGeoJSON | null>(null);
-  const [waterLoading, setWaterLoading] = useState<boolean>(true);
+  const [waterLoading, setWaterLoading] = useState<boolean>(false);
   const [waterError, setWaterError] = useState<string | null>(null);
   const [waterNonce, setWaterNonce] = useState<number>(0);
 
   const [tankerReserve, setTankerReserve] = useState<ReserveName | ''>('');
   const [tankers, setTankers] = useState<TankerPriorityItem[]>([]);
-  const [tankersLoading, setTankersLoading] = useState<boolean>(true);
+  const [tankersLoading, setTankersLoading] = useState<boolean>(false);
   const [tankersError, setTankersError] = useState<string | null>(null);
   const [tankersNonce, setTankersNonce] = useState<number>(0);
 
@@ -90,6 +90,15 @@ export function useMlData(): MlDataState {
   const reloadTankers = useCallback(() => setTankersNonce((n) => n + 1), []);
 
   useEffect(() => {
+    setTankerReserve('');
+  }, [authKey]);
+
+  useEffect(() => {
+    if (!enabled) {
+      setStatus(null);
+      setStatusError(null);
+      return;
+    }
     let cancelled = false;
     setStatusLoading(true);
     setStatusError(null);
@@ -107,9 +116,14 @@ export function useMlData(): MlDataState {
     return () => {
       cancelled = true;
     };
-  }, [statusNonce]);
+  }, [enabled, authKey, statusNonce]);
 
   useEffect(() => {
+    if (!enabled) {
+      setSeasonAlerts([]);
+      setAlertsError(null);
+      return;
+    }
     let cancelled = false;
     setAlertsLoading(true);
     setAlertsError(null);
@@ -117,7 +131,6 @@ export function useMlData(): MlDataState {
     const from = alertYear === 'all' ? undefined : `${alertYear}-01-01`;
     const to = alertYear === 'all' || alertYear === '2025' ? undefined : `${alertYear}-12-31`;
 
-    // Fetch season alerts without label so verified totals remain accurate across label filters.
     loadVerifiedAlerts({ from, to })
       .then((data) => {
         if (cancelled) return;
@@ -133,7 +146,7 @@ export function useMlData(): MlDataState {
     return () => {
       cancelled = true;
     };
-  }, [alertYear, alertsNonce]);
+  }, [enabled, authKey, alertYear, alertsNonce]);
 
   const alerts = useMemo(
     () =>
@@ -144,6 +157,11 @@ export function useMlData(): MlDataState {
   );
 
   useEffect(() => {
+    if (!enabled) {
+      setWaterGrid(null);
+      setWaterError(null);
+      return;
+    }
     let cancelled = false;
     setWaterLoading(true);
     setWaterError(null);
@@ -161,9 +179,14 @@ export function useMlData(): MlDataState {
     return () => {
       cancelled = true;
     };
-  }, [waterNonce]);
+  }, [enabled, authKey, waterNonce]);
 
   useEffect(() => {
+    if (!enabled) {
+      setTankers([]);
+      setTankersError(null);
+      return;
+    }
     let cancelled = false;
     setTankersLoading(true);
     setTankersError(null);
@@ -181,7 +204,7 @@ export function useMlData(): MlDataState {
     return () => {
       cancelled = true;
     };
-  }, [tankerReserve, tankersNonce]);
+  }, [enabled, authKey, tankerReserve, tankersNonce]);
 
   const hasMockData = useMemo(() => {
     if (!status) return false;

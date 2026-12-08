@@ -153,7 +153,7 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              background: 'rgba(0, 0, 0, 0.4)',
+              background: 'var(--bg-subtle)',
               border: '1px solid var(--border-glass)',
               padding: '6px 12px',
               borderRadius: 'var(--radius-sm)',
@@ -192,12 +192,12 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
                         ? 'var(--rose-danger)'
                         : sev === 'WARNING'
                           ? 'var(--amber-warning)'
-                          : 'var(--cyan-ai)'
-                      : 'rgba(255, 255, 255, 0.04)',
+                          : 'var(--emerald-primary)'
+                      : 'var(--bg-subtle)',
                   color:
-                    selectedSeverity === sev && (sev === 'WARNING' || sev === 'ALL')
-                      ? '#000'
-                      : '#fff',
+                    selectedSeverity === sev
+                      ? '#ffffff'
+                      : 'var(--text-main)',
                   border: '1px solid var(--border-glass)',
                   padding: '6px 12px',
                   borderRadius: 'var(--radius-sm)',
@@ -389,9 +389,9 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
                     onClick={() => onOpenDispatch(selectedIncident)}
                     style={{
                       background: isSelectedClosed
-                        ? 'rgba(148, 163, 184, 0.25)'
-                        : 'linear-gradient(90deg, #10b981 0%, #06b6d4 100%)',
-                      color: isSelectedClosed ? 'var(--text-muted)' : '#090d16',
+                        ? 'var(--bg-subtle)'
+                        : 'var(--emerald-primary)',
+                      color: isSelectedClosed ? 'var(--text-muted)' : '#ffffff',
                       border: 'none',
                       padding: '8px 14px',
                       borderRadius: 'var(--radius-sm)',
@@ -441,9 +441,9 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
                   style={{
                     padding: '10px 12px',
                     borderRadius: 'var(--radius-sm)',
-                    background: 'rgba(239, 68, 68, 0.14)',
-                    border: '1px solid rgba(239, 68, 68, 0.45)',
-                    color: '#fff',
+                    background: 'rgba(228, 87, 46, 0.12)',
+                    border: '1px solid rgba(228, 87, 46, 0.45)',
+                    color: 'var(--text-main)',
                     fontSize: '0.8rem',
                   }}
                 >
@@ -453,9 +453,10 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
 
               <div
                 style={{
-                  background: 'rgba(0, 0, 0, 0.25)',
+                  background: 'var(--bg-subtle)',
                   padding: '14px',
                   borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--border-glass)',
                   display: 'grid',
                   gridTemplateColumns: '1fr 1fr',
                   gap: '12px',

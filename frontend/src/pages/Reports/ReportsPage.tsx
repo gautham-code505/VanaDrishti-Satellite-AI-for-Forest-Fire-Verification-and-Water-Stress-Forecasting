@@ -142,9 +142,9 @@ export const ReportsPage: React.FC = () => {
                 minHeight: '28px',
                 padding: '4px 10px',
                 borderRadius: 'var(--radius-sm)',
-                border: '1px solid rgba(239, 68, 68, 0.45)',
-                background: 'rgba(239, 68, 68, 0.22)',
-                color: '#fff',
+                border: '1px solid rgba(228, 87, 46, 0.45)',
+                background: 'rgba(228, 87, 46, 0.14)',
+                color: 'var(--text-main)',
                 fontSize: '0.75rem',
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -181,7 +181,7 @@ export const ReportsPage: React.FC = () => {
                 {reports.map((report) => (
                   <tr
                     key={report.id ?? `${report.incidentId}-${report.generatedAt}`}
-                    style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.04)' }}
+                    style={{ borderBottom: '1px solid var(--border-glass)' }}
                   >
                     <td style={{ padding: '10px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
                       {report.generatedAt.slice(0, 10)}

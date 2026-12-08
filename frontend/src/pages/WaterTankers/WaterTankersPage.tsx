@@ -8,6 +8,7 @@ import {
   MapPin,
   RefreshCw,
 } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
 import { ReserveName, TankerPriorityItem } from '../../types/ml';
 import {
   RESERVES,
@@ -39,8 +40,14 @@ export const WaterTankersPage: React.FC<WaterTankersPageProps> = ({
   onRetry,
   onSelectCell,
 }) => {
+  const { user } = useAuth();
   const [sortKey, setSortKey] = useState<SortKey>('rank');
   const [sortDir, setSortDir] = useState<SortDir>('ascending');
+
+  const reserveOptions = useMemo(
+    () => (user?.reserve ? [user.reserve as ReserveName] : RESERVES),
+    [user?.reserve]
+  );
 
   const sortedRows = useMemo(() => {
     const factor = sortDir === 'ascending' ? 1 : -1;
@@ -92,9 +99,9 @@ export const WaterTankersPage: React.FC<WaterTankersPageProps> = ({
           <Droplets size={26} color="var(--cyan-ai)" aria-hidden="true" />
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <h1 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                 Weekly Water Tanker Priority List
-              </h1>
+              </h2>
               {waterWeek && (
                 <span className="badge badge-ai" style={{ fontSize: '0.7rem' }}>
                   Forecast for {waterWeek}
@@ -102,7 +109,7 @@ export const WaterTankersPage: React.FC<WaterTankersPageProps> = ({
               )}
             </div>
             <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
-              1 km grid cells ranked by predicted days to dry &amp; water stress (click a row to highlight on map)
+              1 km grid cells ranked by predicted days to dry &amp; water stress (click any card or row to highlight on map)
             </p>
           </div>
         </div>
@@ -121,8 +128,10 @@ export const WaterTankersPage: React.FC<WaterTankersPageProps> = ({
             value={reserve}
             onChange={(e) => onChangeReserve(e.target.value as ReserveName | '')}
           >
-            <option value="">All Reserves</option>
-            {RESERVES.map((res) => (
+            <option value="">
+              {user?.reserve ? `${user.reserve} (My Reserve)` : 'All Reserves'}
+            </option>
+            {reserveOptions.map((res) => (
               <option key={res} value={res}>
                 {res}
               </option>
@@ -131,32 +140,24 @@ export const WaterTankersPage: React.FC<WaterTankersPageProps> = ({
         </div>
       </div>
 
-      {/* Loading State */}
       {loading && (
         <div
           className="glass-panel"
-          style={{
-            padding: '28px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '14px',
-            color: 'var(--text-muted)',
-          }}
+          style={{ padding: '24px', display: 'flex', alignItems: 'center', gap: '14px', color: 'var(--text-muted)' }}
         >
           <progress aria-label="Loading weekly water tanker priority list" />
           <span>Loading weekly water tanker priority list...</span>
         </div>
       )}
 
-      {/* Error State */}
       {!loading && error && (
         <div
           role="alert"
           className="glass-panel"
           style={{
-            padding: '20px',
+            padding: '18px',
             border: '1px solid var(--rose-danger)',
-            background: 'rgba(239, 68, 68, 0.12)',
+            background: 'var(--rose-glow)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -168,27 +169,53 @@ export const WaterTankersPage: React.FC<WaterTankersPageProps> = ({
             <AlertTriangle size={20} color="var(--rose-danger)" aria-hidden="true" />
             <span>{error}</span>
           </div>
-          <button
-            type="button"
-            onClick={onRetry}
-            style={{
-              minHeight: '32px',
-              padding: '6px 14px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid rgba(239, 68, 68, 0.5)',
-              background: 'rgba(239, 68, 68, 0.25)',
-              color: '#fff',
-              fontWeight: 700,
-              fontSize: '0.8rem',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-          >
+          <button type="button" onClick={onRetry} className="btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
             <RefreshCw size={14} aria-hidden="true" />
             <span>Retry</span>
           </button>
+        </div>
+      )}
+
+      {/* Priority Countdown Cards */}
+      {!loading && !error && sortedRows.length > 0 && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(215px, 1fr))',
+            gap: '14px',
+          }}
+        >
+          {sortedRows.slice(0, 4).map((item) => {
+            const stressColor = getWaterStressColor(item.stress_0_1);
+            return (
+              <button
+                key={item.cell_id}
+                type="button"
+                onClick={() => onSelectCell(item.cell_id)}
+                className="glass-panel"
+                style={{
+                  textAlign: 'left',
+                  padding: '16px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                  borderTop: `4px solid ${stressColor}`,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                  <span style={{ fontWeight: 800, fontFamily: 'var(--font-mono)' }}>#{item.rank} · {item.cell_id}</span>
+                  <span>{item.reserve}</span>
+                </div>
+                <div style={{ fontSize: '1.55rem', fontWeight: 800, color: stressColor, lineHeight: 1.1 }}>
+                  {item.days_to_dry !== null ? `${item.days_to_dry} days to dry` : formatDaysToDry(item.days_to_dry)}
+                </div>
+                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                  Stress {Math.round(item.stress_0_1 * 100)}% · Click to view cell
+                </div>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -216,15 +243,8 @@ export const WaterTankersPage: React.FC<WaterTankersPageProps> = ({
               </caption>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border-glass)', color: 'var(--text-muted)' }}>
-                  <th
-                    scope="col"
-                    aria-sort={sortKey === 'rank' ? sortDir : undefined}
-                  >
-                    <button
-                      type="button"
-                      aria-description="Sortable"
-                      onClick={() => toggleSort('rank')}
-                    >
+                  <th scope="col" aria-sort={sortKey === 'rank' ? sortDir : undefined}>
+                    <button type="button" aria-description="Sortable" onClick={() => toggleSort('rank')}>
                       Rank {renderSortIcon('rank')}
                     </button>
                   </th>
@@ -234,27 +254,13 @@ export const WaterTankersPage: React.FC<WaterTankersPageProps> = ({
                   <th scope="col" style={{ padding: '10px 12px', fontWeight: 700 }}>
                     Reserve
                   </th>
-                  <th
-                    scope="col"
-                    aria-sort={sortKey === 'days_to_dry' ? sortDir : undefined}
-                  >
-                    <button
-                      type="button"
-                      aria-description="Sortable"
-                      onClick={() => toggleSort('days_to_dry')}
-                    >
+                  <th scope="col" aria-sort={sortKey === 'days_to_dry' ? sortDir : undefined}>
+                    <button type="button" aria-description="Sortable" onClick={() => toggleSort('days_to_dry')}>
                       Days to Dry {renderSortIcon('days_to_dry')}
                     </button>
                   </th>
-                  <th
-                    scope="col"
-                    aria-sort={sortKey === 'stress_0_1' ? sortDir : undefined}
-                  >
-                    <button
-                      type="button"
-                      aria-description="Sortable"
-                      onClick={() => toggleSort('stress_0_1')}
-                    >
+                  <th scope="col" aria-sort={sortKey === 'stress_0_1' ? sortDir : undefined}>
+                    <button type="button" aria-description="Sortable" onClick={() => toggleSort('stress_0_1')}>
                       Stress Index {renderSortIcon('stress_0_1')}
                     </button>
                   </th>
@@ -267,7 +273,7 @@ export const WaterTankersPage: React.FC<WaterTankersPageProps> = ({
                 {sortedRows.length === 0 ? (
                   <tr>
                     <td colSpan={6} style={{ padding: '18px 12px', color: 'var(--text-muted)' }}>
-                      No tanker priority cells found for {reserve || 'the selected filter'}.
+                      No tanker priority cells found for {reserve || 'the selected reserve'}.
                     </td>
                   </tr>
                 ) : (
@@ -279,7 +285,7 @@ export const WaterTankersPage: React.FC<WaterTankersPageProps> = ({
                         key={row.cell_id}
                         onClick={() => onSelectCell(row.cell_id)}
                         style={{
-                          borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
+                          borderBottom: '1px solid var(--border-glass)',
                           cursor: 'pointer',
                           transition: 'var(--transition-fast)',
                         }}
@@ -293,7 +299,7 @@ export const WaterTankersPage: React.FC<WaterTankersPageProps> = ({
                         <td data-label="Reserve" style={{ padding: '12px', color: 'var(--text-main)' }}>
                           {row.reserve}
                         </td>
-                        <td data-label="Days to Dry" style={{ padding: '12px', fontWeight: 700, color: row.days_to_dry !== null && row.days_to_dry <= 10 ? 'var(--rose-danger)' : 'var(--text-main)' }}>
+                        <td data-label="Days to Dry" style={{ padding: '12px', fontWeight: 700, color: row.days_to_dry !== null && row.days_to_dry <= 14 ? 'var(--rose-danger)' : 'var(--text-main)' }}>
                           {formatDaysToDry(row.days_to_dry)}
                         </td>
                         <td data-label="Stress Index" style={{ padding: '12px' }}>
@@ -303,7 +309,7 @@ export const WaterTankersPage: React.FC<WaterTankersPageProps> = ({
                                 width: '90px',
                                 height: '8px',
                                 borderRadius: '9999px',
-                                background: 'rgba(255, 255, 255, 0.08)',
+                                background: 'var(--bg-subtle)',
                                 overflow: 'hidden',
                               }}
                             >
@@ -331,8 +337,8 @@ export const WaterTankersPage: React.FC<WaterTankersPageProps> = ({
                               minHeight: '28px',
                               padding: '4px 10px',
                               borderRadius: 'var(--radius-sm)',
-                              border: '1px solid rgba(16, 185, 129, 0.4)',
-                              background: 'rgba(16, 185, 129, 0.14)',
+                              border: '1px solid var(--emerald-primary)',
+                              background: 'var(--emerald-glow)',
                               color: 'var(--emerald-primary)',
                               fontSize: '0.75rem',
                               fontWeight: 700,
