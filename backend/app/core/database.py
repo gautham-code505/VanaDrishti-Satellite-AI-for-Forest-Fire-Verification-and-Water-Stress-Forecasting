@@ -42,7 +42,8 @@ except Exception as pg_err:
 if engine is None:
     # Use SQLite fallback
     # sqlite:///./forestvigil.db
-    sqlite_url = "sqlite:///./forestvigil.db"
+    # DATABASE_URL=sqlite:///... picks the file (serverless hosts can only write to /tmp).
+    sqlite_url = DATABASE_URL if DATABASE_URL.startswith("sqlite") else "sqlite:///./forestvigil.db"
     logger.info(f"Initializing SQLite engine at {sqlite_url}")
     engine = create_engine(
         sqlite_url, 
