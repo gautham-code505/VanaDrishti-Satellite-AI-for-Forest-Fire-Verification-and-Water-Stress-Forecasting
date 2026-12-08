@@ -1,0 +1,28 @@
+# Allowlist: upload only what the site and its API function need.
+/*
+!api
+!backend
+!ai
+!frontend
+!ml
+!requirements.txt
+!vercel.json
+!package.json
+
+# Never upload: secrets, local databases, caches, tests
+.env
+.env.*
+*.db
+**/__pycache__
+**/tests
+frontend/node_modules
+frontend/dist
+
+# ML: only the three app outputs and their mocks (hand-check thumbnails show water locations)
+ml/*
+!ml/outputs
+ml/outputs/*
+!ml/outputs/alerts_verified.json
+!ml/outputs/water_grid.geojson
+!ml/outputs/tanker_list.json
+!ml/outputs/mock_*
