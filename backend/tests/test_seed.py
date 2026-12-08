@@ -12,6 +12,7 @@ from backend.app.models import models
 RESERVE_BOUNDS = {
     "Mudumalai": (11.45, 11.75, 76.35, 76.80),
     "Sathyamangalam": (11.40, 12.00, 76.80, 77.50),
+    "Anamalai": (10.20, 10.60, 76.80, 77.30),
 }
 
 
@@ -32,9 +33,9 @@ def _reserve_of(incident):
     return next((name for name in RESERVE_BOUNDS if name in incident.sector), None)
 
 
-def test_seed_incidents_are_inside_mudumalai_or_sathyamangalam(seeded_session):
+def test_seed_incidents_are_inside_western_ghats_reserves(seeded_session):
     incidents = seeded_session.query(models.Incident).all()
-    assert len(incidents) == 3
+    assert len(incidents) == 4
     reserves = set()
     for inc in incidents:
         reserve = _reserve_of(inc)
@@ -76,3 +77,32 @@ def test_seed_links_units_and_patrol(seeded_session):
         assert unit.assignedIncidentId is None or unit.assignedIncidentId in incident_ids
     # Patrol seeding used to fail silently on a missing datetime import.
     assert seeded_session.query(models.Patrol).count() == 1
+
+
+def test_seed_unit_counts_match_assigned_units(seeded_session):
+    units = seeded_session.query(models.DispatchUnit).all()
+    for inc in seeded_session.query(models.Incident).all():
+        assigned = [u for u in units if u.assignedIncidentId == inc.id]
+        assert inc.dispatchedUnitsCount == len(assigned), inc.id
+        assert all(u.status == "DEPLOYED" for u in assigned), inc.id
+    assert any(u.status == "STANDBY" for u in units)
+
+
+def test_seed_beats_are_western_ghats(seeded_session):
+    for beat in seeded_session.query(models.Beat).all():
+        assert any(r in beat.sector for r in RESERVE_BOUNDS), beat.id
+    patrol = seeded_session.query(models.Patrol).one()
+    assert seeded_session.get(models.Beat, patrol.beatId) is not None
+
+
+def test_seed_has_incident_matching_a_verified_alert(seeded_session):
+    from datetime import date
+
+    from ai.src.evaluation import ml_outputs
+
+    path, kind = ml_outputs.resolve("alerts_verified.json")
+    if kind != "real":
+        pytest.skip("real alerts_verified.json not present")
+    inc = seeded_session.get(models.Incident, "INC-2025-0220")
+    hit = ml_outputs.match_alert(inc.lat, inc.lng, date.fromisoformat(inc.timestamp[:10]), ml_outputs.load("alerts_verified.json"))
+    assert hit is not None and hit["label"] == "verified" and hit["id"] == "FIRMS_20250220_0084"

@@ -281,3 +281,58 @@ def test_patrol_management_crud_assignment_history_and_recommendation():
 
     deleted = client.delete(f"/api/patrols/{patrol_id}")
     assert deleted.status_code == 204
+
+
+def _add_incident(inc_id, status="ACTIVE"):
+    db = TestingSessionLocal()
+    try:
+        db.add(models.Incident(
+            id=inc_id, codeName=inc_id, title="Second test fire", severity="WARNING", status=status,
+            timestamp="2026-08-03T11:00:00Z", lat=37.6, lng=-119.6, sector="Sector 1B",
+            altitudeMeters=900, tempCelsius=30.0, humidityPercent=30.0, windSpeedKmh=10.0,
+            windDirection="N", droughtIndex=300, affectedAreaHectares=2.0, dispatchedUnitsCount=0,
+        ))
+        db.commit()
+    finally:
+        db.close()
+
+
+def test_dispatch_refuses_unit_deployed_elsewhere():
+    _add_incident("INC-2026-TEST2")
+    assert client.post("/api/incidents/INC-2026-TEST/dispatch", json={"unitId": "UNIT-TEST-01"}).status_code == 200
+    response = client.post("/api/incidents/INC-2026-TEST2/dispatch", json={"unitId": "UNIT-TEST-01"})
+    assert response.status_code == 409
+    assert client.get("/api/incidents/INC-2026-TEST2").json()["dispatchedUnitsCount"] == 0
+    assert client.get("/api/incidents/INC-2026-TEST").json()["dispatchedUnitsCount"] == 1
+    # Dispatching the same unit to the same incident again is harmless.
+    again = client.post("/api/incidents/INC-2026-TEST/dispatch", json={"unitId": "UNIT-TEST-01"})
+    assert again.status_code == 200 and again.json()["dispatchedUnitsCount"] == 1
+
+
+def test_dispatch_refuses_closed_incident():
+    _add_incident("INC-2026-DONE", status="CONTAINED")
+    response = client.post("/api/incidents/INC-2026-DONE/dispatch", json={"unitId": "UNIT-TEST-01"})
+    assert response.status_code == 409
+
+
+def test_evaluate_reports_data_completeness_without_alert_match(tmp_path, monkeypatch):
+    (tmp_path / "alerts_verified.json").write_text("[]", encoding="utf-8")
+    monkeypatch.setenv("VANADRISHTI_ML_OUTPUTS", str(tmp_path))
+    risk = client.post("/api/incidents/INC-2026-TEST/evaluate").json()["aiRisk"]
+    assert risk["confidenceMethod"] == "data_completeness"
+    assert risk["confidenceInterval"] is None and risk["matchedAlertId"] is None
+
+
+def test_evaluate_uses_conformal_confidence_for_matching_alert(tmp_path, monkeypatch):
+    import json as _json
+    alert = {"id": "FIRMS_TEST_1", "lat": 37.502, "lng": -119.501, "date": "2026-08-03", "reserve": "Test",
+             "source": "VIIRS_SNPP_NRT", "p_fire": 0.91, "ci_low": 0.85, "ci_high": 0.96,
+             "label": "verified", "top_reasons": ["a", "b", "c"]}
+    other_day = {**alert, "id": "FIRMS_TEST_OLD", "date": "2024-08-03"}
+    (tmp_path / "alerts_verified.json").write_text(_json.dumps([other_day, alert]), encoding="utf-8")
+    monkeypatch.setenv("VANADRISHTI_ML_OUTPUTS", str(tmp_path))
+    risk = client.post("/api/incidents/INC-2026-TEST/evaluate").json()["aiRisk"]
+    assert risk["confidenceMethod"] == "conformal"
+    assert risk["matchedAlertId"] == "FIRMS_TEST_1"  # date is passed, so the 2024 alert is skipped
+    assert risk["confidenceInterval"] == [0.85, 0.96] and risk["confidenceLabel"] == "verified"
+    assert risk["confidenceScore"] == 0.91

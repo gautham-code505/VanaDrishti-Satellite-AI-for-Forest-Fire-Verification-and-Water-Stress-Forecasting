@@ -30,7 +30,7 @@ Open `http://localhost:3000`, use a 1440x900 window, and check that no "Demo dat
 | 1:20 | Tactical GIS Map | Turn on Water Stress, zoom in, point at the legend | "Water stress on a 1 km grid, forecast for week 2025-W14. We never show exact waterholes: poachers could use them. Red cells are likely to lose half their water within 32 days." |
 | 1:45 | Water Tankers | Open the page, pick Anamalai | "The weekly tanker list. ANA_0355 is first: 15 days to dry. The forecast comes from a survival model on Sentinel-1 and Sentinel-2 water maps, 2019 to 2025. It ranks which cells dry first better than climatology: C-index 0.74 against 0.71, and 54% against 41% of the top-10 cells really dried within a month." |
 | 2:15 | Water Tankers | Click Highlight Cell | "One click takes the officer to the cell on the map to plan the route." |
-| 2:25 | Active Incidents | Open an incident, click Evaluate | "When an incident matches a verified alert, its confidence comes from the verifier's conformal interval instead of a data-completeness guess." |
+| 2:25 | Active Incidents | Open SATHY-BHAVANISAGAR-FIRE, click Re-evaluate | "This incident sits on an alert the verifier confirmed. Its confidence, 97%, comes from the verifier's conformal interval instead of a data-completeness guess." |
 | 2:40 | Active Incidents | Show the dispatch recommendation, confirm it | "AI recommends; the officer decides. Every dispatch needs human approval." |
 | 2:50 | Any | Close | "VanaDrishti: satellite alerts the officer can trust, and water warnings before the waterhole is gone." |
 

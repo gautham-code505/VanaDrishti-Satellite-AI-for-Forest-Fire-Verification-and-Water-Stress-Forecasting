@@ -8,11 +8,21 @@ logger = logging.getLogger(__name__)
 # Base class for SQLAlchemy models
 Base = declarative_base()
 
+
+
+def normalize_url(url: str) -> str:
+    """Use the installed psycopg 3 driver; hosted Postgres (Neon, Vercel) gives postgres://."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 # Retrieve database URL from environment variables
-DATABASE_URL = os.environ.get(
-    "DATABASE_URL", 
+DATABASE_URL = normalize_url(os.environ.get(
+    "DATABASE_URL",
     "postgresql://forestvigil:forestvigil@localhost:5432/forestvigil"
-)
+))
 
 # Resilient connection initialization
 engine = None

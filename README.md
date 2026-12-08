@@ -58,6 +58,7 @@ python -m evaluation.make_paper_results
 
 # Team hand check (blind): 30 water cells, 50 fire alerts -> outputs/hand_check/ (not committed)
 python -m evaluation.hand_check make
+python -m evaluation.hand_check form        # optional: Google Forms version (images + create_forms.gs)
 python -m evaluation.hand_check score outputs/hand_check/answers/*.csv
 pytest .
 ```

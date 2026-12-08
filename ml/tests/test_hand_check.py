@@ -123,3 +123,42 @@ def test_dry_run_make_writes_sheets(tmp_path, monkeypatch):
     html = (out / "water_sheet.html").read_text(encoding="utf-8")
     assert "data:image/png;base64," in html
     assert not re.search(r"\b1[01]\.\d{3,}", html)  # no lat-like numbers
+
+
+def test_form_export_keeps_blind_order_and_builds_script(tmp_path):
+    out = tmp_path / "hc"
+    H.make(out, dry_run=True)
+    counts = H.make_form(out)
+    assert counts["water"] > 0 and counts["fire"] > 0
+    specs = H.form_spec(out)
+    for spec in specs:
+        assert [q["id"] for q in spec["items"]] == H.sheet_order(out / f"{spec['sheet']}_sheet.html")
+        for q in spec["items"]:
+            assert (out / H.FORM_FOLDER / q["image"]).stat().st_size > 0
+            assert H.FORM_ID_RE.search(q["question"]).group(1) == q["id"]
+    gs = (out / "create_forms.gs").read_text(encoding="utf-8")
+    assert "function createForms()" in gs and "__SPECS__" not in gs
+    for leak in ("FIRMS_", "_00", "likely_false", "jrc", "s2_dry"):
+        assert leak not in gs, leak
+
+
+def test_google_forms_csv_is_scored(tmp_path):
+    key = tmp_path / "key.csv"
+    with key.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=["item_id", "sheet", "s2_dry", "jrc_dry", "dnbr_label", "conformal_label"])
+        w.writeheader()
+        w.writerows([{"item_id": "W01", "sheet": "water", "s2_dry": 1, "jrc_dry": 1},
+                     {"item_id": "W02", "sheet": "water", "s2_dry": 0, "jrc_dry": 1}])
+    form_csv = tmp_path / "water_responses.csv"
+    halved, kept = H.WATER_ANSWERS[0][1], H.WATER_ANSWERS[1][1]
+    with form_csv.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["Timestamp", "Your name", "Cell 1 [W02]: did the water halve?", "Cell 2 [W01]: did the water halve?"])
+        w.writerow(["2026/12/08 10:00", "Divya", kept, halved])
+        w.writerow(["2026/12/08 10:05", "Harshadha", kept, halved])
+    ans = H.read_answers([form_csv])
+    assert ans["W01"] == {"divya": "halved", "harshadha": "halved"}
+    assert ans["W02"] == {"divya": "not_halved", "harshadha": "not_halved"}
+    r = H.score([form_csv], key)
+    assert r["water"]["sentinel2_vs_hand"] == {"n": 2, "agreement": 1.0}
+    assert r["water"]["fleiss_kappa"] == pytest.approx(1.0)

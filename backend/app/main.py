@@ -55,7 +55,7 @@ def seed_database():
                     windDirection="ENE",
                     droughtIndex=780,
                     affectedAreaHectares=62.0,
-                    dispatchedUnitsCount=4,
+                    dispatchedUnitsCount=2,
 
                     riskScorePercent=68,
                     confidenceScore=0.92,
@@ -81,7 +81,7 @@ def seed_database():
                     windDirection="NE",
                     droughtIndex=610,
                     affectedAreaHectares=12.0,
-                    dispatchedUnitsCount=2,
+                    dispatchedUnitsCount=1,
 
                     riskScorePercent=53,
                     confidenceScore=0.88,
@@ -116,6 +116,35 @@ def seed_database():
                     recommendedAction="Schedule a tanker refill for the cell's artificial waterhole within 7 days and alert ghat-road traffic staff about elephant crossings.",
                     aiExplanation="Sentinel-2 MNDWI shows open water in this 1 km cell down by about 60% since February, with no rain forecast before the pre-monsoon showers. Elephant herds are moving toward the ghat road in search of water, raising conflict risk."
                 ),
+                # Anchored on a real verified alert (FIRMS_20250220_0084 in
+                # ml/outputs/alerts_verified.json), so Evaluate returns the
+                # conformal confidence instead of the data-completeness fallback.
+                models.Incident(
+                    id="INC-2025-0220",
+                    codeName="SATHY-BHAVANISAGAR-FIRE",
+                    title="Bhavanisagar Range Grass Fire Confirmed by Burn Scar",
+                    severity="WARNING",
+                    status="ACTIVE",
+                    timestamp="2025-02-20T07:30:00Z",
+                    lat=11.58,
+                    lng=77.05,
+                    sector="Sathyamangalam TR - Bhavanisagar Range - Dry Deciduous with Bamboo",
+                    altitudeMeters=740,
+                    tempCelsius=35.2,
+                    humidityPercent=18.0,
+                    windSpeedKmh=22.0,
+                    windDirection="NE",
+                    droughtIndex=720,
+                    affectedAreaHectares=18.0,
+                    dispatchedUnitsCount=0,
+
+                    riskScorePercent=56,
+                    confidenceScore=0.97,
+                    primaryFactor="Coinciding extreme heat, critically low fuel moisture, drought stress",
+                    spreadVector="South-Westward spread potential",
+                    recommendedAction="Send the standby fire watcher crew to cut a trace line on the downslope edge; no unit is assigned yet.",
+                    aiExplanation="A VIIRS hotspot here was verified by the fire model (p = 0.97): Sentinel-2 shows burnable grassland before the alert and a fresh burn scar after it. Dry bamboo brush and 18% humidity favour surface spread."
+                ),
             ]
             for inc in mock_incidents:
                 db.add(inc)
@@ -126,42 +155,20 @@ def seed_database():
         unit_count = db.query(models.DispatchUnit).count()
         if unit_count == 0:
             logger.info("Seeding mock dispatch units...")
+            # Each incident's dispatchedUnitsCount equals the units assigned here.
             mock_units = [
-                models.DispatchUnit(
-                    id="UNIT-TANKER-04",
-                    name="Aerial Tanker 04 (Hercules Firebird)",
-                    type="AERIAL_TANKER",
-                    status="DEPLOYED",
-                    assignedIncidentId="INC-2026-0891",
-                    personnelCount=3,
-                    etaMinutes=6
-                ),
-                models.DispatchUnit(
-                    id="UNIT-GROUND-A3",
-                    name="Hotshot Crew Alpha-3",
-                    type="GROUND_CREW",
-                    status="DEPLOYED",
-                    assignedIncidentId="INC-2026-0892",
-                    personnelCount=18,
-                    etaMinutes=12
-                ),
-                models.DispatchUnit(
-                    id="UNIT-DRONE-PATROL9",
-                    name="Autonomous Sentinel Drone #9",
-                    type="DRONE_PATROL",
-                    status="DEPLOYED",
-                    assignedIncidentId="INC-2026-0893",
-                    personnelCount=0,
-                    etaMinutes=2
-                ),
-                models.DispatchUnit(
-                    id="UNIT-COMMAND-01",
-                    name="Mobile Incident Command Center 1",
-                    type="COMMAND_VEHICLE",
-                    status="STANDBY",
-                    personnelCount=6,
-                    etaMinutes=0
-                )
+                models.DispatchUnit(id="UNIT-TANKER-04", name="Mi-17 Bambi Bucket Sortie (IAF Sulur)", type="AERIAL_TANKER",
+                                    status="DEPLOYED", assignedIncidentId="INC-2026-0891", personnelCount=4, etaMinutes=25),
+                models.DispatchUnit(id="UNIT-GROUND-M1", name="Masinagudi Fire Watcher Crew", type="GROUND_CREW",
+                                    status="DEPLOYED", assignedIncidentId="INC-2026-0891", personnelCount=12, etaMinutes=15),
+                models.DispatchUnit(id="UNIT-GROUND-A3", name="Kargudi Anti-Poaching Watchers", type="GROUND_CREW",
+                                    status="DEPLOYED", assignedIncidentId="INC-2026-0892", personnelCount=8, etaMinutes=12),
+                models.DispatchUnit(id="UNIT-DRONE-PATROL9", name="Sathyamangalam Thermal Drone 9", type="DRONE_PATROL",
+                                    status="DEPLOYED", assignedIncidentId="INC-2026-0893", personnelCount=0, etaMinutes=5),
+                models.DispatchUnit(id="UNIT-GROUND-T2", name="Topslip Fire Watcher Crew", type="GROUND_CREW",
+                                    status="STANDBY", personnelCount=10, etaMinutes=20),
+                models.DispatchUnit(id="UNIT-COMMAND-01", name="Theppakadu Range Command Jeep", type="COMMAND_VEHICLE",
+                                    status="STANDBY", personnelCount=4, etaMinutes=0),
             ]
             for unit in mock_units:
                 db.add(unit)
@@ -171,15 +178,16 @@ def seed_database():
         # 3. Seed patrol beats and a demo patrol for the operations workspace.
         if db.query(models.Beat).count() == 0:
             beats = [
-                models.Beat(id="BEAT-NORTH-RIDGE", name="North Ridge Fireline", sector="Sector 4B - High Elevation Pine", description="High-elevation fireline and wildlife-corridor patrol.", riskLevel="CRITICAL"),
-                models.Beat(id="BEAT-EAST-VALLEY", name="East Valley Corridor", sector="Sector 2A - Oak Scrub", description="Dry creek and public-access patrol route.", riskLevel="HIGH"),
-                models.Beat(id="BEAT-WEST-WATCH", name="West Watchtower Loop", sector="Sector 7C - Conifer Slope", description="Thermal anomaly and camera inspection route.", riskLevel="MODERATE"),
+                models.Beat(id="BEAT-MASINAGUDI", name="Masinagudi Fire Line", sector="Mudumalai TR - Masinagudi Range", description="Fire-line and elephant-corridor patrol along the Moyar road edge.", riskLevel="CRITICAL"),
+                models.Beat(id="BEAT-KARGUDI", name="Kargudi-Theppakadu Corridor", sector="Mudumalai TR - Kargudi Range", description="Teak and bamboo litter watch along the Theppakadu road.", riskLevel="HIGH"),
+                models.Beat(id="BEAT-DHIMBAM", name="Dhimbam Ghat Water Beat", sector="Sathyamangalam TR - Dhimbam Ghat", description="Waterhole and ghat-road elephant-crossing checks (1 km cells only).", riskLevel="MODERATE"),
+                models.Beat(id="BEAT-TOPSLIP", name="Topslip Watchtower Loop", sector="Anamalai TR - Ulandy Range", description="Watchtower and burn-scar inspection route.", riskLevel="HIGH"),
             ]
             db.add_all(beats)
             db.commit()
         if db.query(models.Patrol).count() == 0:
             now = datetime.now(timezone.utc).isoformat()
-            db.add(models.Patrol(id="PATROL-ALPHA-01", name="Morning Ridge Sweep", officerName="Officer Meera", status="ACTIVE", scheduledFor=now, beatId="BEAT-NORTH-RIDGE", notes="Check wildlife corridor before aerial tanker pass.", createdAt=now, updatedAt=now))
+            db.add(models.Patrol(id="PATROL-ALPHA-01", name="Masinagudi Morning Sweep", officerName="Officer Meera", status="ACTIVE", scheduledFor=now, beatId="BEAT-MASINAGUDI", notes="Check the elephant corridor before the bambi-bucket sortie.", createdAt=now, updatedAt=now))
             db.commit()
             
     except Exception as se_err:

@@ -10,7 +10,10 @@ make   Picks a stratified sample (seed 42), fetches Sentinel-2 thumbnails from E
        Sheets are blind: no labels, no model output, no coordinates, shuffled order. Each reviewer
        ticks one answer per item and clicks "Download answers", giving a CSV.
 
-score  Reads the reviewers' CSVs and writes hand_check_results.json: Fleiss' kappa between
+form   Same items as Google Forms: one labelled image per question and create_forms.gs, an Apps Script
+       that builds both forms and their response Sheets in your Google account.
+
+score  Reads the reviewers' CSVs (HTML-sheet downloads or Google Forms response sheets saved as CSV) and writes hand_check_results.json: Fleiss' kappa between
        reviewers, and how often the majority answer agrees with Sentinel-2, JRC, dNBR and the
        verifier's conformal label.
 
@@ -23,6 +26,7 @@ The output folder stays out of git (ml/outputs/* is ignored): thumbnails show wa
 
 Usage (from ml/):
     python -m evaluation.hand_check make  [--dry-run] [--project ID]
+    python -m evaluation.hand_check form
     python -m evaluation.hand_check score outputs/hand_check/answers/*.csv
 """
 from __future__ import annotations
@@ -32,8 +36,10 @@ import base64
 import csv
 import html
 import json
+import math
 import os
 import random
+import re
 import struct
 import sys
 import urllib.request
@@ -448,17 +454,167 @@ def make(out_dir: Path, dry_run: bool = False, project: str | None = None) -> di
             "fire_strata": {f"dnbr={a},{b or 'none'}": n for (a, b), n in sorted(strata_f.items(), key=str)}}
 
 
+# --- Google Forms ---------------------------------------------------------------------------
+
+FORM_FOLDER = "VanaDrishti hand check images"
+FORM_ID_RE = re.compile(r"\[([WF]\d{2})\]")
+WATER_PANELS = [("jan_true", "January, true colour"), ("late_true", "15 Apr-31 May, true colour"),
+                ("jan_false", "January, false colour"), ("late_false", "15 Apr-31 May, false colour")]
+FIRE_PANELS = [("pre_false", f"Before ({PRE_DAYS} days), false colour"),
+               ("post_false", f"After ({POST_DAYS} days), false colour"), ("post_true", "After, true colour")]
+WATER_HELP_TEXT = ("Each question shows one 1 km cell (yellow box) in one year. Compare January (left) with "
+                   "15 April-31 May (right). Did the open water inside the box shrink to LESS THAN HALF of its "
+                   "January area?\n\nTrue colour: water looks dark blue/black. False colour: water is very dark, "
+                   "vegetation green, bare soil pink/brown. Dark grey = cloud or no image.\n\nAnswer from the "
+                   "pictures only and do not discuss with the others until everyone has submitted. Do not share "
+                   "this form outside the team: it shows water locations.")
+FIRE_HELP_TEXT = ("Each question shows one satellite fire alert (yellow circle, 200 m radius) in a 2 km box. "
+                  "Compare BEFORE the alert (left) with AFTER it (middle). Is there a NEW burn scar at or "
+                  "touching the circle?\n\nFalse colour: healthy vegetation green, fresh burn scars dark "
+                  "red/maroon or dark brown, bare soil pink. Dark grey = cloud or no image. The true-colour "
+                  "picture (right) is for context.\n\nAnswer from the pictures only and do not discuss with the "
+                  "others until everyone has submitted.")
+
+
+def sheet_order(html_path: Path) -> list[str]:
+    """Item ids in the order the HTML sheet shows them (the shuffled, blind order)."""
+    return re.findall(r'class="card" data-id="([WF]\d{2})"', html_path.read_text(encoding="utf-8"))
+
+
+def composite(item_id: str, panels: Sequence[tuple[str, str]], thumb_dir: Path, out_png: Path, cols: int) -> None:
+    """One labelled image per question (Forms shows one picture per image item)."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.image as mpimg
+    import matplotlib.pyplot as plt
+
+    rows = math.ceil(len(panels) / cols)
+    fig, axes = plt.subplots(rows, cols, figsize=(2.5 * cols, 2.75 * rows), squeeze=False)
+    for ax, (name, caption) in zip(axes.flat, panels):
+        p = thumb_dir / f"{item_id}_{name}.png"
+        ax.imshow(mpimg.imread(p) if p.exists() else [[[0.35, 0.35, 0.35]]])
+        ax.set_title(caption, fontsize=9)
+        ax.axis("off")
+    for ax in list(axes.flat)[len(panels):]:
+        ax.axis("off")
+    fig.tight_layout(pad=0.4)
+    fig.savefig(out_png, dpi=110, bbox_inches="tight", pad_inches=0.08)
+    plt.close(fig)
+
+
+def form_spec(out_dir: Path) -> list[dict]:
+    """Both forms in the sheets' blind order: titles, help text, choices, image file and question per item."""
+    key = {}
+    with (out_dir / "key.csv").open(encoding="utf-8") as fh:
+        key = {r["item_id"]: r for r in csv.DictReader(fh)}
+    specs = []
+    for sheet, title, help_text, answers, noun, question in (
+        ("water", "VanaDrishti hand check: water (30 cells)", WATER_HELP_TEXT, WATER_ANSWERS, "Cell",
+         "did the water halve?"),
+        ("fire", "VanaDrishti hand check: fire alerts (50)", FIRE_HELP_TEXT, FIRE_ANSWERS, "Alert",
+         "is there a fresh burn scar?"),
+    ):
+        order = sheet_order(out_dir / f"{sheet}_sheet.html")
+        items = []
+        for i, iid in enumerate(order, 1):
+            when = f"  ·  {key[iid]['when']}" if sheet == "water" and iid in key else ""
+            items.append({"id": iid, "image": f"{iid}.png", "heading": f"{noun} {i} of {len(order)}{when}",
+                          "question": f"{noun} {i} [{iid}]: {question}"})
+        specs.append({"sheet": sheet, "title": title, "help": help_text, "choices": [t for _, t in answers],
+                      "items": items})
+    return specs
+
+
+APPS_SCRIPT = """// VanaDrishti hand check: builds the two Google Forms and their response Sheets.
+// 1. Upload the folder "__FOLDER__" (all the PNGs) to the top level of your Google Drive.
+// 2. Open https://script.google.com, New project, paste this whole file, Save.
+// 3. Choose createForms in the toolbar, click Run, allow access with your own Google account.
+// 4. View > Logs (or Execution log) shows the links to send to the team.
+const FOLDER_NAME = __FOLDER_JSON__;
+const SPECS = __SPECS__;
+
+function createForms() {
+  const folders = DriveApp.getFoldersByName(FOLDER_NAME);
+  if (!folders.hasNext()) throw new Error('Upload the folder "' + FOLDER_NAME + '" to My Drive first.');
+  const folder = folders.next();
+  const files = {};
+  const it = folder.getFiles();
+  while (it.hasNext()) { const f = it.next(); files[f.getName()] = f; }
+  const lines = [];
+  SPECS.forEach(spec => {
+    const missing = spec.items.filter(q => !files[q.image]).map(q => q.image);
+    if (missing.length) throw new Error('Missing images: ' + missing.join(', '));
+    const form = FormApp.create(spec.title);
+    form.setDescription(spec.help);
+    form.setProgressBar(true);
+    form.setAllowResponseEdits(true);
+    form.setConfirmationMessage('Thank you! Your answers are saved.');
+    form.addTextItem().setTitle('Your name').setRequired(true);
+    spec.items.forEach((q, i) => {
+      if (i > 0 && i % 10 === 0) form.addPageBreakItem().setTitle(spec.title + ' (continued)');
+      form.addImageItem().setTitle(q.heading).setImage(files[q.image].getBlob()).setWidth(740);
+      form.addMultipleChoiceItem().setTitle(q.question).setChoiceValues(spec.choices).setRequired(true);
+    });
+    const ss = SpreadsheetApp.create(spec.title + ' (responses)');
+    form.setDestination(FormApp.DestinationType.SPREADSHEET, ss.getId());
+    lines.push(spec.title + '\\n  send to team: ' + form.getPublishedUrl() +
+               '\\n  edit form:    ' + form.getEditUrl() + '\\n  responses:    ' + ss.getUrl());
+  });
+  Logger.log(lines.join('\\n\\n'));
+}
+"""
+
+
+def make_form(out_dir: Path) -> dict:
+    """Composite images (one per question) and the Apps Script that builds the Google Forms."""
+    specs = form_spec(out_dir)
+    img_dir = out_dir / FORM_FOLDER
+    img_dir.mkdir(parents=True, exist_ok=True)
+    for spec in specs:
+        panels, cols = (WATER_PANELS, 2) if spec["sheet"] == "water" else (FIRE_PANELS, 3)
+        for q in spec["items"]:
+            composite(q["id"], panels, out_dir / "thumbs", img_dir / q["image"], cols)
+    script = (APPS_SCRIPT.replace("__FOLDER_JSON__", json.dumps(FORM_FOLDER)).replace("__FOLDER__", FORM_FOLDER)
+              .replace("__SPECS__", json.dumps(specs, indent=1, ensure_ascii=False)))
+    (out_dir / "create_forms.gs").write_text(script, encoding="utf-8")
+    return {s["sheet"]: len(s["items"]) for s in specs}
+
+
+def read_form_csv(path: Path) -> list[dict]:
+    """A Google Forms response sheet downloaded as CSV -> long rows (item_id, reviewer, answer code)."""
+    to_code = {t: v for v, t in WATER_ANSWERS + FIRE_ANSWERS}
+    rows = []
+    with Path(path).open(encoding="utf-8-sig") as fh:
+        reader = csv.DictReader(fh)
+        name_col = next((c for c in reader.fieldnames or [] if c.strip().lower() == "your name"), None)
+        for r in reader:
+            reviewer = (r.get(name_col) or "").strip() if name_col else ""
+            for col, val in r.items():
+                m = FORM_ID_RE.search(col or "")
+                if m and val:
+                    rows.append({"item_id": m.group(1), "reviewer": reviewer, "answer": to_code.get(val.strip(), "")})
+    return rows
+
+
 # --- Scoring --------------------------------------------------------------------------------
 
 
 def read_answers(paths: Iterable[Path]) -> dict[str, dict[str, str]]:
-    """item_id -> {reviewer: answer}; blank answers dropped; a later file for the same reviewer wins."""
+    """item_id -> {reviewer: answer}. Reads both the HTML sheets' CSVs and Google Forms response CSVs.
+    Blank answers dropped; a later row for the same reviewer wins."""
     out: dict = defaultdict(dict)
     for p in paths:
         with Path(p).open(encoding="utf-8-sig") as fh:
-            for r in csv.DictReader(fh):
-                if r.get("answer"):
-                    out[r["item_id"]][r["reviewer"].strip().lower()] = r["answer"]
+            header = next(csv.reader(fh), [])
+        if any(FORM_ID_RE.search(h) for h in header):
+            rows = read_form_csv(Path(p))
+        else:
+            with Path(p).open(encoding="utf-8-sig") as fh:
+                rows = list(csv.DictReader(fh))
+        for r in rows:
+            if r.get("answer"):
+                out[r["item_id"]][r["reviewer"].strip().lower()] = r["answer"]
     return out
 
 
@@ -528,6 +684,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     mk = sub.add_parser("make")
     mk.add_argument("--dry-run", action="store_true")
     mk.add_argument("--project", default=os.environ.get("EE_PROJECT"))
+    sub.add_parser("form", help="images + Apps Script for Google Forms (after make)").add_argument("--dry-run", action="store_true")
     sc = sub.add_parser("score")
     sc.add_argument("answers", nargs="+", type=Path)
     sc.add_argument("--dry-run", action="store_true")
@@ -538,6 +695,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(info, indent=1))
         print(f"Wrote {out_dir / 'water_sheet.html'}, {out_dir / 'fire_sheet.html'}, {out_dir / 'key.csv'}",
               file=sys.stderr)
+    elif a.cmd == "form":
+        counts = make_form(out_dir)
+        print(json.dumps(counts))
+        print(f"Wrote {out_dir / FORM_FOLDER} and {out_dir / 'create_forms.gs'}", file=sys.stderr)
     else:
         res = score(a.answers, out_dir / "key.csv")
         (out_dir / "hand_check_results.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
