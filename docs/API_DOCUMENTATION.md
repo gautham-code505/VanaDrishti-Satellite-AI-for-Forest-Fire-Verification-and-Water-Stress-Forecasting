@@ -131,4 +131,23 @@ are left out: a tanker cannot save them.
 
 When an incident is evaluated, its confidence score comes from the fire verifier if a verified alert lies
 within 1 km and 1 day of it (`method: "conformal"`); otherwise from data completeness
-(`method: "data_completeness"`).
+(`method: "data_completeness"`). The evaluate response adds four optional fields to `aiRisk`
+(not stored, so `GET` returns them as `null`):
+
+| Field | Value |
+| --- | --- |
+| `confidenceMethod` | `"conformal"` or `"data_completeness"` |
+| `confidenceInterval` | `[ci_low, ci_high]` (conformal only) |
+| `confidenceLabel` | `verified`, `rejected` or `uncertain` (conformal only) |
+| `matchedAlertId` | id of the matched alert in `alerts_verified.json` (conformal only) |
+
+Dispatch returns **409** when the unit is already deployed to another incident, or when the
+incident is contained or resolved. Each incident's `dispatchedUnitsCount` always equals the
+units assigned to it.
+
+### Database
+
+`DATABASE_URL` picks the database. `postgres://` and `postgresql://` URLs (Neon, Vercel Postgres)
+use the psycopg 3 driver. If Postgres is unreachable the backend falls back to SQLite. On Vercel,
+without `DATABASE_URL` the SQLite file is in `/tmp` of each serverless instance, so changes such as
+dispatches and new patrols are not kept between requests.

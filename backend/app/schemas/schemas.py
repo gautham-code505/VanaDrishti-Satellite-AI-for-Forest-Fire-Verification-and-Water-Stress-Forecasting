@@ -28,6 +28,11 @@ class AIRiskAnalysisSchema(BaseModel):
     spreadVector: str
     recommendedAction: str
     aiExplanation: str
+    # Filled only by POST /api/incidents/{id}/evaluate (not stored in the database).
+    confidenceMethod: Optional[str] = None  # "conformal" | "data_completeness"
+    confidenceInterval: Optional[List[float]] = None  # [ci_low, ci_high], conformal only
+    confidenceLabel: Optional[str] = None  # verified | rejected | uncertain, conformal only
+    matchedAlertId: Optional[str] = None  # verified FIRMS alert id, conformal only
 
     model_config = {"from_attributes": True}
 

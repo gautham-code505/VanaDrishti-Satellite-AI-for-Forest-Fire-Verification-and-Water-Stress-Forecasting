@@ -246,6 +246,7 @@ def evaluate_incident(incident_id: str, db: Session = Depends(get_db)):
         "title": db_inc.title,
         "severity": db_inc.severity,
         "status": db_inc.status,
+        "timestamp": db_inc.timestamp,  # lets the confidence engine match alerts by date
         "affectedAreaHectares": db_inc.affectedAreaHectares,
         "location": {
             "lat": db_inc.lat,
@@ -280,8 +281,15 @@ def evaluate_incident(incident_id: str, db: Session = Depends(get_db)):
     except Exception as e:
         logger.error(f"Force evaluation failed: {e}")
         raise HTTPException(status_code=500, detail=f"AI Engine evaluation failed: {str(e)}")
-        
-    return map_incident_to_schema(db_inc)
+
+    result = map_incident_to_schema(db_inc)
+    details = eval_result.get("confidenceDetails") or {}
+    if result.aiRisk is not None:
+        result.aiRisk.confidenceMethod = details.get("method")
+        result.aiRisk.confidenceInterval = details.get("interval")
+        result.aiRisk.confidenceLabel = details.get("label")
+        result.aiRisk.matchedAlertId = details.get("alert_id")
+    return result
 
 @router.post("/incidents/{incident_id}/dispatch", response_model=schemas.IncidentSchema)
 def dispatch_unit(incident_id: str, payload: schemas.DispatchConfirmSchema, db: Session = Depends(get_db)):
@@ -297,18 +305,24 @@ def dispatch_unit(incident_id: str, payload: schemas.DispatchConfirmSchema, db: 
     if not db_unit:
         raise HTTPException(status_code=404, detail="Dispatch unit not found")
         
-    # Update unit status
+    previous_id = db_unit.assignedIncidentId
+    if db_unit.status in {"DEPLOYED", "EN_ROUTE"} and previous_id and previous_id != incident_id:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{db_unit.id} is already deployed to {previous_id}; resolve that incident first.",
+        )
+    if db_inc.status in {"CONTAINED", "RESOLVED"}:
+        raise HTTPException(status_code=409, detail=f"Incident {incident_id} is already {db_inc.status.lower()}.")
+
     db_unit.status = "DEPLOYED"
     db_unit.assignedIncidentId = incident_id
-    
-    # Update incident status
     db_inc.status = "DISPATCHED"
-    
-    # Recalculate dispatched count
+
+    # Recount units on this incident (and on the one the unit left, if any).
     db.flush()
-    dispatched_count = db.query(models.DispatchUnit).filter(models.DispatchUnit.assignedIncidentId == incident_id).count()
-    db_inc.dispatchedUnitsCount = dispatched_count
-    
+    for inc in {db_inc, db.get(models.Incident, previous_id) if previous_id else None} - {None}:
+        inc.dispatchedUnitsCount = db.query(models.DispatchUnit).filter(models.DispatchUnit.assignedIncidentId == inc.id).count()
+
     db.commit()
     db.refresh(db_inc)
     
