@@ -5,13 +5,15 @@ backend runs. The Vite dev server proxies `/api/*` to the backend, so the dashbo
 
 ## Sign-in, roles and areas
 
-Every endpoint except `GET /health` and `POST /api/auth/login` needs `Authorization: Bearer <accessToken>`
-from `POST /api/auth/login`. Missing or expired token → 401; wrong role or outside the user's area → 403.
+Every endpoint except `GET /health`, `GET /api/auth/accounts`, `POST /api/auth/select` and `POST /api/auth/login`
+needs `Authorization: Bearer <accessToken>`. For now the sign-in screen picks a role account with one click
+(`POST /api/auth/select`, no password). Missing or expired token → 401; wrong role or outside the user's area → 403.
 Five roles: Field Director (one reserve), Range Officer (one range), Field Staff (one beat), Analyst and
 Viewer (all reserves, read-only). Field reports, user management and the audit log are new endpoints.
 Exact shapes, the role table and the demo accounts: `ml/CONTRACT.md`, "Auth, roles and field reports".
 
-Passwords are stored as salted scrypt hashes; tokens are HS256 JWTs signed with `AUTH_SECRET` and last 12 h.
+Passwords are stored as salted scrypt hashes; tokens are HS256 JWTs signed with `AUTH_SECRET` (or a secret
+derived from the Postgres `DATABASE_URL`) and last 12 h.
 Each request reloads the user, so a deactivated account stops working at once.
 
 ## ML endpoints (fire verifier and water forecast)

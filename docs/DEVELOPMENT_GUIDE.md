@@ -22,11 +22,10 @@ SQLite (`forestvigil.db` in the repository root) after a connection timeout. For
 The API reads `ml/outputs/`. To use outputs from another checkout, set `VANADRISHTI_ML_OUTPUTS` to that folder
 before starting it. `GET /api/ml/status` shows whether each file is real or mock.
 
-Sign-in: set `DEMO_PASSWORD` (any value, 10+ characters) before starting the API to create the six demo
-accounts listed in `ml/CONTRACT.md` (only accounts that do not exist yet are created). Locally, tokens are
-signed with a fixed development secret; a deployment must set `AUTH_SECRET` (a long random string) or login
-returns 503. On Vercel set both with `npx.cmd vercel env add AUTH_SECRET production` and
-`npx.cmd vercel env add DEMO_PASSWORD production`, then redeploy.
+Sign-in: the sign-in screen lists six role accounts (`ml/CONTRACT.md`); click one to enter as that role, no
+password. They are created at startup. `ROLE_PICKER=0` turns the picker off; then accounts need passwords
+(`DEMO_PASSWORD` gives the six role accounts one). Tokens are signed with `AUTH_SECRET`; without it a deployment
+derives a secret from its Postgres `DATABASE_URL`, and a laptop uses a fixed development secret.
 
 To rebuild the ML outputs, follow "Reproducing the paper results" in the [README](../README.md).
 

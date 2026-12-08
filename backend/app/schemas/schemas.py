@@ -212,6 +212,10 @@ class LoginSchema(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 
+class SelectAccountSchema(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+
+
 class TokenSchema(BaseModel):
     accessToken: str
     tokenType: str = "bearer"

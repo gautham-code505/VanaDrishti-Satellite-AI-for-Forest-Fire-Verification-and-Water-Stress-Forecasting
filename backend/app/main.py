@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.app.core.database import Base, engine, SessionLocal
 from backend.app.models import models
 import os
+import secrets
 
 from backend.app.api import auth as auth_api, field, incidents, ml, patrols
 from backend.app.core.security import hash_password
@@ -25,7 +26,8 @@ except Exception as e:
 
 from contextlib import asynccontextmanager
 
-# Demo accounts (ml/CONTRACT.md). Created only when DEMO_PASSWORD is set; existing accounts are never changed.
+# Role accounts for the sign-in picker (ml/CONTRACT.md). Always created; existing accounts are never changed.
+# Without DEMO_PASSWORD they have no usable password: they sign in only through the role picker.
 DEMO_USERS = [
     ("director.mudumalai", "Field Director, Mudumalai", "FIELD_DIRECTOR", "Mudumalai", None, None),
     ("rfo.masinagudi", "RFO, Masinagudi Range", "RANGE_OFFICER", "Mudumalai", "Masinagudi Range", None),
@@ -37,9 +39,7 @@ DEMO_USERS = [
 
 
 def seed_demo_users(db) -> int:
-    password = os.environ.get("DEMO_PASSWORD")
-    if not password:
-        return 0
+    password = os.environ.get("DEMO_PASSWORD") or secrets.token_urlsafe(32)
     existing = {u.username for u in db.query(models.User).all()}
     now = datetime.now(timezone.utc).isoformat()
     added = 0

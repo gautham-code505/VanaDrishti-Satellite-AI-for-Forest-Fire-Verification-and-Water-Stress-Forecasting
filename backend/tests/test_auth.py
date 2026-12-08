@@ -76,11 +76,18 @@ def test_token_rejects_tampering_and_expiry():
     assert security.decode_token("garbage") is None
 
 
-def test_deployed_server_refuses_without_auth_secret(monkeypatch):
+def test_deployed_server_secret(monkeypatch):
     monkeypatch.setenv("VERCEL", "1")
     monkeypatch.delenv("AUTH_SECRET", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     with pytest.raises(security.AuthConfigError):
         security.create_token("USR-1", "ANALYST")
+    # With a Postgres DATABASE_URL (Neon), a stable secret is derived from it: no extra setup.
+    monkeypatch.setenv("DATABASE_URL", "postgres://u:p@host/db")
+    token, _ = security.create_token("USR-1", "ANALYST")
+    assert security.decode_token(token)["sub"] == "USR-1"
+    monkeypatch.setenv("DATABASE_URL", "postgres://u:other@host/db")
+    assert security.decode_token(token) is None
 
 
 def test_parse_sector():
@@ -108,13 +115,50 @@ def test_bad_login_and_missing_token(client):
     assert client.get("/health").status_code == 200
 
 
-def test_no_demo_accounts_without_demo_password(tmp_path, monkeypatch):
+def test_role_accounts_without_demo_password_have_no_usable_password(tmp_path, monkeypatch):
     monkeypatch.delenv("DEMO_PASSWORD", raising=False)
     engine = create_engine(f"sqlite:///{tmp_path / 'nodemo.db'}")
     Base.metadata.create_all(bind=engine)
     Session = sessionmaker(bind=engine)
-    assert main.seed_demo_users(Session()) == 0
+    db = Session()
+    assert main.seed_demo_users(db) == len(main.DEMO_USERS)
+    assert main.seed_demo_users(db) == 0  # never duplicated
+    for user in db.query(models.User).all():
+        assert not security.verify_password("", user.passwordHash)
+    db.close()
     engine.dispose()
+
+
+# --- role picker (click to sign in) -------------------------------------------------------------
+
+def test_role_picker_lists_accounts_and_signs_in(client):
+    accounts = client.get("/api/auth/accounts").json()
+    assert [a["username"] for a in accounts] == [row[0] for row in main.DEMO_USERS]
+    assert {a["role"] for a in accounts} == {"FIELD_DIRECTOR", "RANGE_OFFICER", "FIELD_STAFF", "ANALYST", "VIEWER"}
+    res = client.post("/api/auth/select", json={"username": "rfo.masinagudi"})
+    assert res.status_code == 200 and res.json()["user"]["rangeName"] == "Masinagudi Range"
+    h = {"Authorization": f"Bearer {res.json()['accessToken']}"}
+    assert [i["id"] for i in client.get("/api/incidents", headers=h).json()] == ["INC-2026-0891"]
+    audit = client.get("/api/audit", headers=as_user(client, "director.mudumalai")).json()
+    assert any(e["action"] == "LOGIN_ROLE" and e["username"] == "rfo.masinagudi" for e in audit)
+
+
+def test_role_picker_only_offers_role_accounts(client):
+    director = as_user(client, "director.mudumalai")
+    client.post("/api/users", headers=director, json={
+        "username": "rfo.extra", "displayName": "Extra RFO", "password": "long-enough-pw",
+        "role": "RANGE_OFFICER", "rangeName": "Masinagudi Range"})
+    assert client.post("/api/auth/select", json={"username": "rfo.extra"}).status_code == 404
+    assert "rfo.extra" not in {a["username"] for a in client.get("/api/auth/accounts").json()}
+    client.patch("/api/users/USR-GUARD-MASINAGUDI", headers=director, json={"active": False})
+    assert client.post("/api/auth/select", json={"username": "guard.masinagudi"}).status_code == 404
+
+
+def test_role_picker_can_be_turned_off(client, monkeypatch):
+    monkeypatch.setenv("ROLE_PICKER", "0")
+    assert client.get("/api/auth/accounts").json() == []
+    assert client.post("/api/auth/select", json={"username": "analyst"}).status_code == 403
+    assert login(client, "analyst").status_code == 200  # passwords still work
 
 
 # --- areas ------------------------------------------------------------------------------------

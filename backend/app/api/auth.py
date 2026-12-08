@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -33,17 +34,51 @@ def login(payload: schemas.LoginSchema, db: Session = Depends(get_db)):
     ok = verify_password(payload.password, user.passwordHash if user else _DUMMY_HASH)
     if not user or not ok or not user.active:
         raise HTTPException(status_code=401, detail="Wrong username or password")
+    return _issue(db, user, "LOGIN")
+
+
+def role_picker_enabled() -> bool:
+    """Click-to-sign-in as a role account, no password. ROLE_PICKER=0 turns it off (passwords only)."""
+    return os.environ.get("ROLE_PICKER", "1") != "0"
+
+
+def _picker_accounts(db: Session) -> list[models.User]:
+    from backend.app.main import DEMO_USERS  # the role accounts, in display order
+
+    order = [row[0] for row in DEMO_USERS]
+    users = {u.username: u for u in db.query(models.User).filter(models.User.username.in_(order)).all()}
+    return [users[name] for name in order if name in users and users[name].active]
+
+
+def _issue(db: Session, user: models.User, action: str) -> schemas.TokenSchema:
     try:
         token, exp = create_token(user.id, user.role)
     except AuthConfigError as err:
         raise HTTPException(status_code=503, detail=str(err))
-    auth.audit(db, user, "LOGIN", "user", user.id)
+    auth.audit(db, user, action, "user", user.id)
     db.commit()
     return schemas.TokenSchema(
         accessToken=token,
         expiresAt=datetime.fromtimestamp(exp, timezone.utc).isoformat(),
         user=user_schema(user),
     )
+
+
+@router.get("/auth/accounts", response_model=list[schemas.UserSchema])
+def picker_accounts(db: Session = Depends(get_db)):
+    """The role accounts shown on the sign-in screen (empty when the picker is off)."""
+    return [user_schema(u) for u in _picker_accounts(db)] if role_picker_enabled() else []
+
+
+@router.post("/auth/select", response_model=schemas.TokenSchema)
+def select_account(payload: schemas.SelectAccountSchema, db: Session = Depends(get_db)):
+    """Sign in by clicking a role account (demo mode, no password)."""
+    if not role_picker_enabled():
+        raise HTTPException(status_code=403, detail="Role sign-in is turned off; use a password")
+    user = next((u for u in _picker_accounts(db) if u.username == payload.username), None)
+    if user is None:
+        raise HTTPException(status_code=404, detail="No such role account")
+    return _issue(db, user, "LOGIN_ROLE")
 
 
 @router.get("/auth/me", response_model=schemas.UserSchema)

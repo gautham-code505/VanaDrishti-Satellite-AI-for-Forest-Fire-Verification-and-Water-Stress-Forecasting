@@ -74,10 +74,16 @@ GeoJSON FeatureCollection; each Feature is a 1 km square Polygon with properties
 
 ## Auth, roles and field reports (backend; the frontend must follow this)
 
-Every endpoint except `GET /health` and `POST /api/auth/login` needs `Authorization: Bearer <accessToken>`.
+Every endpoint except `GET /health`, `GET /api/auth/accounts`, `POST /api/auth/select` and `POST /api/auth/login` needs `Authorization: Bearer <accessToken>`.
 No token or an expired one → **401**; a role that may not do the action, or data outside the user's area → **403**.
 
-### Login
+### Sign in by choosing a role (current demo mode, no password)
+- `GET /api/auth/accounts` (no token) → `User[]`: the 6 role accounts below, in display order
+- `POST /api/auth/select` `{ "username": "rfo.masinagudi" }` → same body as login (`accessToken`, `user`, ...)
+- Only the role accounts can be chosen. `ROLE_PICKER=0` on the server turns this off (list empty, select → 403);
+  password login below keeps working either way.
+
+### Login with a password (for later, real accounts)
 - `POST /api/auth/login` `{ "username": "...", "password": "..." }` →
   `{ "accessToken": "...", "tokenType": "bearer", "expiresAt": "ISO time", "user": User }` (tokens last 12 h)
 - `GET /api/auth/me` → `User`
@@ -114,10 +120,10 @@ ML endpoints are limited to the user's reserve (asking for another reserve → 4
 
 ### Audit log (FIELD_DIRECTOR: own reserve; ANALYST: all)
 - `GET /api/audit?limit=100` → `[{ "id", "at", "username", "role", "action", "targetType", "targetId", "reserve", "detail" }]`, newest first
-- Actions logged: `LOGIN`, `INCIDENT_CREATE`, `INCIDENT_EVALUATE`, `DISPATCH`, `RESOLVE`, `PATROL_CREATE`, `PATROL_UPDATE`,
+- Actions logged: `LOGIN`, `LOGIN_ROLE`, `INCIDENT_CREATE`, `INCIDENT_EVALUATE`, `DISPATCH`, `RESOLVE`, `PATROL_CREATE`, `PATROL_UPDATE`,
   `PATROL_DELETE`, `BEAT_CREATE`, `BEAT_UPDATE`, `BEAT_DELETE`, `ASSIGNMENT_CHANGE`, `FIELD_REPORT`, `USER_CREATE`, `USER_UPDATE`
 
-### Demo accounts (created at startup only when `DEMO_PASSWORD` is set; all share that password)
+### Role accounts (always created at startup; a password works only if `DEMO_PASSWORD` is set, shared by all six)
 | Username | Role | Area |
 |---|---|---|
 | `director.mudumalai` | FIELD_DIRECTOR | Mudumalai |

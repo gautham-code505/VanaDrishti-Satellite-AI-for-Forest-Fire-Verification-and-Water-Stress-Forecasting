@@ -23,12 +23,16 @@ class AuthConfigError(RuntimeError):
 
 
 def auth_secret() -> bytes:
-    """AUTH_SECRET signs tokens. Required on Vercel; a fixed dev secret is used locally."""
+    """AUTH_SECRET signs tokens. Without it a deployment derives one from its (secret) DATABASE_URL,
+    so no extra setup is needed; a fixed dev secret is used locally."""
     secret = os.environ.get("AUTH_SECRET")
     if secret:
         return secret.encode()
     if os.environ.get("VERCEL"):
-        raise AuthConfigError("AUTH_SECRET is not set on this deployment")
+        db_url = os.environ.get("DATABASE_URL", "")
+        if not db_url.startswith(("postgres://", "postgresql")):
+            raise AuthConfigError("Set AUTH_SECRET (or a Postgres DATABASE_URL) on this deployment")
+        return hmac.new(b"vanadrishti-auth-secret", db_url.encode(), hashlib.sha256).digest()
     logger.warning("AUTH_SECRET not set; using the local development secret")
     return _DEV_SECRET.encode()
 
