@@ -55,6 +55,10 @@ python -m fire_verifier.train                                    # leave-one-res
 
 # Tables, figures and 95% bootstrap intervals -> ml/outputs/paper/
 python -m evaluation.make_paper_results
+
+# Team hand check (blind): 30 water cells, 50 fire alerts -> outputs/hand_check/ (not committed)
+python -m evaluation.hand_check make
+python -m evaluation.hand_check score outputs/hand_check/answers/*.csv
 pytest .
 ```
 
