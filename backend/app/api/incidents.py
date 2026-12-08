@@ -6,6 +6,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from backend.app.core import auth
 from backend.app.core.database import get_db
 from backend.app.models import models
 from backend.app.schemas import schemas
@@ -15,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api")
 ai_engine = DecisionIntelligenceEngine()
-_daily_summary_cache: dict[str, str] = {}
+_daily_summary_cache: dict[tuple, str] = {}  # (day, reserve, range) -> recommendation
 _daily_summary_cache_lock = Lock()
 
 # Helpers to serialize/deserialize location, weather, and aiRisk fields from DB models
@@ -71,11 +72,11 @@ def _risk_level(score: int) -> str:
 
 
 @router.get("/daily-brief", response_model=schemas.DailyBriefSchema)
-def get_daily_brief(db: Session = Depends(get_db)):
+def get_daily_brief(db: Session = Depends(get_db), user: models.User = Depends(auth.get_current_user)):
     """Aggregate today's operational picture and cache its AI recommendation by day."""
     now = datetime.now(timezone.utc)
     date_key = now.date().isoformat()
-    incidents = db.query(models.Incident).all()
+    incidents = auth.visible(user, db.query(models.Incident).all())
     active_incidents = [incident for incident in incidents if incident.status not in {"CONTAINED", "RESOLVED"}]
     units = db.query(models.DispatchUnit).all()
 
@@ -119,11 +120,12 @@ def get_daily_brief(db: Session = Depends(get_db)):
         "pending_tasks": pending_tasks,
     }
     with _daily_summary_cache_lock:
-        recommendation = _daily_summary_cache.get(date_key)
+        cache_key = (date_key, user.reserve, user.rangeName)
+        recommendation = _daily_summary_cache.get(cache_key)
         summary_cached = recommendation is not None
         if recommendation is None:
             recommendation = ai_engine.generate_daily_brief_recommendation(brief_context)
-            _daily_summary_cache[date_key] = recommendation
+            _daily_summary_cache[cache_key] = recommendation
 
     return schemas.DailyBriefSchema(
         date=date_key,
@@ -141,29 +143,32 @@ def get_daily_brief(db: Session = Depends(get_db)):
     )
 
 @router.get("/incidents", response_model=List[schemas.IncidentSchema])
-def get_incidents(db: Session = Depends(get_db)):
+def get_incidents(db: Session = Depends(get_db), user: models.User = Depends(auth.get_current_user)):
     """
     Fetches all incidents from database.
     """
-    db_incidents = db.query(models.Incident).all()
+    db_incidents = auth.visible(user, db.query(models.Incident).all())
     return [map_incident_to_schema(inc) for inc in db_incidents]
 
 @router.get("/incidents/{incident_id}", response_model=schemas.IncidentSchema)
-def get_incident(incident_id: str, db: Session = Depends(get_db)):
+def get_incident(incident_id: str, db: Session = Depends(get_db), user: models.User = Depends(auth.get_current_user)):
     """
     Fetches detailed metadata of a specific incident.
     """
     inc = db.query(models.Incident).filter(models.Incident.id == incident_id).first()
     if not inc:
         raise HTTPException(status_code=404, detail="Incident not found")
+    auth.require_sector(user, inc.sector)
     return map_incident_to_schema(inc)
 
 @router.post("/incidents", response_model=schemas.IncidentSchema, status_code=201)
-def create_incident(payload: schemas.IncidentCreateSchema, db: Session = Depends(get_db)):
+def create_incident(payload: schemas.IncidentCreateSchema, db: Session = Depends(get_db),
+                    user: models.User = Depends(auth.require_roles(*auth.REPORTERS))):
     """
     Creates a new incident, runs Rule Engine and AI Risk Scoring immediately on context inputs,
     and persists the records.
     """
+    auth.require_sector(user, payload.location.sector)
     # Generate unique ID
     timestamp_str = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
     inc_id = f"INC-2026-{timestamp_str[:4]}{timestamp_str[-4:]}"
@@ -226,19 +231,21 @@ def create_incident(payload: schemas.IncidentCreateSchema, db: Session = Depends
     )
     
     db.add(db_inc)
+    auth.audit(db, user, "INCIDENT_CREATE", "incident", inc_id, auth.parse_sector(db_inc.sector)[0], db_inc.codeName)
     db.commit()
     db.refresh(db_inc)
-    
+
     return map_incident_to_schema(db_inc)
 
 @router.post("/incidents/{incident_id}/evaluate", response_model=schemas.IncidentSchema)
-def evaluate_incident(incident_id: str, db: Session = Depends(get_db)):
+def evaluate_incident(incident_id: str, db: Session = Depends(get_db), user: models.User = Depends(auth.require_roles(*auth.OPS))):
     """
     Triggers/re-runs the AI risk scoring and explanation pipeline for an existing incident.
     """
     db_inc = db.query(models.Incident).filter(models.Incident.id == incident_id).first()
     if not db_inc:
         raise HTTPException(status_code=404, detail="Incident not found")
+    auth.require_sector(user, db_inc.sector)
         
     incident_dict = {
         "id": db_inc.id,
@@ -246,6 +253,7 @@ def evaluate_incident(incident_id: str, db: Session = Depends(get_db)):
         "title": db_inc.title,
         "severity": db_inc.severity,
         "status": db_inc.status,
+        "timestamp": db_inc.timestamp,  # lets the confidence engine match alerts by date
         "affectedAreaHectares": db_inc.affectedAreaHectares,
         "location": {
             "lat": db_inc.lat,
@@ -272,19 +280,33 @@ def evaluate_incident(incident_id: str, db: Session = Depends(get_db)):
         db_inc.confidenceScore = ai_risk["confidenceScore"]
         db_inc.primaryFactor = ai_risk["primaryFactor"]
         db_inc.spreadVector = ai_risk["spreadVector"]
-        db_inc.recommendedAction = ai_risk["recommendedAction"]
-        db_inc.aiExplanation = ai_risk["aiExplanation"]
-        
+        # Without an LLM the explainer returns generic text: keep the incident's own
+        # explanation and action then, and refresh only the scores.
+        explained = (eval_result.get("fullExplainability") or {}).get("source") != "fallback"
+        if explained or not db_inc.aiExplanation:
+            db_inc.recommendedAction = ai_risk["recommendedAction"]
+            db_inc.aiExplanation = ai_risk["aiExplanation"]
+        auth.audit(db, user, "INCIDENT_EVALUATE", "incident", db_inc.id, auth.parse_sector(db_inc.sector)[0],
+                   f"risk {db_inc.riskScorePercent}, confidence {db_inc.confidenceScore}")
+
         db.commit()
         db.refresh(db_inc)
     except Exception as e:
         logger.error(f"Force evaluation failed: {e}")
         raise HTTPException(status_code=500, detail=f"AI Engine evaluation failed: {str(e)}")
-        
-    return map_incident_to_schema(db_inc)
+
+    result = map_incident_to_schema(db_inc)
+    details = eval_result.get("confidenceDetails") or {}
+    if result.aiRisk is not None:
+        result.aiRisk.confidenceMethod = details.get("method")
+        result.aiRisk.confidenceInterval = details.get("interval")
+        result.aiRisk.confidenceLabel = details.get("label")
+        result.aiRisk.matchedAlertId = details.get("alert_id")
+    return result
 
 @router.post("/incidents/{incident_id}/dispatch", response_model=schemas.IncidentSchema)
-def dispatch_unit(incident_id: str, payload: schemas.DispatchConfirmSchema, db: Session = Depends(get_db)):
+def dispatch_unit(incident_id: str, payload: schemas.DispatchConfirmSchema, db: Session = Depends(get_db),
+                  user: models.User = Depends(auth.require_roles(*auth.OPS))):
     """
     Executes unit dispatching. Officer reviews AI recommendation and clicks confirm.
     Sets incident status to DISPATCHED.
@@ -292,30 +314,42 @@ def dispatch_unit(incident_id: str, payload: schemas.DispatchConfirmSchema, db: 
     db_inc = db.query(models.Incident).filter(models.Incident.id == incident_id).first()
     if not db_inc:
         raise HTTPException(status_code=404, detail="Incident not found")
+    auth.require_sector(user, db_inc.sector)
         
     db_unit = db.query(models.DispatchUnit).filter(models.DispatchUnit.id == payload.unitId).first()
     if not db_unit:
         raise HTTPException(status_code=404, detail="Dispatch unit not found")
+    if db_unit.type == "AERIAL_TANKER" and user.role != auth.FIELD_DIRECTOR:
+        raise HTTPException(status_code=403, detail="Aerial dispatch needs the Field Director")
         
-    # Update unit status
+    previous_id = db_unit.assignedIncidentId
+    if db_unit.status in {"DEPLOYED", "EN_ROUTE"} and previous_id and previous_id != incident_id:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{db_unit.id} is already deployed to {previous_id}; resolve that incident first.",
+        )
+    if db_inc.status in {"CONTAINED", "RESOLVED"}:
+        raise HTTPException(status_code=409, detail=f"Incident {incident_id} is already {db_inc.status.lower()}.")
+
     db_unit.status = "DEPLOYED"
     db_unit.assignedIncidentId = incident_id
-    
-    # Update incident status
     db_inc.status = "DISPATCHED"
-    
-    # Recalculate dispatched count
+
+    # Recount units on this incident (and on the one the unit left, if any).
     db.flush()
-    dispatched_count = db.query(models.DispatchUnit).filter(models.DispatchUnit.assignedIncidentId == incident_id).count()
-    db_inc.dispatchedUnitsCount = dispatched_count
-    
+    for inc in {db_inc, db.get(models.Incident, previous_id) if previous_id else None} - {None}:
+        inc.dispatchedUnitsCount = db.query(models.DispatchUnit).filter(models.DispatchUnit.assignedIncidentId == inc.id).count()
+    auth.audit(db, user, "DISPATCH", "incident", incident_id, auth.parse_sector(db_inc.sector)[0],
+               f"{db_unit.id} ({db_unit.type})" + (f"; note: {payload.notes}" if payload.notes else ""))
+
     db.commit()
     db.refresh(db_inc)
     
     return map_incident_to_schema(db_inc)
 
 @router.post("/incidents/{incident_id}/resolve", response_model=schemas.AIReportSchema)
-def resolve_incident(incident_id: str, outcome: Optional[str] = "CONTAINED", db: Session = Depends(get_db)):
+def resolve_incident(incident_id: str, outcome: Optional[str] = "CONTAINED", db: Session = Depends(get_db),
+                     user: models.User = Depends(auth.require_roles(*auth.OPS))):
     """
     Resolves/contains an active incident, releasing dispatched units,
     and triggers the AI Report Generator module to compile the post-mortem logs.
@@ -323,6 +357,9 @@ def resolve_incident(incident_id: str, outcome: Optional[str] = "CONTAINED", db:
     db_inc = db.query(models.Incident).filter(models.Incident.id == incident_id).first()
     if not db_inc:
         raise HTTPException(status_code=404, detail="Incident not found")
+    auth.require_sector(user, db_inc.sector)
+    if outcome not in {"CONTAINED", "RESOLVED"}:
+        raise HTTPException(status_code=422, detail="outcome must be CONTAINED or RESOLVED")
         
     # Query dispatched units to log details before release
     units = db.query(models.DispatchUnit).filter(models.DispatchUnit.assignedIncidentId == incident_id).all()
@@ -412,6 +449,7 @@ def resolve_incident(incident_id: str, outcome: Optional[str] = "CONTAINED", db:
     )
     
     db.add(db_report)
+    auth.audit(db, user, "RESOLVE", "incident", incident_id, auth.parse_sector(db_inc.sector)[0], outcome)
     db.commit()
     db.refresh(db_report)
     
@@ -432,18 +470,19 @@ def resolve_incident(incident_id: str, outcome: Optional[str] = "CONTAINED", db:
     )
 
 @router.get("/units", response_model=List[schemas.DispatchUnitSchema])
-def get_units(db: Session = Depends(get_db)):
+def get_units(db: Session = Depends(get_db), user: models.User = Depends(auth.get_current_user)):
     """
     Lists all resource units.
     """
     return db.query(models.DispatchUnit).all()
 
 @router.get("/reports", response_model=List[schemas.AIReportSchema])
-def get_reports(db: Session = Depends(get_db)):
+def get_reports(db: Session = Depends(get_db), user: models.User = Depends(auth.get_current_user)):
     """
     Lists all post-incident summaries.
     """
-    reports = db.query(models.AIReport).all()
+    sectors = {i.id: i.sector for i in db.query(models.Incident).all()}
+    reports = [r for r in db.query(models.AIReport).all() if auth.sees_sector(user, sectors.get(r.incidentId))]
     results = []
     for r in reports:
         try:

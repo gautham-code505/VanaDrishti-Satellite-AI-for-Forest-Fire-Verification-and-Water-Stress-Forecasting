@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Literal
 
 # 1. Coordinate / Location telemetry schemas
 class LocationCoordinatesSchema(BaseModel):
@@ -28,6 +28,11 @@ class AIRiskAnalysisSchema(BaseModel):
     spreadVector: str
     recommendedAction: str
     aiExplanation: str
+    # Filled only by POST /api/incidents/{id}/evaluate (not stored in the database).
+    confidenceMethod: Optional[str] = None  # "conformal" | "data_completeness"
+    confidenceInterval: Optional[List[float]] = None  # [ci_low, ci_high], conformal only
+    confidenceLabel: Optional[str] = None  # verified | uncertain | likely_false, conformal only
+    matchedAlertId: Optional[str] = None  # verified FIRMS alert id, conformal only
 
     model_config = {"from_attributes": True}
 
@@ -183,3 +188,88 @@ class PatrolRecommendationSchema(BaseModel):
     recommendation: str
     priorityBeatId: Optional[str] = None
     generatedAt: str
+
+
+# Auth, users, field reports, audit (ml/CONTRACT.md, "Auth, roles and field reports")
+Role = Literal["FIELD_DIRECTOR", "RANGE_OFFICER", "FIELD_STAFF", "ANALYST", "VIEWER"]
+
+
+class UserSchema(BaseModel):
+    id: str
+    username: str
+    displayName: str
+    role: str
+    reserve: Optional[str] = None
+    rangeName: Optional[str] = None
+    beatId: Optional[str] = None
+    active: bool
+
+    model_config = {"from_attributes": True}
+
+
+class LoginSchema(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class SelectAccountSchema(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+
+
+class TokenSchema(BaseModel):
+    accessToken: str
+    tokenType: str = "bearer"
+    expiresAt: str
+    user: UserSchema
+
+
+class UserCreateSchema(BaseModel):
+    username: str = Field(min_length=3, max_length=64, pattern=r"^[a-z0-9._-]+$")
+    displayName: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=10, max_length=256)
+    role: Literal["RANGE_OFFICER", "FIELD_STAFF", "VIEWER"]
+    rangeName: Optional[str] = Field(None, max_length=100)
+    beatId: Optional[str] = Field(None, max_length=64)
+
+
+class UserUpdateSchema(BaseModel):
+    active: Optional[bool] = None
+    displayName: Optional[str] = Field(None, min_length=1, max_length=100)
+
+
+class FieldReportCreateSchema(BaseModel):
+    kind: Literal["FIRE", "WATER"]
+    alertId: Optional[str] = Field(None, max_length=64)
+    incidentId: Optional[str] = Field(None, max_length=64)
+    cellId: Optional[str] = Field(None, max_length=32)
+    verdict: Literal["FIRE", "NO_FIRE", "CANNOT_REACH", "OK", "LOW", "DRY"]
+    note: str = Field("", max_length=500)
+
+
+class FieldReportSchema(BaseModel):
+    id: str
+    kind: str
+    alertId: Optional[str] = None
+    incidentId: Optional[str] = None
+    cellId: Optional[str] = None
+    verdict: str
+    note: str = ""
+    reserve: Optional[str] = None
+    username: str
+    createdAt: str
+
+    model_config = {"from_attributes": True}
+
+
+class AuditEntrySchema(BaseModel):
+    id: int
+    at: str
+    username: str
+    role: str
+    action: str
+    targetType: Optional[str] = None
+    targetId: Optional[str] = None
+    reserve: Optional[str] = None
+    detail: str = ""
+
+    model_config = {"from_attributes": True}

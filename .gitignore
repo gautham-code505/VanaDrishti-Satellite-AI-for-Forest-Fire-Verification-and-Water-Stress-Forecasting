@@ -156,6 +156,8 @@ ml/outputs/*
 !ml/outputs/mock_*.json
 !ml/outputs/mock_*.geojson
 !ml/outputs/water_audit_week1.csv
+!ml/outputs/paper/
+!ml/outputs/paper/**
 *.tif
 *.zarr/
 *.nc
@@ -163,3 +165,5 @@ __pycache__/
 .pytest_cache/
 !.env.example
 ml/data/
+.vercel
+.env.local

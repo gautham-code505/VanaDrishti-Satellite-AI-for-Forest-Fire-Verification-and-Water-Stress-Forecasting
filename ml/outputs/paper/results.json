@@ -1,0 +1,358 @@
+{
+ "settings": {
+  "n_boot": 1000,
+  "seed": 42,
+  "interval": "95% percentile, block bootstrap"
+ },
+ "water_leave_one_year_out": {
+  "model:mae_days": {
+   "estimate": 30.1901,
+   "ci_low": 27.5875,
+   "ci_high": 32.9094,
+   "n_boot": 1000
+  },
+  "model:c_index": {
+   "estimate": 0.743,
+   "ci_low": 0.7186,
+   "ci_high": 0.7677,
+   "n_boot": 1000
+  },
+  "model:precision_at_10": {
+   "estimate": 0.5429,
+   "ci_low": 0.4714,
+   "ci_high": 0.581,
+   "n_boot": 1000
+  },
+  "climatology:mae_days": {
+   "estimate": 32.1008,
+   "ci_low": 29.1015,
+   "ci_high": 35.3079,
+   "n_boot": 1000
+  },
+  "climatology:c_index": {
+   "estimate": 0.7076,
+   "ci_low": 0.6752,
+   "ci_high": 0.7387,
+   "n_boot": 1000
+  },
+  "climatology:precision_at_10": {
+   "estimate": 0.4143,
+   "ci_low": 0.3762,
+   "ci_high": 0.4857,
+   "n_boot": 1000
+  },
+  "persistence:mae_days": {
+   "estimate": 32.1226,
+   "ci_low": 30.2994,
+   "ci_high": 33.9637,
+   "n_boot": 1000
+  },
+  "persistence:c_index": {
+   "estimate": 0.6893,
+   "ci_low": 0.6688,
+   "ci_high": 0.7109,
+   "n_boot": 1000
+  },
+  "persistence:precision_at_10": {
+   "estimate": 0.4024,
+   "ci_low": 0.3523,
+   "ci_high": 0.4477,
+   "n_boot": 1000
+  },
+  "water_balance:mae_days": {
+   "estimate": 82.8044,
+   "ci_low": 62.0989,
+   "ci_high": 124.0689,
+   "n_boot": 1000
+  },
+  "water_balance:c_index": {
+   "estimate": 0.6089,
+   "ci_low": 0.5938,
+   "ci_high": 0.6254,
+   "n_boot": 1000
+  },
+  "water_balance:precision_at_10": {
+   "estimate": 0.3857,
+   "ci_low": 0.3238,
+   "ci_high": 0.4143,
+   "n_boot": 1000
+  },
+  "model:interval_coverage_90": {
+   "estimate": 0.9451,
+   "ci_low": 0.937,
+   "ci_high": 0.953,
+   "n_boot": 1000
+  },
+  "model:interval_width_days": {
+   "estimate": 49.7347,
+   "ci_low": 46.6156,
+   "ci_high": 52.9772,
+   "n_boot": 1000
+  },
+  "diff:climatology:mae_days": {
+   "estimate": 1.9107,
+   "ci_low": -0.1558,
+   "ci_high": 3.9758,
+   "n_boot": 1000,
+   "model_better_share": 0.967
+  },
+  "diff:climatology:c_index": {
+   "estimate": 0.0354,
+   "ci_low": 0.0142,
+   "ci_high": 0.0595,
+   "n_boot": 1000,
+   "model_better_share": 1.0
+  },
+  "diff:climatology:precision_at_10": {
+   "estimate": 0.1286,
+   "ci_low": 0.0381,
+   "ci_high": 0.1476,
+   "n_boot": 1000,
+   "model_better_share": 1.0
+  },
+  "diff:persistence:mae_days": {
+   "estimate": 1.9325,
+   "ci_low": -0.9578,
+   "ci_high": 4.4259,
+   "n_boot": 1000,
+   "model_better_share": 0.914
+  },
+  "diff:persistence:c_index": {
+   "estimate": 0.0537,
+   "ci_low": 0.0315,
+   "ci_high": 0.0772,
+   "n_boot": 1000,
+   "model_better_share": 1.0
+  },
+  "diff:persistence:precision_at_10": {
+   "estimate": 0.1405,
+   "ci_low": 0.0666,
+   "ci_high": 0.1857,
+   "n_boot": 1000,
+   "model_better_share": 1.0
+  },
+  "diff:water_balance:mae_days": {
+   "estimate": 52.6143,
+   "ci_low": 31.3891,
+   "ci_high": 93.6394,
+   "n_boot": 1000,
+   "model_better_share": 1.0
+  },
+  "diff:water_balance:c_index": {
+   "estimate": 0.1341,
+   "ci_low": 0.1086,
+   "ci_high": 0.1598,
+   "n_boot": 1000,
+   "model_better_share": 1.0
+  },
+  "diff:water_balance:precision_at_10": {
+   "estimate": 0.1571,
+   "ci_low": 0.0976,
+   "ci_high": 0.2143,
+   "n_boot": 1000,
+   "model_better_share": 1.0
+  },
+  "_blocks": {
+   "key": "cell",
+   "n_blocks": 238,
+   "n_rows": 4717,
+   "seed": 42
+  }
+ },
+ "water_counts": {
+  "n_samples": 4717,
+  "n_cells": 238,
+  "n_events": 1429,
+  "years": [
+   2019,
+   2020,
+   2021,
+   2022,
+   2023,
+   2024,
+   2025
+  ]
+ },
+ "water_forward": {
+  "n_samples": 2680,
+  "n_cells": 202,
+  "n_events": 712,
+  "test_years": [
+   2022,
+   2023,
+   2024,
+   2025
+  ],
+  "model": {
+   "mae_days": 30.48,
+   "c_index": 0.7571,
+   "precision_at_10": 0.4958
+  },
+  "climatology": {
+   "mae_days": 32.26,
+   "c_index": 0.741,
+   "precision_at_10": 0.4167
+  },
+  "persistence": {
+   "mae_days": 33.81,
+   "c_index": 0.6923,
+   "precision_at_10": 0.3708
+  },
+  "water_balance": {
+   "mae_days": 58.18,
+   "c_index": 0.6263,
+   "precision_at_10": 0.3667
+  },
+  "model_interval_coverage_90": 0.953,
+  "model_interval_mean_width_days": 56.6
+ },
+ "water_jrc": {
+  "n_cell_years": 382,
+  "sentinel_vs_jrc_dry_agreement": 0.6571,
+  "jrc_dry_share": 0.7539,
+  "model_vs_jrc_month_concordance": 0.7189
+ },
+ "fire_leave_one_reserve_out": {
+  "model:roc_auc": {
+   "estimate": 0.6763,
+   "ci_low": 0.6184,
+   "ci_high": 0.7456,
+   "n_boot": 1000
+  },
+  "model:pr_auc": {
+   "estimate": 0.9476,
+   "ci_low": 0.9244,
+   "ci_high": 0.9706,
+   "n_boot": 1000
+  },
+  "model:brier": {
+   "estimate": 0.0742,
+   "ci_low": 0.0592,
+   "ci_high": 0.0953,
+   "n_boot": 1000
+  },
+  "rule_engine:roc_auc": {
+   "estimate": 0.5115,
+   "ci_low": 0.4335,
+   "ci_high": 0.6362,
+   "n_boot": 1000
+  },
+  "rule_engine:pr_auc": {
+   "estimate": 0.915,
+   "ci_low": 0.8799,
+   "ci_high": 0.9517,
+   "n_boot": 1000
+  },
+  "rule_engine:brier": {
+   "estimate": 0.6531,
+   "ci_low": 0.5857,
+   "ci_high": 0.7296,
+   "n_boot": 1000
+  },
+  "firms_confidence:roc_auc": {
+   "estimate": 0.5246,
+   "ci_low": 0.4971,
+   "ci_high": 0.5588,
+   "n_boot": 1000
+  },
+  "firms_confidence:pr_auc": {
+   "estimate": 0.9216,
+   "ci_low": 0.8982,
+   "ci_high": 0.9394,
+   "n_boot": 1000
+  },
+  "firms_confidence:brier": {
+   "estimate": 0.3018,
+   "ci_low": 0.2807,
+   "ci_high": 0.3235,
+   "n_boot": 1000
+  },
+  "base_rate": {
+   "estimate": 0.9175,
+   "ci_low": 0.8922,
+   "ci_high": 0.937,
+   "n_boot": 1000
+  },
+  "diff:rule_engine:roc_auc": {
+   "estimate": 0.1648,
+   "ci_low": 0.0407,
+   "ci_high": 0.2458,
+   "n_boot": 1000,
+   "model_better_share": 0.992
+  },
+  "diff:rule_engine:pr_auc": {
+   "estimate": 0.0326,
+   "ci_low": 0.0072,
+   "ci_high": 0.0522,
+   "n_boot": 1000,
+   "model_better_share": 0.995
+  },
+  "diff:rule_engine:brier": {
+   "estimate": 0.5789,
+   "ci_low": 0.5007,
+   "ci_high": 0.6633,
+   "n_boot": 1000,
+   "model_better_share": 1.0
+  },
+  "diff:firms_confidence:roc_auc": {
+   "estimate": 0.1517,
+   "ci_low": 0.0839,
+   "ci_high": 0.2228,
+   "n_boot": 1000,
+   "model_better_share": 1.0
+  },
+  "diff:firms_confidence:pr_auc": {
+   "estimate": 0.026,
+   "ci_low": 0.0171,
+   "ci_high": 0.0385,
+   "n_boot": 1000,
+   "model_better_share": 1.0
+  },
+  "diff:firms_confidence:brier": {
+   "estimate": 0.2277,
+   "ci_low": 0.2011,
+   "ci_high": 0.2562,
+   "n_boot": 1000,
+   "model_better_share": 1.0
+  },
+  "_blocks": {
+   "key": "block",
+   "n_blocks": 79,
+   "n_rows": 2436,
+   "seed": 42
+  }
+ },
+ "fire_conformal": {
+  "coverage": 0.9085,
+  "singleton_rate": 0.4097,
+  "coverage_fire": 0.9145,
+  "coverage_no_fire": 0.8408
+ },
+ "fire_label_counts": {
+  "verified": 822,
+  "uncertain": 1572,
+  "likely_false": 302
+ },
+ "fire_per_fold_roc_auc": {
+  "Pooled(Mudumalai+Nagarhole)": {
+   "model": 0.7563,
+   "rule_engine": 0.5929,
+   "firms_confidence": 0.4972
+  },
+  "Sathyamangalam": {
+   "model": 0.6839,
+   "rule_engine": 0.6865,
+   "firms_confidence": 0.4833
+  },
+  "Anamalai": {
+   "model": 0.7636,
+   "rule_engine": 0.5516,
+   "firms_confidence": 0.5195
+  },
+  "Bandipur": {
+   "model": 0.6048,
+   "rule_engine": 0.4863,
+   "firms_confidence": 0.5426
+  }
+ }
+}

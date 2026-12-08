@@ -8,11 +8,21 @@ logger = logging.getLogger(__name__)
 # Base class for SQLAlchemy models
 Base = declarative_base()
 
+
+
+def normalize_url(url: str) -> str:
+    """Use the installed psycopg 3 driver; hosted Postgres (Neon, Vercel) gives postgres://."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 # Retrieve database URL from environment variables
-DATABASE_URL = os.environ.get(
-    "DATABASE_URL", 
+DATABASE_URL = normalize_url(os.environ.get(
+    "DATABASE_URL",
     "postgresql://forestvigil:forestvigil@localhost:5432/forestvigil"
-)
+))
 
 # Resilient connection initialization
 engine = None
@@ -25,7 +35,9 @@ try:
         engine = create_engine(
             DATABASE_URL, 
             pool_pre_ping=True,
-            connect_args={"connect_timeout": 5} # limit timeout to degrade fast
+            # Fail fast; no server-side prepared statements, which break behind
+            # Neon's PgBouncer pooler (transaction mode).
+            connect_args={"connect_timeout": 5, "prepare_threshold": None}
         )
         # Test connection
         with engine.connect() as conn:
@@ -42,7 +54,8 @@ except Exception as pg_err:
 if engine is None:
     # Use SQLite fallback
     # sqlite:///./forestvigil.db
-    sqlite_url = "sqlite:///./forestvigil.db"
+    # DATABASE_URL=sqlite:///... picks the file (serverless hosts can only write to /tmp).
+    sqlite_url = DATABASE_URL if DATABASE_URL.startswith("sqlite") else "sqlite:///./forestvigil.db"
     logger.info(f"Initializing SQLite engine at {sqlite_url}")
     engine = create_engine(
         sqlite_url, 

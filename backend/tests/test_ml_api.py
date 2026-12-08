@@ -6,10 +6,21 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.app.core.auth import get_current_user
 from backend.app.main import app
+from backend.app.models import models
 
 MOCKS = Path(__file__).resolve().parents[2] / "ml" / "outputs"
 client = TestClient(app)
+_ANALYST = models.User(id="USR-TEST-ANALYST", username="test.analyst", displayName="Test", passwordHash="-",
+                       role="ANALYST", reserve=None, rangeName=None, beatId=None, active=1, createdAt="")
+
+
+@pytest.fixture(autouse=True)
+def _signed_in():
+    app.dependency_overrides[get_current_user] = lambda: _ANALYST
+    yield
+    app.dependency_overrides.pop(get_current_user, None)
 
 
 @pytest.fixture
