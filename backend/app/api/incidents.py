@@ -273,9 +273,13 @@ def evaluate_incident(incident_id: str, db: Session = Depends(get_db)):
         db_inc.confidenceScore = ai_risk["confidenceScore"]
         db_inc.primaryFactor = ai_risk["primaryFactor"]
         db_inc.spreadVector = ai_risk["spreadVector"]
-        db_inc.recommendedAction = ai_risk["recommendedAction"]
-        db_inc.aiExplanation = ai_risk["aiExplanation"]
-        
+        # Without an LLM the explainer returns generic text: keep the incident's own
+        # explanation and action then, and refresh only the scores.
+        explained = (eval_result.get("fullExplainability") or {}).get("source") != "fallback"
+        if explained or not db_inc.aiExplanation:
+            db_inc.recommendedAction = ai_risk["recommendedAction"]
+            db_inc.aiExplanation = ai_risk["aiExplanation"]
+
         db.commit()
         db.refresh(db_inc)
     except Exception as e:

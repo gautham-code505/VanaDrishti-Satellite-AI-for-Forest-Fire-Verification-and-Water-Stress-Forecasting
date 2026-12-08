@@ -336,3 +336,21 @@ def test_evaluate_uses_conformal_confidence_for_matching_alert(tmp_path, monkeyp
     assert risk["matchedAlertId"] == "FIRMS_TEST_1"  # date is passed, so the 2024 alert is skipped
     assert risk["confidenceInterval"] == [0.85, 0.96] and risk["confidenceLabel"] == "verified"
     assert risk["confidenceScore"] == 0.91
+
+
+def test_evaluate_keeps_written_explanation_when_llm_unavailable(monkeypatch):
+    from backend.app.api import incidents as api
+
+    real = api.ai_engine.evaluate_incident
+
+    def no_llm(incident):
+        out = real(incident)
+        out["fullExplainability"]["source"] = "fallback"
+        out["aiRisk"]["aiExplanation"] = "generic fallback"
+        return out
+
+    monkeypatch.setattr(api.ai_engine, "evaluate_incident", no_llm)
+    risk = client.post("/api/incidents/INC-2026-TEST/evaluate").json()["aiRisk"]
+    assert risk["aiExplanation"] == "Test baseline evaluation"
+    assert risk["recommendedAction"] == "Audit lines"
+    assert risk["riskScorePercent"] == 63  # scores still refresh

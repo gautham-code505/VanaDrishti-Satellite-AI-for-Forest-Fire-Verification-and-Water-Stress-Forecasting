@@ -52,4 +52,6 @@ def generate_explanation(
             
     # 4. Fallback if Gemini failed or JSON was invalid
     logger.info("Falling back to deterministic rule engine defaults for explainability.")
-    return client.get_fallback_explanation(incident_data, rule_results)
+    fallback = client.get_fallback_explanation(incident_data, rule_results)
+    fallback["source"] = "fallback"  # callers can keep an earlier, richer explanation
+    return fallback
