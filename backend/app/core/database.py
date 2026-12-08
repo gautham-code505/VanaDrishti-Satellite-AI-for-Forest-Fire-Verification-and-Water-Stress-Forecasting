@@ -35,7 +35,9 @@ try:
         engine = create_engine(
             DATABASE_URL, 
             pool_pre_ping=True,
-            connect_args={"connect_timeout": 5} # limit timeout to degrade fast
+            # Fail fast; no server-side prepared statements, which break behind
+            # Neon's PgBouncer pooler (transaction mode).
+            connect_args={"connect_timeout": 5, "prepare_threshold": None}
         )
         # Test connection
         with engine.connect() as conn:
