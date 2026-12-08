@@ -68,7 +68,7 @@ export const ReportsPage: React.FC = () => {
             0.676
           </div>
           <span style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-            Rule engine baseline: 0.512
+            Rule engine baseline: 0.511
           </span>
         </div>
 

@@ -9,9 +9,10 @@ import {
   CheckCircle2,
   RefreshCw,
 } from 'lucide-react';
-import { fetchIncidents, resolveIncident } from '../../services/incidentService';
+import { fetchIncidents, resolveIncident, triggerEvaluateIncident } from '../../services/incidentService';
 import { EmergencyIncident } from '../../types/incident';
 import { formatLat, formatLng } from '../../utils/mlFormatting';
+import { ConfidenceMethodBadge } from '../../components/incidents/ConfidenceMethodBadge';
 
 interface IncidentsPageProps {
   onOpenDispatch: (incident: EmergencyIncident) => void;
@@ -30,6 +31,7 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
   const [selectedIncident, setSelectedIncident] = useState<EmergencyIncident | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [evaluating, setEvaluating] = useState<boolean>(false);
   const [resolving, setResolving] = useState<boolean>(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [nonce, setNonce] = useState<number>(0);
@@ -98,6 +100,20 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
       setActionError(err instanceof Error ? err.message : 'Failed to resolve incident.');
     } finally {
       setResolving(false);
+    }
+  };
+
+  const handleReevaluate = async (incident: EmergencyIncident) => {
+    setEvaluating(true);
+    setActionError(null);
+    try {
+      const updated = await triggerEvaluateIncident(incident.id);
+      setIncidentsList((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      setSelectedIncident(updated);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to re-evaluate incident.');
+    } finally {
+      setEvaluating(false);
     }
   };
 
@@ -347,6 +363,28 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   <button
                     type="button"
+                    disabled={evaluating}
+                    onClick={() => handleReevaluate(selectedIncident)}
+                    style={{
+                      background: 'rgba(6, 182, 212, 0.16)',
+                      color: 'var(--cyan-ai)',
+                      border: '1px solid rgba(6, 182, 212, 0.4)',
+                      padding: '8px 14px',
+                      borderRadius: 'var(--radius-sm)',
+                      fontWeight: 800,
+                      fontSize: '0.78rem',
+                      cursor: evaluating ? 'wait' : 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                    }}
+                  >
+                    <RefreshCw size={14} aria-hidden="true" />
+                    <span>{evaluating ? 'Re-evaluating...' : 'Re-evaluate'}</span>
+                  </button>
+
+                  <button
+                    type="button"
                     disabled={isSelectedClosed}
                     onClick={() => onOpenDispatch(selectedIncident)}
                     style={{
@@ -394,6 +432,8 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
                   </button>
                 </div>
               </div>
+
+              <ConfidenceMethodBadge aiRisk={selectedIncident.aiRisk} />
 
               {actionError && (
                 <div

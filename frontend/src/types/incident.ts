@@ -18,7 +18,10 @@ export interface WeatherTelemetry {
 export interface AIRiskAnalysis {
   riskScorePercent: number;
   confidenceScore: number;
-  confidenceMethod?: string;
+  confidenceMethod?: 'conformal' | 'data_completeness' | string | null;
+  confidenceInterval?: number[] | null;
+  confidenceLabel?: string | null;
+  matchedAlertId?: string | null;
   method?: string;
   primaryFactor: string;
   spreadVector: string;

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { AlertTriangle, X } from 'lucide-react';
 import '../styles/index.css';
 import { Header } from '../components/ui/Header';
 import { Sidebar, TabType } from '../components/ui/Sidebar';
@@ -26,6 +27,7 @@ export const App: React.FC = () => {
   const [showWaterLayer, setShowWaterLayer] = useState<boolean>(true);
   const [highlightedCellId, setHighlightedCellId] = useState<string | null>(null);
   const [headerSelectedAlert, setHeaderSelectedAlert] = useState<VerifiedAlert | null>(null);
+  const [dispatchErrorToast, setDispatchErrorToast] = useState<string | null>(null);
 
   const mlData = useMlData();
 
@@ -57,9 +59,16 @@ export const App: React.FC = () => {
     unitId: string,
     notes: string
   ) => {
-    await confirmUnitDispatch(incidentId, unitId, notes);
-    setIncidentsVersion((v) => v + 1);
-    refreshActiveIncidentsCount();
+    setDispatchErrorToast(null);
+    try {
+      await confirmUnitDispatch(incidentId, unitId, notes);
+      setIncidentsVersion((v) => v + 1);
+      refreshActiveIncidentsCount();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to dispatch unit.';
+      setDispatchErrorToast(msg);
+      throw err;
+    }
   };
 
   const handleIncidentUpdated = useCallback(() => {
@@ -173,6 +182,51 @@ export const App: React.FC = () => {
           onClose={() => setDispatchIncident(null)}
           onConfirmDispatch={handleConfirmDispatch}
         />
+      )}
+
+      {/* Dispatch Error Toast (e.g., 409 Conflict) */}
+      {dispatchErrorToast && (
+        <div
+          role="alert"
+          className="glass-panel"
+          style={{
+            position: 'fixed',
+            bottom: '24px',
+            right: '24px',
+            zIndex: 200,
+            maxWidth: '420px',
+            padding: '14px 16px',
+            background: 'rgba(127, 29, 29, 0.96)',
+            border: '1px solid var(--rose-danger)',
+            color: '#fff',
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: '12px',
+            fontSize: '0.84rem',
+            boxShadow: '0 12px 32px rgba(0, 0, 0, 0.55)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+            <AlertTriangle size={17} color="#fca5a5" aria-hidden="true" style={{ flexShrink: 0, marginTop: '2px' }} />
+            <span>{dispatchErrorToast}</span>
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss error toast"
+            onClick={() => setDispatchErrorToast(null)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#fecaca',
+              cursor: 'pointer',
+              padding: '2px',
+              display: 'inline-flex',
+            }}
+          >
+            <X size={15} aria-hidden="true" />
+          </button>
+        </div>
       )}
     </div>
   );
