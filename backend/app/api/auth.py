@@ -38,8 +38,13 @@ def login(payload: schemas.LoginSchema, db: Session = Depends(get_db)):
 
 
 def role_picker_enabled() -> bool:
-    """Click-to-sign-in as a role account, no password. ROLE_PICKER=0 turns it off (passwords only)."""
+    """Demo mode: the sign-in screen lists the role accounts. ROLE_PICKER=0 turns it off."""
     return os.environ.get("ROLE_PICKER", "1") != "0"
+
+
+def passwordless_enabled() -> bool:
+    """Sign in as a role account with no password; off unless PASSWORDLESS_LOGIN=1."""
+    return role_picker_enabled() and os.environ.get("PASSWORDLESS_LOGIN") == "1"
 
 
 def _picker_accounts(db: Session) -> list[models.User]:
@@ -72,9 +77,9 @@ def picker_accounts(db: Session = Depends(get_db)):
 
 @router.post("/auth/select", response_model=schemas.TokenSchema)
 def select_account(payload: schemas.SelectAccountSchema, db: Session = Depends(get_db)):
-    """Sign in by clicking a role account (demo mode, no password)."""
-    if not role_picker_enabled():
-        raise HTTPException(status_code=403, detail="Role sign-in is turned off; use a password")
+    """Sign in as a role account with no password (only with PASSWORDLESS_LOGIN=1)."""
+    if not passwordless_enabled():
+        raise HTTPException(status_code=403, detail="Sign-in without a password is turned off; use a password")
     user = next((u for u in _picker_accounts(db) if u.username == payload.username), None)
     if user is None:
         raise HTTPException(status_code=404, detail="No such role account")
