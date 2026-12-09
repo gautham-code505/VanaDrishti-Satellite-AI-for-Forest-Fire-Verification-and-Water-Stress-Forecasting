@@ -361,6 +361,17 @@ class VerdictCreateSchema(BaseModel):
     offlineCreatedAt: Optional[str] = None
 
 
+class AssigneeSchema(BaseModel):
+    id: str
+    username: str
+    displayName: str
+    role: str
+    rangeName: Optional[str] = None
+    beatId: Optional[str] = None
+
+    model_config = {"from_attributes": True}
+
+
 class GeoUnitSchema(BaseModel):
     id: str
     kind: Literal["RESERVE", "RANGE", "BEAT"]

@@ -66,6 +66,13 @@ def _open(ev: models.Event) -> None:
         raise HTTPException(status_code=409, detail=f"Event is {ev.state}")
 
 
+def _can_take(actor: models.User, ev: models.Event, who: models.User) -> bool:
+    """Whether `actor` may assign `ev` to `who`: active field staff or an RFO in the event's area."""
+    return (bool(who.active) and who.role in (auth.FIELD_STAFF, auth.RANGE_OFFICER)
+            and who.reserve == ev.reserve and (ev.rangeName is None or who.rangeName == ev.rangeName)
+            and (actor.role != auth.RANGE_OFFICER or who.rangeName == actor.rangeName))
+
+
 # --- Serialisation ----------------------------------------------------------------------------
 
 
@@ -149,6 +156,14 @@ def get_event(event_id: str, user: models.User = Depends(auth.get_current_user),
     return data
 
 
+@router.get("/events/{event_id}/assignees", response_model=list[schemas.AssigneeSchema])
+def assignees(event_id: str, user: models.User = Depends(auth.require_roles(*auth.OPS)),
+              db: Session = Depends(get_db)):
+    ev = _get_visible(db, user, event_id)
+    people = db.query(models.User).filter(models.User.reserve == ev.reserve).order_by(models.User.role, models.User.displayName).all()
+    return [p for p in people if _can_take(user, ev, p)]
+
+
 @router.patch("/events/{event_id}", response_model=schemas.EventSchema)
 def update_event(event_id: str, payload: schemas.EventUpdateSchema,
                  user: models.User = Depends(auth.require_roles(*auth.REPORTERS)), db: Session = Depends(get_db)):
@@ -167,10 +182,7 @@ def update_event(event_id: str, payload: schemas.EventUpdateSchema,
             auth.audit(db, user, "EVENT_ASSIGN", "event", ev.id, ev.reserve, "unassigned")
         else:
             who = db.get(models.User, payload.assigneeId)
-            ok = (who is not None and who.active and who.role in (auth.FIELD_STAFF, auth.RANGE_OFFICER)
-                  and who.reserve == ev.reserve and (ev.rangeName is None or who.rangeName == ev.rangeName)
-                  and (user.role != auth.RANGE_OFFICER or who.rangeName == user.rangeName))
-            if not ok:
+            if who is None or not _can_take(user, ev, who):
                 raise HTTPException(status_code=422, detail="Assignee must be active field staff or an RFO in this area")
             ev.assigneeId, ev.state = who.id, "ASSIGNED"
             auth.audit(db, user, "EVENT_ASSIGN", "event", ev.id, ev.reserve, f"to {who.username}")

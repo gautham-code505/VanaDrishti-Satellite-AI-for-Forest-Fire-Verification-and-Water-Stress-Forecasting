@@ -192,6 +192,8 @@ caller's area; Analyst and Viewer see all reserves read-only.
   - `{ "assigneeId": "USR-GUARD-MASINAGUDI" }` → state `ASSIGNED` (the assignee must be field staff or an RFO in the area);
     `{ "assigneeId": null }` → back to `NEW`
   - `{ "priority": "P1", "priorityReason": "Near village" }` → manual override (reason required, ≤ 200 chars)
+- `GET /api/events/{id}/assignees` (RANGE_OFFICER, FIELD_DIRECTOR) → `[{ "id", "username", "displayName", "role", "rangeName", "beatId" }]`:
+  exactly the people the PATCH below accepts as `assigneeId` (active field staff or RFOs in the event's area; an RFO only sees their own range)
 - `PATCH /api/events/{id}` `{ "state": "VERIFYING" }` (FIELD_STAFF on their events, RFO, FD): "on my way"
 - `POST /api/events/{id}/verdicts` (FIELD_STAFF on their events, RFO, FD)
   `{ "verdict": "FIRE", "note": "", "clientId": "uuid from the phone", "offlineCreatedAt": "ISO time or null" }` → `Verdict` (201)
