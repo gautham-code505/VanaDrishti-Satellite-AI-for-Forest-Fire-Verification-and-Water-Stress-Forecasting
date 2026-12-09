@@ -7,6 +7,13 @@ import pytest
 
 from evaluation import hand_check as H
 
+# The dry-run sheets read the pipeline's *_dryrun outputs, which are made locally and not committed.
+needs_dryrun = pytest.mark.skipif(
+    not all((H.OUT / n).exists() for n in ("water_oof_predictions_dryrun.csv", "water_cells_jrc_dryrun.csv",
+                                           "fire_dataset_dryrun.csv", "alerts_verified_dryrun.json",
+                                           "fire_oof_predictions_dryrun.csv")),
+    reason="run the pipeline dry run first (outputs are not in git)")
+
 
 def test_jrc_dry_rule_matches_training_definition():
     assert H.jrc_dry({1: (1000, 1.0), 3: (900, 1.0), 4: (400, 1.0)}) is True
@@ -116,6 +123,7 @@ def test_score_end_to_end(tmp_path):
     assert r["water"]["fleiss_kappa"] is not None
 
 
+@needs_dryrun
 def test_dry_run_make_writes_sheets(tmp_path, monkeypatch):
     out = tmp_path / "hc"
     info = H.make(out, dry_run=True)
@@ -125,6 +133,7 @@ def test_dry_run_make_writes_sheets(tmp_path, monkeypatch):
     assert not re.search(r"\b1[01]\.\d{3,}", html)  # no lat-like numbers
 
 
+@needs_dryrun
 def test_form_export_keeps_blind_order_and_builds_script(tmp_path):
     out = tmp_path / "hc"
     H.make(out, dry_run=True)
