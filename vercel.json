@@ -6,14 +6,29 @@
   "outputDirectory": "frontend/dist",
   "functions": {
     "api/index.py": {
-      "includeFiles": "{backend/**,ai/**,ml/outputs/alerts_verified.json,ml/outputs/water_grid.geojson,ml/outputs/tanker_list.json,ml/outputs/mock_*}",
+      "includeFiles": "{backend/**,ai/**,ml/outputs/alerts_verified.json,ml/outputs/water_grid.geojson,ml/outputs/tanker_list.json,ml/outputs/mock_*,ml/common/reserve_boundaries.geojson}",
       "excludeFiles": "{**/tests/**,**/__pycache__/**,frontend/**,ml/data/**,ml/notebooks/**}",
       "maxDuration": 30
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index" },
-    { "source": "/health", "destination": "/api/index" },
-    { "source": "/((?!assets/).*)", "destination": "/index.html" }
-  ]
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/health",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/((?!assets/).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "ml": false,
+      "ui": false
+    }
+  }
 }

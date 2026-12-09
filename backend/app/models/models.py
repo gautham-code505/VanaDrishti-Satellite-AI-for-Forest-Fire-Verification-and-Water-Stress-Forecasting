@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Float, ForeignKey, Text
+from sqlalchemy import Column, String, Integer, Float, ForeignKey, Text, JSON, Index, UniqueConstraint
 from sqlalchemy.orm import relationship
 from backend.app.core.database import Base
 
@@ -179,3 +179,100 @@ class FieldReport(Base):
     userId = Column(String, nullable=False)
     username = Column(String, nullable=False)
     createdAt = Column(String, nullable=False)
+
+
+# --- Forest OS core (ml/CONTRACT.md, "Events") -------------------------------------------------
+
+
+class GeoUnit(Base):
+    """Reserve / range / beat. Reserves have an outline; ranges and beats get one when boundaries arrive."""
+    __tablename__ = "geo_units"
+
+    id = Column(String, primary_key=True)  # RES-MUDUMALAI, RNG-MUDUMALAI-MASINAGUDI-RANGE, BEAT-MASINAGUDI
+    kind = Column(String, nullable=False)  # RESERVE | RANGE | BEAT
+    name = Column(String, nullable=False)
+    parentId = Column(String, nullable=True)
+    reserve = Column(String, nullable=False)
+    rangeName = Column(String, nullable=True)
+    bbox = Column(JSON, nullable=True)  # [w, s, e, n]
+    geometry = Column(JSON, nullable=True)  # GeoJSON geometry, WGS84
+    source = Column(String, default="")
+
+
+class Source(Base):
+    """Anything that creates events: a connector, a model, or people."""
+    __tablename__ = "sources"
+
+    id = Column(String, primary_key=True)  # firms | fire-verifier | water-dryup | field | manual
+    kind = Column(String, nullable=False)  # CONNECTOR | MODEL | PERSON
+    name = Column(String, nullable=False)
+    version = Column(String, nullable=True)
+    lastSuccessAt = Column(String, nullable=True)
+    lastError = Column(Text, nullable=True)
+    expectedEveryMinutes = Column(Integer, nullable=True)  # None = run by hand
+    dataKey = Column(String, nullable=True)  # fingerprint of the last loaded file, to skip reloading it
+
+
+class Event(Base):
+    """One signal in the inbox: an alert, a forecast or a report. Water events are 1 km cells only."""
+    __tablename__ = "events"
+    __table_args__ = (Index("ix_events_inbox", "reserve", "state", "priorityScore"),)
+
+    id = Column(String, primary_key=True)
+    type = Column(String, nullable=False, index=True)
+    family = Column(String, nullable=False)
+    title = Column(String, nullable=False)
+    state = Column(String, nullable=False, default="NEW")
+    priority = Column(String, nullable=False)
+    priorityScore = Column(Float, nullable=False)
+    priorityReason = Column(String, default="")
+    observedAt = Column(String, nullable=False)
+    createdAt = Column(String, nullable=False)
+    updatedAt = Column(String, nullable=False)
+    lat = Column(Float, nullable=False)
+    lng = Column(Float, nullable=False)
+    cellId = Column(String, nullable=True)
+    reserve = Column(String, nullable=True, index=True)
+    rangeName = Column(String, nullable=True)
+    beatId = Column(String, nullable=True)
+    confidence = Column(Float, nullable=True)
+    confidenceLow = Column(Float, nullable=True)
+    confidenceHigh = Column(Float, nullable=True)
+    confidenceMethod = Column(String, nullable=True)
+    label = Column(String, nullable=True)
+    sourceId = Column(String, nullable=False)
+    modelVersion = Column(String, nullable=True)
+    assigneeId = Column(String, nullable=True)
+    parentEventId = Column(String, nullable=True)
+    mergedCount = Column(Integer, default=0)
+    details = Column(JSON, default=dict)
+
+
+class EventSource(Base):
+    """Each outside record behind an event; (sourceId, externalId) is unique, so re-sending never duplicates."""
+    __tablename__ = "event_sources"
+    __table_args__ = (UniqueConstraint("sourceId", "externalId", name="uq_event_source_external"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    eventId = Column(String, nullable=False, index=True)
+    sourceId = Column(String, nullable=False)
+    externalId = Column(String, nullable=False)
+    receivedAt = Column(String, nullable=False)
+
+
+class Verdict(Base):
+    """A person's check of an event on the ground; kept as a training label."""
+    __tablename__ = "verdicts"
+
+    id = Column(String, primary_key=True)
+    eventId = Column(String, nullable=False, index=True)
+    verdict = Column(String, nullable=False)
+    note = Column(Text, default="")
+    userId = Column(String, nullable=False)
+    username = Column(String, nullable=False)
+    role = Column(String, nullable=False)
+    at = Column(String, nullable=False)
+    offlineCreatedAt = Column(String, nullable=True)
+    clientId = Column(String, nullable=True, unique=True)
+    modelVersion = Column(String, nullable=True)
+    confidenceAtTime = Column(Float, nullable=True)

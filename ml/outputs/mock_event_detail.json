@@ -1,0 +1,75 @@
+{
+ "id": "EVT-3888632a27",
+ "type": "fire_hotspot",
+ "family": "FIRE",
+ "title": "Fire alert, verified (98%)",
+ "state": "RESOLVED",
+ "priority": "P1",
+ "priorityScore": 0.98,
+ "priorityReason": "Verified fire, probability 0.98",
+ "observedAt": "2025-02-17",
+ "createdAt": "2026-12-09T10:03:51.231717+00:00",
+ "updatedAt": "2026-12-09T10:03:52.293884+00:00",
+ "lat": 11.604,
+ "lng": 76.715,
+ "cellId": null,
+ "reserve": "Mudumalai",
+ "rangeName": null,
+ "beatId": null,
+ "confidence": 0.98,
+ "confidenceLow": 0.98,
+ "confidenceHigh": 0.99,
+ "confidenceMethod": "venn_abers",
+ "label": "verified",
+ "sourceId": "fire-verifier",
+ "sources": [
+  "fire-verifier"
+ ],
+ "modelVersion": "fire-verifier@dca54967",
+ "assigneeId": "USR-GUARD-MASINAGUDI",
+ "assigneeName": "Forest Guard, Masinagudi Beat",
+ "mergedCount": 4,
+ "details": {
+  "alertId": "FIRMS_20250217_0030",
+  "satellite": "VIIRS_NOAA20_SP",
+  "reasons": [
+   "Hot thermal signal",
+   "Land cover: grassland (burnable)",
+   "Warm background"
+  ]
+ },
+ "verdicts": [
+  {
+   "id": "VRD-2096545F2D",
+   "eventId": "EVT-3888632a27",
+   "verdict": "FIRE",
+   "note": "Ground fire along the road, about 2 ha",
+   "username": "guard.masinagudi",
+   "role": "FIELD_STAFF",
+   "at": "2026-12-09T10:03:52.293884+00:00",
+   "offlineCreatedAt": null,
+   "modelVersion": "fire-verifier@dca54967",
+   "confidenceAtTime": 0.98
+  }
+ ],
+ "history": [
+  {
+   "at": "2026-12-09T10:03:52.202568+00:00",
+   "username": "rfo.masinagudi",
+   "action": "EVENT_ASSIGN",
+   "detail": "to guard.masinagudi"
+  },
+  {
+   "at": "2026-12-09T10:03:52.245913+00:00",
+   "username": "guard.masinagudi",
+   "action": "EVENT_STATE",
+   "detail": "VERIFYING"
+  },
+  {
+   "at": "2026-12-09T10:03:52.294298+00:00",
+   "username": "guard.masinagudi",
+   "action": "EVENT_VERDICT",
+   "detail": "FIRE → RESOLVED"
+  }
+ ]
+}

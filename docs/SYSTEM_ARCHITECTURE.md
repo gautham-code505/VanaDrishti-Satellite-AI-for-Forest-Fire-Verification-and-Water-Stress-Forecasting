@@ -42,3 +42,6 @@ reads those files. The shapes are fixed by [`ml/CONTRACT.md`](../ml/CONTRACT.md)
 - The rule engine (`ai/src/rule_engine/rule_evaluator.py`) is kept unchanged as the baseline.
 - In development the Vite server proxies `/api` to `http://localhost:8000`. If an output file is absent the API
   serves its `mock_` version and the dashboard shows a "Demo data" banner.
+
+The plan for growing this into a forest operating system (event inbox, connectors, plug-in modules) is in
+[SYSTEM_DESIGN.md](SYSTEM_DESIGN.md).

@@ -2,20 +2,16 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
 from backend.app.main import app
 from backend.app.core.database import Base, get_db
 from backend.app.models import models
 from backend.app.core.auth import get_current_user
 
-import os
 
-# Configure a separate SQLite database file for running API integration tests
-SQLALCHEMY_DATABASE_URL = "sqlite:///./test_temp.db"
-
-engine = create_engine(
-    SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False}
-)
+# In-memory SQLite shared by all connections (a file deleted while open breaks on Linux CI)
+engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 # Recreate tables
@@ -100,13 +96,8 @@ def setup_and_teardown_db():
         
     yield
     
-    # Teardown: drop tables and delete test file
+    # Teardown: drop tables so each test starts clean
     Base.metadata.drop_all(bind=engine)
-    try:
-        if os.path.exists("./test_temp.db"):
-            os.remove("./test_temp.db")
-    except Exception:
-        pass
 
 
 def test_health_endpoint():

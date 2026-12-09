@@ -1,0 +1,52 @@
+[
+ {
+  "id": "firms",
+  "kind": "CONNECTOR",
+  "name": "NASA FIRMS VIIRS active fire",
+  "version": null,
+  "lastSuccessAt": null,
+  "expectedEveryMinutes": null,
+  "stale": false,
+  "lagMinutes": null
+ },
+ {
+  "id": "fire-verifier",
+  "kind": "MODEL",
+  "name": "Fire alert verifier (LightGBM + Venn-Abers)",
+  "version": "fire-verifier@dca54967",
+  "lastSuccessAt": "2026-12-09T10:03:51.282287+00:00",
+  "expectedEveryMinutes": null,
+  "stale": false,
+  "lagMinutes": 0
+ },
+ {
+  "id": "water-dryup",
+  "kind": "MODEL",
+  "name": "Water dry-up forecast (discrete-time hazard)",
+  "version": "water-dryup@a9b9c99e",
+  "lastSuccessAt": "2026-12-09T10:03:51.367946+00:00",
+  "expectedEveryMinutes": null,
+  "stale": false,
+  "lagMinutes": 0
+ },
+ {
+  "id": "field",
+  "kind": "PERSON",
+  "name": "Field verdicts",
+  "version": null,
+  "lastSuccessAt": null,
+  "expectedEveryMinutes": null,
+  "stale": false,
+  "lagMinutes": null
+ },
+ {
+  "id": "manual",
+  "kind": "PERSON",
+  "name": "Manual reports",
+  "version": null,
+  "lastSuccessAt": null,
+  "expectedEveryMinutes": null,
+  "stale": false,
+  "lagMinutes": null
+ }
+]
