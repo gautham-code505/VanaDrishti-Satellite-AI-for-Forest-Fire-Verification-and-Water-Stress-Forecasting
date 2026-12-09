@@ -7,6 +7,7 @@ import {
   Flame,
   Footprints,
   History,
+  Inbox,
   LayoutDashboard,
   LucideIcon,
   Map,
@@ -30,6 +31,7 @@ import { Role } from '../../types/auth';
 export type { TabType };
 
 const TAB_ICON: Record<TabType, LucideIcon> = {
+  inbox: Inbox,
   'reserve-today': LayoutDashboard,
   'alert-triage': Flame,
   'my-beat': Footprints,

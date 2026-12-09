@@ -1,0 +1,116 @@
+import { ReserveName } from './ml';
+import { Role } from './auth';
+
+export type EventFamily = 'FIRE' | 'WATER';
+
+export type EventState =
+  | 'NEW'
+  | 'ASSIGNED'
+  | 'VERIFYING'
+  | 'RESOLVED'
+  | 'FALSE_ALARM'
+  | 'MERGED'
+  | 'EXPIRED';
+
+export type EventPriority = 'P1' | 'P2' | 'P3' | 'P4';
+
+export type FireVerdictValue = 'FIRE' | 'NO_FIRE' | 'CANNOT_REACH';
+export type WaterVerdictValue = 'DRY' | 'LOW' | 'OK';
+export type EventVerdictValue = FireVerdictValue | WaterVerdictValue;
+
+export interface FireEventDetails {
+  alertId?: string;
+  satellite?: string;
+  reasons?: string[];
+}
+
+export interface WaterEventDetails {
+  cellId?: string;
+  daysToDry?: number | null;
+  ciDays?: [number, number] | null;
+  stress?: number;
+  week?: string;
+}
+
+export interface InboxEvent {
+  id: string;
+  type: string;
+  family: EventFamily;
+  title: string;
+  state: EventState;
+  priority: EventPriority;
+  priorityScore: number;
+  priorityReason: string;
+  observedAt: string;
+  createdAt: string;
+  updatedAt: string;
+  lat: number;
+  lng: number;
+  cellId: string | null;
+  reserve: ReserveName | string;
+  rangeName: string | null;
+  beatId: string | null;
+  confidence: number | null;
+  confidenceLow: number | null;
+  confidenceHigh: number | null;
+  confidenceMethod: string | null;
+  label: string | null;
+  sourceId: string;
+  sources: string[];
+  modelVersion: string | null;
+  assigneeId: string | null;
+  assigneeName: string | null;
+  mergedCount: number;
+  details: FireEventDetails & WaterEventDetails & Record<string, unknown>;
+}
+
+export interface EventVerdict {
+  id: string;
+  eventId: string;
+  verdict: EventVerdictValue;
+  note: string;
+  username: string;
+  role: Role;
+  at: string;
+  offlineCreatedAt: string | null;
+  modelVersion: string | null;
+  confidenceAtTime: number | null;
+}
+
+export interface EventHistoryItem {
+  at: string;
+  username: string;
+  action: string;
+  detail: string;
+}
+
+export interface InboxEventDetail extends InboxEvent {
+  verdicts: EventVerdict[];
+  history: EventHistoryItem[];
+}
+
+export interface EventsPageResponse {
+  items: InboxEvent[];
+  total: number;
+}
+
+export interface GeoUnit {
+  id: string;
+  kind: 'RESERVE' | 'RANGE' | 'BEAT';
+  name: string;
+  parentId: string | null;
+  reserve: string;
+  bbox: [number, number, number, number] | null;
+  geometry: GeoJSON.GeoJsonObject | null;
+}
+
+export interface DataSource {
+  id: string;
+  kind: string;
+  name: string;
+  version: string | null;
+  lastSuccessAt: string | null;
+  expectedEveryMinutes: number | null;
+  stale: boolean;
+  lagMinutes: number | null;
+}
