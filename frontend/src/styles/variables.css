@@ -13,6 +13,8 @@
 
   /* Accent Colors */
   --emerald-primary: #1F4D3A;
+  --btn-primary-bg: #1F4D3A;
+  --focus-ring: #1F4D3A;
   --emerald-glow: rgba(31, 77, 58, 0.14);
   --amber-warning: #B86B11;
   --amber-glow: rgba(184, 107, 17, 0.14);
@@ -20,19 +22,20 @@
   --rose-glow: rgba(228, 87, 46, 0.14);
   --cyan-ai: #2B7BB9;
   --cyan-glow: rgba(43, 123, 185, 0.14);
-  --neutral-grey: #8A8F98;
+  --neutral-grey: #6F757D;
   --indigo-accent: #2B7BB9;
 
   /* Text Colors */
   --text-main: #1B1F1D;
   --text-muted: #4A514C;
-  --text-dim: #68706A;
+  --text-dim: #5F6761;
   --text-on-accent: #FFFFFF;
 
   /* Typography */
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-heading: 'Outfit', sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-sans: 'Public Sans', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Source Serif 4', Georgia, serif;
+  --font-heading: 'Source Serif 4', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 
   /* Layout & Spacing */
   --header-height: 68px;
@@ -58,8 +61,10 @@ html[data-theme='dark'] {
   --border-glass: #2D3831;
   --border-glow: rgba(77, 158, 122, 0.4);
 
-  --emerald-primary: #4D9E7A;
-  --emerald-glow: rgba(77, 158, 122, 0.18);
+  --emerald-primary: #5AC092;
+  --btn-primary-bg: #1F4D3A;
+  --focus-ring: #5AC092;
+  --emerald-glow: rgba(90, 192, 146, 0.18);
   --amber-warning: #E0983A;
   --amber-glow: rgba(224, 152, 58, 0.18);
   --rose-danger: #E86B46;

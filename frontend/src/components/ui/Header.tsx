@@ -22,7 +22,7 @@ export const Header: React.FC<HeaderProps> = ({
   theme,
   onToggleTheme,
 }) => {
-  const { user, signOut } = useAuth();
+  const { user, switchRole } = useAuth();
   const [bellOpen, setBellOpen] = useState<boolean>(false);
   const bellContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -286,7 +286,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             <button
               type="button"
-              onClick={() => signOut()}
+              onClick={() => switchRole()}
               style={{
                 minHeight: '30px',
                 padding: '4px 10px',

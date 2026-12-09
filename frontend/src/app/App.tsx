@@ -163,7 +163,12 @@ const AppShell: React.FC = () => {
   };
 
   if (!user || !role) {
-    return <SignInPage />;
+    return (
+      <SignInPage
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+      />
+    );
   }
 
   return (
