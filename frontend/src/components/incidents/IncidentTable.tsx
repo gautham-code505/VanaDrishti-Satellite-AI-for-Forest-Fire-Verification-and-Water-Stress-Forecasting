@@ -1,5 +1,6 @@
 import React from 'react';
-import { ShieldAlert, Flame, MapPin, Truck, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
+import { StatusDot } from '../ui/StatusDot';
 import { EmergencyIncident } from '../../types/incident';
 
 interface IncidentTableProps {
@@ -14,109 +15,118 @@ export const IncidentTable: React.FC<IncidentTableProps> = ({
   onSelectIncident,
 }) => {
   return (
-    <div className="glass-panel" style={{
-      padding: '20px',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '16px',
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <ShieldAlert size={20} color="var(--rose-danger)" />
-          <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>
-            Active Incident & Emergency Stream
-          </h3>
-        </div>
-        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-          Showing {incidents.length} Emergency Incidents
+    <div
+      className="vd-surface"
+      style={{
+        padding: '20px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+        <h3 style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+          Active Incident Stream
+        </h3>
+        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+          {incidents.length} incident{incidents.length === 1 ? '' : 's'}
         </span>
       </div>
 
-      <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.82rem' }}>
-          <thead>
-            <tr style={{ borderBottom: '1px solid var(--border-glass)', color: 'var(--text-muted)' }}>
-              <th style={{ padding: '10px 12px', fontWeight: 600 }}>INCIDENT CODE</th>
-              <th style={{ padding: '10px 12px', fontWeight: 600 }}>LOCATION / SECTOR</th>
-              <th style={{ padding: '10px 12px', fontWeight: 600 }}>SEVERITY</th>
-              <th style={{ padding: '10px 12px', fontWeight: 600 }}>AI RISK SCORE</th>
-              <th style={{ padding: '10px 12px', fontWeight: 600 }}>UNITS DISPATCHED</th>
-              <th style={{ padding: '10px 12px', fontWeight: 600 }}>ACTION</th>
-            </tr>
-          </thead>
-          <tbody>
-            {incidents.map((inc) => {
-              const isSelected = inc.id === selectedIncidentId;
-              return (
-                <tr
-                  key={inc.id}
-                  onClick={() => onSelectIncident(inc)}
-                  style={{
-                    borderBottom: '1px solid var(--border-glass)',
-                    background: isSelected ? 'rgba(31, 77, 58, 0.08)' : 'transparent',
-                    cursor: 'pointer',
-                    transition: 'var(--transition-fast)',
-                  }}
-                >
-                  <td style={{ padding: '12px' }}>
-                    <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{inc.codeName}</div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>{inc.id}</div>
-                  </td>
-
-                  <td style={{ padding: '12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)' }}>
-                      <MapPin size={14} color="var(--cyan-ai)" />
-                      {inc.location.sector}
-                    </div>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>
-                      {inc.affectedAreaHectares} Hectares Affected
-                    </div>
-                  </td>
-
-                  <td style={{ padding: '12px' }}>
-                    <span className={inc.severity === 'CRITICAL' ? 'badge badge-critical' : inc.severity === 'WARNING' ? 'badge badge-warning' : 'badge badge-safe'}>
-                      {inc.severity}
-                    </span>
-                  </td>
-
-                  <td style={{ padding: '12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: inc.aiRisk.riskScorePercent > 80 ? 'var(--rose-danger)' : 'var(--amber-warning)' }}>
-                      <Flame size={14} />
-                      {inc.aiRisk.riskScorePercent}%
-                    </div>
-                  </td>
-
-                  <td style={{ padding: '12px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)' }}>
-                      <Truck size={14} color="var(--emerald-primary)" />
-                      {inc.dispatchedUnitsCount} Teams Active
-                    </div>
-                  </td>
-
-                  <td style={{ padding: '12px' }}>
-                    <button style={{
-                      background: 'var(--bg-subtle)',
-                      border: '1px solid var(--border-glass)',
-                      padding: '4px 10px',
-                      borderRadius: 'var(--radius-sm)',
-                      color: 'var(--text-main)',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
+      {incidents.length === 0 ? (
+        <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)', margin: 0 }}>
+          No incidents recorded for this reserve.
+        </p>
+      ) : (
+        <div className="table-wrapper">
+          <table className="vd-table">
+            <thead>
+              <tr>
+                <th scope="col">Incident Code</th>
+                <th scope="col">Location / Sector</th>
+                <th scope="col">Severity</th>
+                <th scope="col" className="vd-num">AI Risk</th>
+                <th scope="col" className="vd-num">Units</th>
+                <th scope="col">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {incidents.map((inc) => {
+                const isSelected = inc.id === selectedIncidentId;
+                return (
+                  <tr
+                    key={inc.id}
+                    onClick={() => onSelectIncident(inc)}
+                    style={{
+                      background: isSelected ? 'var(--bg-card-hover)' : undefined,
                       cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                    }}>
-                      <span>INSPECT</span>
-                      <ChevronRight size={14} />
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                    }}
+                  >
+                    <td data-label="Code">
+                      <div className="vd-mono" style={{ fontWeight: 600, color: 'var(--text-main)' }}>
+                        {inc.codeName}
+                      </div>
+                      <div className="vd-mono" style={{ fontSize: '0.72rem', color: 'var(--text-dim)' }}>
+                        {inc.id}
+                      </div>
+                    </td>
+
+                    <td data-label="Location">
+                      <div>{inc.location.sector}</div>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+                        {inc.affectedAreaHectares} ha
+                      </div>
+                    </td>
+
+                    <td data-label="Severity">
+                      <StatusDot
+                        label={inc.severity}
+                        tone={
+                          inc.severity === 'CRITICAL'
+                            ? 'fire'
+                            : inc.severity === 'WARNING'
+                              ? 'warning'
+                              : 'forest'
+                        }
+                      />
+                    </td>
+
+                    <td
+                      data-label="AI Risk"
+                      className="vd-num vd-mono"
+                      style={{
+                        fontWeight: 600,
+                        color: inc.aiRisk.riskScorePercent > 80 ? 'var(--rose-danger)' : 'var(--amber-warning)',
+                      }}
+                    >
+                      {inc.aiRisk.riskScorePercent}%
+                    </td>
+
+                    <td data-label="Units" className="vd-num" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                      {inc.dispatchedUnitsCount}
+                    </td>
+
+                    <td data-label="Action">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectIncident(inc);
+                        }}
+                        className="vd-btn vd-btn-secondary"
+                        style={{ minHeight: '30px', padding: '0 10px', fontSize: '0.76rem' }}
+                      >
+                        <span>Inspect</span>
+                        <ChevronRight size={14} strokeWidth={1.75} aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 };

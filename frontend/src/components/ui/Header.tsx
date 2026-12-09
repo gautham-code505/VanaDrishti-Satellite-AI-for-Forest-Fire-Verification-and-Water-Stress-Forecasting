@@ -1,39 +1,67 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Bell, Flame, Activity, Sun, Moon, LogOut, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { LogOut, Moon, RefreshCw, Sun, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { ROLE_DISPLAY, formatUserArea } from '../../config/roles';
+import {
+  ROLE_DISPLAY,
+  formatBreadcrumbReserve,
+  getInitials,
+} from '../../config/roles';
 import { VerifiedAlert } from '../../types/ml';
 import { toPercent } from '../../utils/mlFormatting';
 
 interface HeaderProps {
-  activeIncidentsCount: number | null;
-  verifiedAlertsCount?: number | null;
+  verifiedAlertsCount: number | null;
   latestVerifiedAlerts?: VerifiedAlert[];
   onSelectVerifiedAlert?: (alert: VerifiedAlert) => void;
+  waterWeek?: string | null;
+  latestAlertDate?: string | null;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
 }
 
+function formatFreshnessDate(isoDate: string | null | undefined): string | null {
+  if (!isoDate) return null;
+  const parsed = new Date(`${isoDate.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(parsed);
+}
+
 export const Header: React.FC<HeaderProps> = ({
-  activeIncidentsCount,
-  verifiedAlertsCount = null,
+  verifiedAlertsCount,
   latestVerifiedAlerts = [],
   onSelectVerifiedAlert,
+  waterWeek = null,
+  latestAlertDate = null,
   theme,
   onToggleTheme,
 }) => {
-  const { user, signOut } = useAuth();
-  const [bellOpen, setBellOpen] = useState<boolean>(false);
-  const bellContainerRef = useRef<HTMLDivElement | null>(null);
+  const { user, switchRole, signOut } = useAuth();
+  const [alertsOpen, setAlertsOpen] = useState<boolean>(false);
+  const [userMenuOpen, setUserMenuOpen] = useState<boolean>(false);
+
+  const alertsContainerRef = useRef<HTMLDivElement | null>(null);
+  const userMenuContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!bellOpen) return;
+    if (!alertsOpen && !userMenuOpen) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setBellOpen(false);
+      if (e.key === 'Escape') {
+        setAlertsOpen(false);
+        setUserMenuOpen(false);
+      }
     };
     const handleClickOutside = (e: MouseEvent) => {
-      if (bellContainerRef.current && !bellContainerRef.current.contains(e.target as Node)) {
-        setBellOpen(false);
+      const target = e.target as Node;
+      if (alertsContainerRef.current && !alertsContainerRef.current.contains(target)) {
+        setAlertsOpen(false);
+      }
+      if (userMenuContainerRef.current && !userMenuContainerRef.current.contains(target)) {
+        setUserMenuOpen(false);
       }
     };
     window.addEventListener('keydown', handleKey);
@@ -42,165 +70,161 @@ export const Header: React.FC<HeaderProps> = ({
       window.removeEventListener('keydown', handleKey);
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [bellOpen]);
+  }, [alertsOpen, userMenuOpen]);
 
   const roleLabel = user ? ROLE_DISPLAY[user.role]?.label ?? user.role : '';
-  const areaLabel = user ? formatUserArea(user) : '';
+  const reserveLabel = formatBreadcrumbReserve(user?.reserve);
+  const initials = user ? getInitials(user.displayName) : 'VD';
+  const formattedAlertDate = formatFreshnessDate(latestAlertDate);
+
+  const freshnessParts: string[] = [];
+  if (waterWeek) freshnessParts.push(`Forecast ${waterWeek}`);
+  if (formattedAlertDate) freshnessParts.push(`Alerts to ${formattedAlertDate}`);
+  const freshnessText = freshnessParts.join(' · ') || 'Loading telemetry…';
 
   return (
     <header className="vd-header">
-      {/* Brand Title & Subtitle */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
-        <div
+      {/* Left: Brand Wordmark + Breadcrumb */}
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', minWidth: 0 }}>
+        <h1
           style={{
-            width: '40px',
-            height: '40px',
-            borderRadius: '10px',
-            background: 'var(--emerald-primary)',
-            color: '#FFFFFF',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-          }}
-        >
-          <Flame size={22} aria-hidden="true" />
-        </div>
-        <div style={{ minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <h1 style={{ fontSize: '1.2rem', lineHeight: 1.2, fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-              VanaDrishti
-            </h1>
-            <span className="badge badge-safe" style={{ fontSize: '0.65rem' }}>
-              WESTERN GHATS
-            </span>
-          </div>
-          <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>
-            Forest fire and water decision support
-          </p>
-        </div>
-      </div>
-
-      {/* Live Alerts Count + Bell + Theme + Signed-in User */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-        <div
-          className="glass-panel"
-          style={{
-            padding: '5px 11px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            fontSize: '0.78rem',
+            fontFamily: 'var(--font-serif)',
+            fontSize: '1.25rem',
+            lineHeight: 1.2,
+            fontWeight: 700,
+            color: 'var(--text-main)',
+            margin: 0,
+            letterSpacing: '-0.01em',
             whiteSpace: 'nowrap',
           }}
         >
-          <Activity size={14} color="var(--rose-danger)" style={{ flexShrink: 0 }} aria-hidden="true" />
-          {verifiedAlertsCount !== null ? (
-            <>
-              <span style={{ color: 'var(--text-muted)' }}>Verified Fires:</span>
-              <span style={{ color: 'var(--rose-danger)', fontWeight: 700 }}>{verifiedAlertsCount}</span>
-            </>
-          ) : (
-            <>
-              <span style={{ color: 'var(--text-muted)' }}>Active Incidents:</span>
-              <span style={{ color: 'var(--rose-danger)', fontWeight: 700 }}>
-                {activeIncidentsCount === null ? '…' : activeIncidentsCount}
-              </span>
-            </>
-          )}
-        </div>
+          VanaDrishti
+        </h1>
 
-        {/* Bell Notifications */}
-        <div ref={bellContainerRef} style={{ position: 'relative' }}>
-          <button
-            type="button"
-            aria-label="Latest verified fire alerts"
-            aria-expanded={bellOpen}
-            onClick={() => setBellOpen((prev) => !prev)}
+        {user && (
+          <span
+            className="vd-header-breadcrumb"
             style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-glass)',
-              width: '36px',
-              height: '36px',
-              borderRadius: '8px',
-              color: 'var(--text-main)',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              position: 'relative',
+              fontSize: '0.84rem',
+              color: 'var(--text-muted)',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
             }}
           >
-            <Bell size={17} aria-hidden="true" />
-            {latestVerifiedAlerts.length > 0 && (
-              <span
-                style={{
-                  position: 'absolute',
-                  top: '6px',
-                  right: '6px',
-                  width: '7px',
-                  height: '7px',
-                  borderRadius: '50%',
-                  background: 'var(--rose-danger)',
-                }}
-              />
-            )}
+            <span aria-hidden="true" style={{ marginRight: '8px', color: 'var(--border-strong)' }}>
+              /
+            </span>
+            {reserveLabel} · {roleLabel}
+          </span>
+        )}
+      </div>
+
+      {/* Middle: Data Freshness */}
+      <div className="vd-header-freshness">{freshnessText}</div>
+
+      {/* Right: Verified Fires + Theme Toggle + User Initials Menu */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+        {/* Verified Fires Chip (opens latest 5 alerts popover) */}
+        <div ref={alertsContainerRef} style={{ position: 'relative' }}>
+          <button
+            type="button"
+            aria-label={
+              verifiedAlertsCount === null
+                ? 'Verified fires loading'
+                : `${verifiedAlertsCount} verified fires, show latest alerts`
+            }
+            aria-expanded={alertsOpen}
+            onClick={() => {
+              setAlertsOpen((prev) => !prev);
+              setUserMenuOpen(false);
+            }}
+            style={{
+              height: '36px',
+              padding: '0 12px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--border-glass)',
+              background: 'var(--bg-surface)',
+              color: 'var(--text-main)',
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                width: '8px',
+                height: '8px',
+                borderRadius: '50%',
+                background: 'var(--fire-dot)',
+                flexShrink: 0,
+              }}
+            />
+            <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>Verified Fires</span>
+            <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}>
+              {verifiedAlertsCount === null ? '…' : verifiedAlertsCount}
+            </span>
           </button>
 
-          {bellOpen && (
+          {alertsOpen && (
             <div
               role="region"
               aria-label="Latest 5 verified alerts"
-              className="glass-panel"
               style={{
                 position: 'absolute',
                 top: '44px',
                 right: 0,
-                width: '300px',
+                width: '310px',
                 maxWidth: 'calc(100vw - 24px)',
                 padding: '12px',
                 zIndex: 80,
                 background: 'var(--bg-surface)',
                 border: '1px solid var(--border-glass)',
+                borderRadius: 'var(--radius-md)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '8px',
-                boxShadow: '0 8px 24px rgba(27, 31, 29, 0.18)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                  Latest Verified Fire Alerts
-                </span>
+                <span className="vd-small-caps">Latest Verified Alerts</span>
                 <button
                   type="button"
-                  aria-label="Close notifications"
-                  onClick={() => setBellOpen(false)}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: 'var(--text-muted)',
-                    cursor: 'pointer',
-                    padding: '4px',
-                    display: 'inline-flex',
-                  }}
+                  aria-label="Close alerts menu"
+                  onClick={() => setAlertsOpen(false)}
+                  className="vd-icon-btn"
+                  style={{ width: '28px', height: '28px' }}
                 >
-                  <X size={14} aria-hidden="true" />
+                  <X size={15} strokeWidth={1.75} aria-hidden="true" />
                 </button>
               </div>
 
               {latestVerifiedAlerts.length === 0 ? (
-                <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '4px 0' }}>
+                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '4px 0' }}>
                   No verified alerts in the selected season.
                 </p>
               ) : (
-                <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <ul
+                  style={{
+                    listStyle: 'none',
+                    margin: 0,
+                    padding: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px',
+                  }}
+                >
                   {latestVerifiedAlerts.slice(0, 5).map((alert) => (
                     <li key={alert.id}>
                       <button
                         type="button"
                         onClick={() => {
-                          setBellOpen(false);
+                          setAlertsOpen(false);
                           onSelectVerifiedAlert?.(alert);
                         }}
                         style={{
@@ -219,14 +243,25 @@ export const Header: React.FC<HeaderProps> = ({
                         }}
                       >
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: '0.75rem', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
+                          <div
+                            className="vd-mono"
+                            style={{ fontSize: '0.75rem', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis' }}
+                          >
                             {alert.id}
                           </div>
-                          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                             {alert.reserve} · {alert.date}
                           </div>
                         </div>
-                        <span style={{ fontSize: '0.78rem', fontWeight: 800, color: 'var(--rose-danger)', fontFamily: 'var(--font-mono)' }}>
+                        <span
+                          className="vd-mono"
+                          style={{
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            color: 'var(--rose-danger)',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
                           {toPercent(alert.p_fire)}%
                         </span>
                       </button>
@@ -241,70 +276,144 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Light / Dark Theme Toggle */}
         <button
           type="button"
+          className="vd-icon-btn"
           aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
-          title={theme === 'light' ? 'Dark mode' : 'Light mode'}
+          title={theme === 'light' ? 'Dark theme' : 'Light theme'}
           onClick={onToggleTheme}
-          style={{
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-glass)',
-            width: '36px',
-            height: '36px',
-            borderRadius: '8px',
-            color: 'var(--text-main)',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
         >
-          {theme === 'light' ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
+          {theme === 'light' ? (
+            <Moon size={16} strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <Sun size={16} strokeWidth={1.75} aria-hidden="true" />
+          )}
         </button>
 
-        {/* Signed-in Role Info + Switch Role */}
+        {/* User Initials Menu */}
         {user && (
-          <div
-            className="glass-panel"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '4px 8px 4px 12px',
-              flexWrap: 'wrap',
-            }}
-          >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                  {user.displayName}
-                </span>
-                <span className="badge badge-ai" style={{ fontSize: '0.62rem', padding: '2px 7px' }}>
-                  {roleLabel}
-                </span>
-              </div>
-              <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>{areaLabel}</span>
-            </div>
-
+          <div ref={userMenuContainerRef} style={{ position: 'relative' }}>
             <button
               type="button"
-              onClick={() => signOut()}
+              aria-label={`Account menu for ${user.displayName}`}
+              aria-haspopup="menu"
+              aria-expanded={userMenuOpen}
+              onClick={() => {
+                setUserMenuOpen((prev) => !prev);
+                setAlertsOpen(false);
+              }}
               style={{
-                minHeight: '30px',
-                padding: '4px 10px',
+                width: '36px',
+                height: '36px',
                 borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-glass)',
-                background: 'var(--bg-subtle)',
-                color: 'var(--text-main)',
-                fontSize: '0.74rem',
+                border: '1px solid var(--border-strong)',
+                background: 'var(--bg-surface)',
+                color: 'var(--emerald-primary)',
+                fontFamily: 'var(--font-sans)',
+                fontSize: '0.78rem',
                 fontWeight: 700,
+                letterSpacing: '0.03em',
                 cursor: 'pointer',
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '5px',
+                justifyContent: 'center',
               }}
             >
-              <LogOut size={13} aria-hidden="true" />
-              <span>Switch role</span>
+              {initials}
             </button>
+
+            {userMenuOpen && (
+              <div
+                role="menu"
+                aria-label="User account actions"
+                style={{
+                  position: 'absolute',
+                  top: '44px',
+                  right: 0,
+                  width: '240px',
+                  padding: '8px',
+                  zIndex: 80,
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-glass)',
+                  borderRadius: 'var(--radius-md)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '4px',
+                }}
+              >
+                <div
+                  style={{
+                    padding: '8px 10px',
+                    borderBottom: '1px solid var(--border-glass)',
+                    marginBottom: '4px',
+                  }}
+                >
+                  <div style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                    {user.displayName}
+                  </div>
+                  <div
+                    className="vd-mono"
+                    style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}
+                  >
+                    {user.username}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    switchRole();
+                  }}
+                  style={{
+                    width: '100%',
+                    minHeight: '36px',
+                    padding: '6px 10px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--text-main)',
+                    fontSize: '0.84rem',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    textAlign: 'left',
+                  }}
+                >
+                  <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Switch role</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    signOut('Signed out');
+                  }}
+                  style={{
+                    width: '100%',
+                    minHeight: '36px',
+                    padding: '6px 10px',
+                    borderRadius: 'var(--radius-sm)',
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--rose-danger)',
+                    fontSize: '0.84rem',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    textAlign: 'left',
+                  }}
+                >
+                  <LogOut size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Sign out</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -8,10 +8,10 @@ import {
 import {
   fetchCurrentUser,
   loginWithPassword,
-  selectRoleAccount,
 } from '../services/authService';
 
 const USER_KEY = 'vanadrishti_user';
+const LAST_USERNAME_KEY = 'vanadrishti_last_username';
 
 function readStoredUser(): User | null {
   try {
@@ -34,16 +34,39 @@ function writeStoredUser(user: User | null): void {
   }
 }
 
+function readLastUsername(): string | null {
+  try {
+    return sessionStorage.getItem(LAST_USERNAME_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeLastUsername(username: string | null): void {
+  try {
+    if (username) {
+      sessionStorage.setItem(LAST_USERNAME_KEY, username);
+    } else {
+      sessionStorage.removeItem(LAST_USERNAME_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 interface AuthContextValue {
   user: User | null;
   role: Role | null;
   accessToken: string | null;
   authBanner: string | null;
   forbiddenToast: string | null;
-  signIn: (username: string) => Promise<User>;
+  preselectedUsername: string | null;
+  shouldFocusPassword: boolean;
   signInWithPassword: (username: string, password: string) => Promise<User>;
+  switchRole: () => void;
   signOut: (bannerMessage?: string) => void;
   clearBanner: () => void;
+  clearFocusPassword: () => void;
   clearForbiddenToast: () => void;
 }
 
@@ -54,14 +77,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(() => (getStoredToken() ? readStoredUser() : null));
   const [authBanner, setAuthBanner] = useState<string | null>(null);
   const [forbiddenToast, setForbiddenToast] = useState<string | null>(null);
+  const [preselectedUsername, setPreselectedUsername] = useState<string | null>(() =>
+    readLastUsername()
+  );
+  const [shouldFocusPassword, setShouldFocusPassword] = useState<boolean>(false);
 
   const signOut = useCallback((bannerMessage?: string) => {
     setStoredToken(null);
     writeStoredUser(null);
     setAccessToken(null);
     setUser(null);
-    setAuthBanner(bannerMessage ?? null);
+    setShouldFocusPassword(false);
+    setAuthBanner(bannerMessage ?? 'Signed out');
   }, []);
+
+  const switchRole = useCallback(() => {
+    const currentUsername = user?.username ?? readLastUsername();
+    if (currentUsername) {
+      writeLastUsername(currentUsername);
+      setPreselectedUsername(currentUsername);
+    }
+    setStoredToken(null);
+    writeStoredUser(null);
+    setAccessToken(null);
+    setUser(null);
+    setAuthBanner(null);
+    setShouldFocusPassword(true);
+  }, [user?.username]);
 
   useEffect(() => {
     registerAuthHandlers({
@@ -78,6 +120,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (cancelled) return;
         setUser(fresh);
         writeStoredUser(fresh);
+        writeLastUsername(fresh.username);
+        setPreselectedUsername(fresh.username);
       })
       .catch(() => {
         // 401 is handled by apiClient; offline keeps cached user
@@ -87,29 +131,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [accessToken]);
 
-  const signIn = useCallback(async (username: string): Promise<User> => {
-    const res = await selectRoleAccount(username);
-    setStoredToken(res.accessToken);
-    writeStoredUser(res.user);
-    setAccessToken(res.accessToken);
-    setUser(res.user);
-    setAuthBanner(null);
-    setForbiddenToast(null);
-    return res.user;
-  }, []);
-
   const signInWithPassword = useCallback(async (username: string, password: string): Promise<User> => {
     const res = await loginWithPassword(username, password);
     setStoredToken(res.accessToken);
     writeStoredUser(res.user);
+    writeLastUsername(res.user.username);
+    setPreselectedUsername(res.user.username);
     setAccessToken(res.accessToken);
     setUser(res.user);
     setAuthBanner(null);
+    setShouldFocusPassword(false);
     setForbiddenToast(null);
     return res.user;
   }, []);
 
   const clearBanner = useCallback(() => setAuthBanner(null), []);
+  const clearFocusPassword = useCallback(() => setShouldFocusPassword(false), []);
   const clearForbiddenToast = useCallback(() => setForbiddenToast(null), []);
 
   return (
@@ -120,10 +157,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         accessToken,
         authBanner,
         forbiddenToast,
-        signIn,
+        preselectedUsername,
+        shouldFocusPassword,
         signInWithPassword,
+        switchRole,
         signOut,
         clearBanner,
+        clearFocusPassword,
         clearForbiddenToast,
       }}
     >

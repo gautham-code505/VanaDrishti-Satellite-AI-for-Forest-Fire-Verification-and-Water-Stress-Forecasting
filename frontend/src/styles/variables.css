@@ -5,45 +5,58 @@
   --bg-card: #FCFBF8;
   --bg-card-hover: #F2ECE0;
   --bg-glass: #FAF6EE;
-  --bg-sidebar: #EDE5D7;
+  --bg-sidebar: #EFE8DA;
   --bg-header: #FAF6EE;
   --bg-subtle: #EAE2D3;
   --border-glass: #D6CCB9;
-  --border-glow: rgba(31, 77, 58, 0.35);
+  --border-strong: #B9AC95;
 
-  /* Accent Colors */
+  /* Brand & Semantic Accents (WCAG AA compliant on light surfaces) */
   --emerald-primary: #1F4D3A;
-  --emerald-glow: rgba(31, 77, 58, 0.14);
-  --amber-warning: #B86B11;
-  --amber-glow: rgba(184, 107, 17, 0.14);
-  --rose-danger: #E4572E;
-  --rose-glow: rgba(228, 87, 46, 0.14);
-  --cyan-ai: #2B7BB9;
-  --cyan-glow: rgba(43, 123, 185, 0.14);
-  --neutral-grey: #8A8F98;
-  --indigo-accent: #2B7BB9;
+  --btn-primary-bg: #1F4D3A;
+  --btn-primary-hover: #173B2C;
+  --focus-ring: #1F4D3A;
+  --amber-warning: #9A5508;
+  --rose-danger: #C83E1A;
+  --cyan-ai: #1E6499;
+  --neutral-grey: #5F666D;
+
+  /* Map & Dot Visualization Colors */
+  --fire-dot: #E4572E;
+  --water-dot: #2B7BB9;
+  --amber-dot: #D9822B;
+
+  /* Soft Notice Tints (no glows) */
+  --emerald-tint: #EEF5F1;
+  --amber-tint: #FBF4E8;
+  --rose-tint: #FCEEEA;
+  --cyan-tint: #EDF4FA;
 
   /* Text Colors */
   --text-main: #1B1F1D;
   --text-muted: #4A514C;
-  --text-dim: #68706A;
+  --text-dim: #5E6660;
   --text-on-accent: #FFFFFF;
 
   /* Typography */
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-  --font-heading: 'Outfit', sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-sans: 'Public Sans', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Source Serif 4', Georgia, serif;
+  --font-heading: 'Source Serif 4', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Layout & Spacing */
-  --header-height: 68px;
-  --sidebar-width: 248px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  /* Layout & Spacing Grid (8px scale) */
+  --header-height: 56px;
+  --sidebar-width: 232px;
+  --sidebar-collapsed-width: 64px;
+  --mobile-tabbar-height: 56px;
+  --page-max-width: 1280px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
 
   /* Transitions */
-  --transition-fast: all 0.15s ease;
-  --transition-smooth: all 0.25s ease;
+  --transition-fast: all 0.14s ease;
+  --transition-smooth: all 0.2s ease;
 }
 
 html[data-theme='dark'] {
@@ -51,25 +64,34 @@ html[data-theme='dark'] {
   --bg-surface: #1A211D;
   --bg-card: #181F1B;
   --bg-card-hover: #212A25;
-  --bg-glass: #181F1B;
+  --bg-glass: #161D19;
   --bg-sidebar: #141A17;
   --bg-header: #161D19;
   --bg-subtle: #202924;
   --border-glass: #2D3831;
-  --border-glow: rgba(77, 158, 122, 0.4);
+  --border-strong: #415147;
 
-  --emerald-primary: #4D9E7A;
-  --emerald-glow: rgba(77, 158, 122, 0.18);
-  --amber-warning: #E0983A;
-  --amber-glow: rgba(224, 152, 58, 0.18);
-  --rose-danger: #E86B46;
-  --rose-glow: rgba(232, 107, 70, 0.18);
-  --cyan-ai: #529FD8;
-  --cyan-glow: rgba(82, 159, 216, 0.18);
-  --neutral-grey: #8A8F98;
+  /* Accents adjusted for >= 4.5:1 AA contrast on dark surfaces */
+  --emerald-primary: #63C79A;
+  --btn-primary-bg: #1F4D3A;
+  --btn-primary-hover: #276048;
+  --focus-ring: #63C79A;
+  --amber-warning: #EDA84E;
+  --rose-danger: #F07A57;
+  --cyan-ai: #6DB3E6;
+  --neutral-grey: #A0A8AF;
+
+  --fire-dot: #E86B46;
+  --water-dot: #529FD8;
+  --amber-dot: #EDA84E;
+
+  --emerald-tint: #182720;
+  --amber-tint: #282016;
+  --rose-tint: #2B1A16;
+  --cyan-tint: #16222B;
 
   --text-main: #EFF2F0;
-  --text-muted: #B0B9B3;
-  --text-dim: #848E88;
+  --text-muted: #B6BFB9;
+  --text-dim: #95A099;
   --text-on-accent: #FFFFFF;
 }

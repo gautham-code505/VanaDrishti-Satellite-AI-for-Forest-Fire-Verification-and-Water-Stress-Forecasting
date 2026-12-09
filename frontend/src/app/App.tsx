@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from '../contexts/AuthContext';
 import { ROLE_HOME_TAB, ROLE_TABS, TabType } from '../config/roles';
 import { Header } from '../components/ui/Header';
 import { Sidebar } from '../components/ui/Sidebar';
+import { MobileTabBar } from '../components/ui/MobileTabBar';
 import { DispatchModal } from '../components/dialogs/DispatchModal';
 import { SignInPage } from '../pages/Auth/SignInPage';
 import { ReserveTodayPage } from '../pages/ReserveToday/ReserveTodayPage';
@@ -26,6 +27,16 @@ import { EmergencyIncident } from '../types/incident';
 import { VerifiedAlert } from '../types/ml';
 import { useMlData } from '../hooks/useMlData';
 
+const SIDEBAR_STORAGE_KEY = 'vd_sidebar_collapsed';
+
+function readSidebarCollapsed(): boolean {
+  try {
+    return localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 const AppShell: React.FC = () => {
   const {
     user,
@@ -36,6 +47,9 @@ const AppShell: React.FC = () => {
   } = useAuth();
 
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
+    readSidebarCollapsed()
+  );
   const [activeTab, setActiveTabState] = useState<TabType>('reserve-today');
   const [dispatchIncident, setDispatchIncident] = useState<EmergencyIncident | null>(null);
   const [activeCount, setActiveCount] = useState<number | null>(null);
@@ -49,6 +63,18 @@ const AppShell: React.FC = () => {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  const toggleSidebarCollapse = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   const authKey = user ? `${user.id}:${accessToken ?? ''}` : null;
   const mlData = useMlData(authKey);
@@ -68,10 +94,12 @@ const AppShell: React.FC = () => {
     setDispatchErrorToast(null);
   }, [user?.id, user?.role]);
 
-  const allowedTabs = useMemo(
-    () => (role ? ROLE_TABS[role] : []),
-    [role]
-  );
+  const canOpenSettings = role === 'FIELD_DIRECTOR' || role === 'RANGE_OFFICER';
+  const allowedTabs: TabType[] = useMemo(() => {
+    if (!role) return [];
+    const base = ROLE_TABS[role] ?? [];
+    return canOpenSettings ? [...base, 'settings'] : base;
+  }, [role, canOpenSettings]);
 
   const safeActiveTab: TabType = useMemo(() => {
     if (!role) return 'reserve-today';
@@ -80,10 +108,10 @@ const AppShell: React.FC = () => {
 
   const setActiveTab = useCallback(
     (tab: TabType) => {
-      if (role && !ROLE_TABS[role].includes(tab)) return;
+      if (role && !allowedTabs.includes(tab)) return;
       setActiveTabState(tab);
     },
-    [role]
+    [role, allowedTabs]
   );
 
   const refreshActiveIncidentsCount = useCallback(() => {
@@ -150,6 +178,14 @@ const AppShell: React.FC = () => {
     [mlData.seasonAlerts]
   );
 
+  const latestAlertDate = useMemo(() => {
+    if (mlData.seasonAlerts.length === 0) return null;
+    return mlData.seasonAlerts.reduce(
+      (max, a) => (a.date > max ? a.date : max),
+      mlData.seasonAlerts[0].date
+    );
+  }, [mlData.seasonAlerts]);
+
   const verifiedAlertsCount =
     mlData.alertsLoading || mlData.alertsError
       ? null
@@ -163,16 +199,22 @@ const AppShell: React.FC = () => {
   };
 
   if (!user || !role) {
-    return <SignInPage />;
+    return (
+      <SignInPage
+        theme={theme}
+        onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+      />
+    );
   }
 
   return (
     <div className="vd-app-shell">
       <Header
-        activeIncidentsCount={activeCount}
         verifiedAlertsCount={verifiedAlertsCount}
         latestVerifiedAlerts={latestVerifiedAlerts}
         onSelectVerifiedAlert={handleSelectHeaderAlert}
+        waterWeek={mlData.waterWeek}
+        latestAlertDate={latestAlertDate}
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
       />
@@ -183,6 +225,8 @@ const AppShell: React.FC = () => {
           activeTab={safeActiveTab}
           setActiveTab={setActiveTab}
           activeIncidentsCount={activeCount}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={toggleSidebarCollapse}
         />
 
         <main className="vd-main">
@@ -268,6 +312,12 @@ const AppShell: React.FC = () => {
         </main>
       </div>
 
+      <MobileTabBar
+        role={role}
+        activeTab={safeActiveTab}
+        setActiveTab={setActiveTab}
+      />
+
       {dispatchIncident && (
         <DispatchModal
           incident={dispatchIncident}
@@ -281,12 +331,12 @@ const AppShell: React.FC = () => {
         <div
           style={{
             position: 'fixed',
-            bottom: '20px',
+            bottom: '72px',
             right: '20px',
             zIndex: 250,
             display: 'flex',
             flexDirection: 'column',
-            gap: '10px',
+            gap: '8px',
             maxWidth: '420px',
           }}
         >
@@ -296,35 +346,35 @@ const AppShell: React.FC = () => {
               style={{
                 padding: '12px 14px',
                 borderRadius: 'var(--radius-sm)',
-                background: '#B45309',
-                border: '1px solid #F59E0B',
-                color: '#FFFFFF',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--amber-warning)',
+                borderLeftWidth: '3px',
+                color: 'var(--text-main)',
                 display: 'flex',
                 alignItems: 'flex-start',
                 justifyContent: 'space-between',
                 gap: '10px',
                 fontSize: '0.84rem',
-                boxShadow: 'var(--shadow-md)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                <ShieldAlert size={17} aria-hidden="true" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <ShieldAlert
+                  size={16}
+                  strokeWidth={1.75}
+                  color="var(--amber-warning)"
+                  aria-hidden="true"
+                  style={{ flexShrink: 0, marginTop: '2px' }}
+                />
                 <span>{forbiddenToast}</span>
               </div>
               <button
                 type="button"
                 aria-label="Dismiss permission alert"
                 onClick={clearForbiddenToast}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#FFFFFF',
-                  cursor: 'pointer',
-                  padding: '2px',
-                  display: 'inline-flex',
-                }}
+                className="vd-icon-btn"
+                style={{ width: '28px', height: '28px' }}
               >
-                <X size={15} aria-hidden="true" />
+                <X size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
           )}
@@ -335,35 +385,35 @@ const AppShell: React.FC = () => {
               style={{
                 padding: '12px 14px',
                 borderRadius: 'var(--radius-sm)',
-                background: '#991B1B',
-                border: '1px solid #E4572E',
-                color: '#FFFFFF',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--rose-danger)',
+                borderLeftWidth: '3px',
+                color: 'var(--text-main)',
                 display: 'flex',
                 alignItems: 'flex-start',
                 justifyContent: 'space-between',
                 gap: '10px',
                 fontSize: '0.84rem',
-                boxShadow: 'var(--shadow-md)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                <AlertTriangle size={17} aria-hidden="true" style={{ flexShrink: 0, marginTop: '2px' }} />
+                <AlertTriangle
+                  size={16}
+                  strokeWidth={1.75}
+                  color="var(--rose-danger)"
+                  aria-hidden="true"
+                  style={{ flexShrink: 0, marginTop: '2px' }}
+                />
                 <span>{dispatchErrorToast}</span>
               </div>
               <button
                 type="button"
                 aria-label="Dismiss error toast"
                 onClick={() => setDispatchErrorToast(null)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: '#FFFFFF',
-                  cursor: 'pointer',
-                  padding: '2px',
-                  display: 'inline-flex',
-                }}
+                className="vd-icon-btn"
+                style={{ width: '28px', height: '28px' }}
               >
-                <X size={15} aria-hidden="true" />
+                <X size={14} strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
           )}

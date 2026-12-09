@@ -10,22 +10,49 @@ import {
   LayoutDashboard,
   LucideIcon,
   Map,
+  PanelLeftClose,
+  PanelLeftOpen,
   Route,
   Settings,
   ShieldAlert,
   Truck,
   Users,
 } from 'lucide-react';
-import { ROLE_TABS, TabType } from '../../config/roles';
+import {
+  NAV_SECTION_ORDER,
+  NavSection,
+  ROLE_TABS,
+  TAB_META,
+  TabType,
+} from '../../config/roles';
 import { Role } from '../../types/auth';
 
 export type { TabType };
+
+const TAB_ICON: Record<TabType, LucideIcon> = {
+  'reserve-today': LayoutDashboard,
+  'alert-triage': Flame,
+  'my-beat': Footprints,
+  'model-room': BarChart3,
+  map: Map,
+  incidents: ShieldAlert,
+  dispatch: Truck,
+  patrols: Route,
+  'water-tankers': Droplets,
+  'field-reports': ClipboardCheck,
+  reports: FileText,
+  users: Users,
+  'audit-log': History,
+  settings: Settings,
+};
 
 interface SidebarProps {
   role: Role;
   activeTab: TabType;
   setActiveTab: (tab: TabType) => void;
   activeIncidentsCount: number | null;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -33,127 +60,137 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   setActiveTab,
   activeIncidentsCount,
+  collapsed,
+  onToggleCollapse,
 }) => {
   const allowedTabs = ROLE_TABS[role] ?? [];
-
-  const allItems: Array<{
-    id: TabType;
-    label: string;
-    icon: LucideIcon;
-    count?: number;
-  }> = [
-    { id: 'reserve-today', label: 'Reserve Today', icon: LayoutDashboard },
-    { id: 'alert-triage', label: 'Alert Triage', icon: Flame },
-    { id: 'my-beat', label: 'My Beat Today', icon: Footprints },
-    { id: 'model-room', label: 'Model Room', icon: BarChart3 },
-    { id: 'map', label: 'Map', icon: Map },
-    { id: 'incidents', label: 'Incidents', icon: ShieldAlert, count: activeIncidentsCount ?? undefined },
-    { id: 'dispatch', label: 'Dispatch', icon: Truck },
-    { id: 'patrols', label: 'Patrols', icon: Route },
-    { id: 'water-tankers', label: 'Water Tankers', icon: Droplets },
-    {
-      id: 'field-reports',
-      label: role === 'FIELD_STAFF' ? 'Report Fire / Water' : 'Field Reports',
-      icon: ClipboardCheck,
-    },
-    { id: 'reports', label: 'Reports', icon: FileText },
-    { id: 'users', label: 'Users', icon: Users },
-    { id: 'audit-log', label: 'Audit Log', icon: History },
-  ];
-
-  const navItems = allItems.filter((item) => allowedTabs.includes(item.id));
   const canOpenSettings = role === 'FIELD_DIRECTOR' || role === 'RANGE_OFFICER';
-  const isSettingsActive = activeTab === 'settings';
+  const visibleTabs: TabType[] = canOpenSettings
+    ? [...allowedTabs, 'settings']
+    : allowedTabs;
+
+  const groupedSections: Array<{
+    section: NavSection;
+    items: Array<{ id: TabType; label: string; icon: LucideIcon; count?: number }>;
+  }> = NAV_SECTION_ORDER.map((section) => {
+    const items = visibleTabs
+      .filter((tab) => TAB_META[tab].section === section)
+      .map((tab) => {
+        const meta = TAB_META[tab];
+        const label =
+          role === 'FIELD_STAFF' && meta.staffLabel ? meta.staffLabel : meta.label;
+        return {
+          id: tab,
+          label,
+          icon: TAB_ICON[tab],
+          count:
+            tab === 'incidents' && typeof activeIncidentsCount === 'number'
+              ? activeIncidentsCount
+              : undefined,
+        };
+      });
+    return { section, items };
+  }).filter((g) => g.items.length > 0);
 
   return (
-    <aside className="vd-sidebar">
-      <nav aria-label="Primary" className="vd-sidebar-nav" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <div
-          style={{
-            padding: '0 10px 8px 10px',
-            fontSize: '0.68rem',
-            fontWeight: 700,
-            color: 'var(--text-dim)',
-            letterSpacing: '0.08em',
-          }}
-        >
-          OPERATIONS MENU
-        </div>
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={isActive ? 'page' : undefined}
-              onClick={() => setActiveTab(item.id)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '8px',
-                padding: '9px 12px',
-                borderRadius: 'var(--radius-sm)',
-                background: isActive ? 'var(--emerald-primary)' : 'transparent',
-                border: '1px solid transparent',
-                color: isActive ? '#FFFFFF' : 'var(--text-main)',
-                fontWeight: isActive ? 700 : 500,
-                fontSize: '0.84rem',
-                cursor: 'pointer',
-                transition: 'var(--transition-fast)',
-                textAlign: 'left',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-                <Icon size={17} color={isActive ? '#FFFFFF' : 'var(--emerald-primary)'} />
-                <span>{item.label}</span>
-              </div>
-              {typeof item.count === 'number' && item.count > 0 && (
-                <span
-                  className="badge badge-critical"
+    <aside
+      className={collapsed ? 'vd-sidebar is-collapsed' : 'vd-sidebar'}
+      aria-label="Operations navigation"
+    >
+      <nav aria-label="Primary" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+        {groupedSections.map((group, groupIdx) => (
+          <div key={group.section} style={{ marginTop: groupIdx > 0 ? '8px' : 0 }}>
+            {!collapsed ? (
+              <div className="vd-sidebar-section-label">{group.section}</div>
+            ) : (
+              groupIdx > 0 && (
+                <div
+                  aria-hidden="true"
                   style={{
-                    fontSize: '0.65rem',
-                    padding: '2px 6px',
-                    background: isActive ? '#FFFFFF' : 'var(--rose-glow)',
-                    color: isActive ? '#E4572E' : 'var(--rose-danger)',
+                    height: '1px',
+                    margin: '8px 16px',
+                    background: 'var(--border-glass)',
                   }}
+                />
+              )
+            )}
+
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  aria-label={collapsed ? item.label : undefined}
+                  title={collapsed ? item.label : undefined}
+                  onClick={() => setActiveTab(item.id)}
+                  className={isActive ? 'vd-nav-item is-active' : 'vd-nav-item'}
                 >
-                  {item.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                    <Icon
+                      size={18}
+                      strokeWidth={1.75}
+                      color={isActive ? 'var(--emerald-primary)' : 'currentColor'}
+                      aria-hidden="true"
+                    />
+                    {!collapsed && (
+                      <span
+                        style={{
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {item.label}
+                      </span>
+                    )}
+                  </span>
+
+                  {!collapsed && typeof item.count === 'number' && item.count > 0 && (
+                    <span
+                      style={{
+                        fontFamily: 'var(--font-mono)',
+                        fontSize: '0.72rem',
+                        fontWeight: 600,
+                        color: 'var(--rose-danger)',
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {item.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
-      {canOpenSettings && (
-        <div className="glass-panel" style={{ padding: '8px' }}>
-          <button
-            type="button"
-            aria-current={isSettingsActive ? 'page' : undefined}
-            onClick={() => setActiveTab('settings')}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              fontSize: '0.78rem',
-              padding: '6px 8px',
-              borderRadius: 'var(--radius-sm)',
-              border: 'none',
-              background: isSettingsActive ? 'var(--emerald-primary)' : 'transparent',
-              color: isSettingsActive ? '#FFFFFF' : 'var(--text-muted)',
-              fontWeight: isSettingsActive ? 700 : 500,
-              cursor: 'pointer',
-              textAlign: 'left',
-            }}
-          >
-            <Settings size={14} color={isSettingsActive ? '#FFFFFF' : 'var(--text-dim)'} />
-            <span>System Config</span>
-          </button>
-        </div>
-      )}
+      {/* Collapse Toggle Rail */}
+      <div
+        style={{
+          padding: collapsed ? '12px 0 0' : '12px 12px 0',
+          borderTop: '1px solid var(--border-glass)',
+          display: 'flex',
+          justifyContent: collapsed ? 'center' : 'flex-end',
+        }}
+      >
+        <button
+          type="button"
+          className="vd-icon-btn"
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          onClick={onToggleCollapse}
+        >
+          {collapsed ? (
+            <PanelLeftOpen size={16} strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <PanelLeftClose size={16} strokeWidth={1.75} aria-hidden="true" />
+          )}
+        </button>
+      </div>
     </aside>
   );
 };

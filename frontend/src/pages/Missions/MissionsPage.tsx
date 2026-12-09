@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Truck, Clock, UserCheck, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Clock, UserCheck, AlertTriangle, RefreshCw } from 'lucide-react';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatusDot } from '../../components/ui/StatusDot';
 import { DispatchUnit } from '../../types/incident';
 import { fetchUnits } from '../../services/incidentService';
 
@@ -37,39 +39,20 @@ export const MissionsPage: React.FC<MissionsPageProps> = ({ refreshTrigger = 0 }
   const standbyCount = units.filter((u) => u.status === 'STANDBY').length;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Title Panel */}
-      <div
-        className="glass-panel"
-        style={{
-          padding: '20px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <Truck size={26} color="var(--emerald-primary)" />
-          <div>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-              Field Operations &amp; Tactical Unit Missions
-            </h2>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>
-              Active ground hotshots, aerial water tankers, and autonomous Sentinel drone patrols
-            </p>
+    <div className="vd-page">
+      <PageHeader
+        title="Dispatch & Tactical Units"
+        subtitle="Active ground hotshots, aerial water tankers, and drone reconnaissance crews."
+        actions={
+          <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
+            <StatusDot label={`${deployedCount} deployed`} tone="fire" />
+            <StatusDot label={`${standbyCount} standby`} tone="forest" />
           </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-          <span className="badge badge-safe">{deployedCount} UNITS ON MISSION</span>
-          <span className="badge badge-ai">{standbyCount} READY ON STANDBY</span>
-        </div>
-      </div>
+        }
+      />
 
       {loading && (
-        <div className="glass-panel" style={{ padding: '24px', display: 'flex', alignItems: 'center', gap: '12px', color: 'var(--text-muted)' }}>
+        <div className="vd-surface" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '12px', color: 'var(--text-muted)' }}>
           <progress aria-label="Loading dispatch units" />
           <span>Loading dispatch units...</span>
         </div>
@@ -78,11 +61,11 @@ export const MissionsPage: React.FC<MissionsPageProps> = ({ refreshTrigger = 0 }
       {!loading && error && (
         <div
           role="alert"
-          className="glass-panel"
+          className="vd-surface"
           style={{
-            padding: '16px 20px',
+            padding: '16px',
             borderColor: 'var(--rose-danger)',
-            background: 'rgba(239, 68, 68, 0.12)',
+            background: 'var(--rose-tint)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -91,75 +74,64 @@ export const MissionsPage: React.FC<MissionsPageProps> = ({ refreshTrigger = 0 }
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-            <AlertTriangle size={16} color="var(--rose-danger)" aria-hidden="true" />
+            <AlertTriangle size={16} strokeWidth={1.75} color="var(--rose-danger)" aria-hidden="true" />
             {error}
           </span>
-          <button
-            type="button"
-            onClick={() => setNonce((n) => n + 1)}
-            style={{
-              minHeight: '30px',
-              padding: '4px 12px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid rgba(228, 87, 46, 0.45)',
-              background: 'rgba(228, 87, 46, 0.14)',
-              color: 'var(--text-main)',
-              fontSize: '0.78rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
-          >
-            <RefreshCw size={13} aria-hidden="true" /> Retry
+          <button type="button" onClick={() => setNonce((n) => n + 1)} className="vd-btn vd-btn-secondary">
+            <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span>Retry</span>
           </button>
         </div>
       )}
 
-      {/* Grid of Active Deployment Units */}
-      {!loading && !error && (
+      {!loading && !error && units.length === 0 && (
+        <div className="vd-surface" style={{ padding: '20px', color: 'var(--text-muted)' }}>
+          No tactical units registered yet.
+        </div>
+      )}
+
+      {!loading && !error && units.length > 0 && (
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
             gap: '16px',
           }}
         >
           {units.map((unit) => (
             <div
               key={unit.id}
-              className="glass-panel"
+              className="vd-surface"
               style={{
-                padding: '20px',
+                padding: '16px 20px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '14px',
-                borderLeft: `4px solid ${unit.status === 'DEPLOYED' ? 'var(--emerald-primary)' : 'var(--amber-warning)'}`,
+                gap: '12px',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span style={{ fontSize: '0.7rem', fontFamily: 'var(--font-mono)', color: 'var(--text-dim)' }}>
+                <span className="vd-mono" style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
                   {unit.id}
                 </span>
-                <span className={unit.status === 'DEPLOYED' ? 'badge badge-safe' : 'badge badge-warning'}>
-                  {unit.status}
-                </span>
+                <StatusDot
+                  label={unit.status}
+                  tone={unit.status === 'DEPLOYED' ? 'fire' : 'forest'}
+                />
               </div>
 
               <div>
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+                <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
                   {unit.name}
                 </h3>
-                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
-                  Unit Type: <span style={{ color: 'var(--cyan-ai)', fontWeight: 600 }}>{unit.type}</span>
-                  {unit.assignedIncidentId ? ` • Assigned: ${unit.assignedIncidentId}` : ''}
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '4px 0 0' }}>
+                  Type: <span className="vd-mono">{unit.type}</span>
+                  {unit.assignedIncidentId ? ` · Assigned: ${unit.assignedIncidentId}` : ''}
                 </p>
               </div>
 
               <div
                 style={{
-                  background: 'var(--bg-subtle)',
+                  background: 'var(--bg-card)',
                   border: '1px solid var(--border-glass)',
                   padding: '10px 12px',
                   borderRadius: 'var(--radius-sm)',
@@ -169,14 +141,14 @@ export const MissionsPage: React.FC<MissionsPageProps> = ({ refreshTrigger = 0 }
                   fontSize: '0.8rem',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <UserCheck size={14} color="var(--emerald-primary)" />
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <UserCheck size={16} strokeWidth={1.75} color="var(--emerald-primary)" aria-hidden="true" />
                   <span>{unit.personnelCount} Personnel</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--amber-warning)', fontWeight: 700 }}>
-                  <Clock size={14} />
-                  ETA: {unit.etaMinutes} mins
-                </div>
+                </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--amber-warning)', fontWeight: 600 }}>
+                  <Clock size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span>ETA {unit.etaMinutes} min</span>
+                </span>
               </div>
             </div>
           ))}

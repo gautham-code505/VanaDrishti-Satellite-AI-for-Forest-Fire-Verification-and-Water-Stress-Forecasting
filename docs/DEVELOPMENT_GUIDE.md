@@ -22,9 +22,9 @@ SQLite (`forestvigil.db` in the repository root) after a connection timeout. For
 The API reads `ml/outputs/`. To use outputs from another checkout, set `VANADRISHTI_ML_OUTPUTS` to that folder
 before starting it. `GET /api/ml/status` shows whether each file is real or mock.
 
-Sign-in: the sign-in screen lists six role accounts (`ml/CONTRACT.md`); click one to enter as that role, no
-password. They are created at startup. `ROLE_PICKER=0` turns the picker off; then accounts need passwords
-(`DEMO_PASSWORD` gives the six role accounts one). Tokens are signed with `AUTH_SECRET`; without it a deployment
+Sign-in: the sign-in screen lists six role accounts (`ml/CONTRACT.md`); choose one and enter the demo password
+`1234` (`DEMO_PASSWORD` overrides it). They are created, and reset to the demo password, at startup.
+`ROLE_PICKER=0` ends demo mode: the list is empty and, without `DEMO_PASSWORD`, `1234` stops working. Tokens are signed with `AUTH_SECRET`; without it a deployment
 derives a secret from its Postgres `DATABASE_URL`, and a laptop uses a fixed development secret.
 
 To rebuild the ML outputs, follow "Reproducing the paper results" in the [README](../README.md).

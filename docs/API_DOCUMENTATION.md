@@ -6,8 +6,9 @@ backend runs. The Vite dev server proxies `/api/*` to the backend, so the dashbo
 ## Sign-in, roles and areas
 
 Every endpoint except `GET /health`, `GET /api/auth/accounts`, `POST /api/auth/select` and `POST /api/auth/login`
-needs `Authorization: Bearer <accessToken>`. For now the sign-in screen picks a role account with one click
-(`POST /api/auth/select`, no password). Missing or expired token → 401; wrong role or outside the user's area → 403.
+needs `Authorization: Bearer <accessToken>`. For now the sign-in screen lists the six role accounts; choose
+one and enter the demo password `1234` (`POST /api/auth/login`). Passwordless `POST /api/auth/select` is off
+unless `PASSWORDLESS_LOGIN=1`. Missing or expired token → 401; wrong role or outside the user's area → 403.
 Five roles: Field Director (one reserve), Range Officer (one range), Field Staff (one beat), Analyst and
 Viewer (all reserves, read-only). Field reports, user management and the audit log are new endpoints.
 Exact shapes, the role table and the demo accounts: `ml/CONTRACT.md`, "Auth, roles and field reports".

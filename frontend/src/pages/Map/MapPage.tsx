@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { MapPin, X } from 'lucide-react';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatusDot } from '../../components/ui/StatusDot';
 import { TacticalMap } from '../../components/maps/TacticalMap';
 import { AlertWhyPanel } from '../../components/alerts/AlertWhyPanel';
 import { VerifiedAlertsList } from '../../components/alerts/VerifiedAlertsList';
@@ -57,42 +59,27 @@ export const MapPage: React.FC<MapPageProps> = ({
   }, [externalSelectedAlert]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-      <div
-        className="glass-panel"
-        style={{
-          padding: '16px 20px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '12px',
-        }}
-      >
-        <div>
-          <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
-            Tactical Reserve Map
-          </h2>
-          <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
-            Satellite fire alerts ({mlData.alertYear} season), active incidents, and 1 km water stress forecast
-            {mlData.waterWeek ? ` (${mlData.waterWeek})` : ''}
-          </p>
-        </div>
-
-        {(mlData.hasMockData || mlData.hasMissingData) && (
-          <span className="badge badge-warning">
-            {mlData.hasMissingData ? 'ML output missing' : 'Showing demo data'}
-          </span>
-        )}
-      </div>
+    <div className="vd-page">
+      <PageHeader
+        title="Tactical Reserve Map"
+        subtitle={`Satellite fire alerts (${mlData.alertYear === 'all' ? '2019–2025' : `${mlData.alertYear} season`}), active incidents, and 1 km water stress forecast${mlData.waterWeek ? ` (${mlData.waterWeek})` : ''}.`}
+        actions={
+          mlData.hasMockData || mlData.hasMissingData ? (
+            <StatusDot
+              label={mlData.hasMissingData ? 'ML output missing' : 'Showing demo data'}
+              tone={mlData.hasMissingData ? 'fire' : 'warning'}
+            />
+          ) : undefined
+        }
+      />
 
       {highlightedCellId && (
         <div
-          className="glass-panel"
+          className="vd-surface"
           style={{
             padding: '10px 14px',
             borderColor: 'var(--cyan-ai)',
-            background: 'var(--cyan-glow)',
+            background: 'var(--cyan-tint)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -100,28 +87,18 @@ export const MapPage: React.FC<MapPageProps> = ({
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem' }}>
-            <MapPin size={16} color="var(--cyan-ai)" aria-hidden="true" />
-            Highlighting 1 km water cell <strong style={{ fontFamily: 'var(--font-mono)' }}>{highlightedCellId}</strong>
+            <MapPin size={16} strokeWidth={1.75} color="var(--cyan-ai)" aria-hidden="true" />
+            Highlighting 1 km water cell <strong className="vd-mono">{highlightedCellId}</strong>
           </span>
           {onClearHighlightedCell && (
             <button
               type="button"
               onClick={onClearHighlightedCell}
-              style={{
-                padding: '4px 10px',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-glass)',
-                background: 'var(--bg-surface)',
-                color: 'var(--text-main)',
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-              }}
+              className="vd-btn vd-btn-secondary"
+              style={{ minHeight: '30px', padding: '0 10px', fontSize: '0.78rem' }}
             >
-              <X size={13} /> Clear
+              <X size={14} strokeWidth={1.75} aria-hidden="true" />
+              <span>Clear</span>
             </button>
           )}
         </div>

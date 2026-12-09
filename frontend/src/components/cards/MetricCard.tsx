@@ -5,7 +5,7 @@ interface MetricCardProps {
   title: string;
   value: string | number;
   subtitle: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
   trend?: string;
   trendType?: 'positive' | 'negative' | 'neutral';
   accentColor?: string;
@@ -15,64 +15,61 @@ export const MetricCard: React.FC<MetricCardProps> = ({
   title,
   value,
   subtitle,
-  icon: Icon,
   trend,
   trendType = 'neutral',
   accentColor = 'var(--emerald-primary)',
 }) => {
+  const deltaColor =
+    trendType === 'negative'
+      ? 'var(--rose-danger)'
+      : trendType === 'positive'
+        ? 'var(--emerald-primary)'
+        : 'var(--amber-warning)';
+
   return (
-    <div className="glass-panel" style={{
-      padding: '18px 20px',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '12px',
-      position: 'relative',
-      overflow: 'hidden',
-    }}>
-      {/* Accent Line */}
-      <div style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: '3px',
-        background: accentColor,
-      }} />
-
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-          {title}
-        </span>
-        <div style={{
-          padding: '8px',
-          borderRadius: '10px',
-          background: 'var(--bg-subtle)',
-          border: '1px solid var(--border-glass)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}>
-          <Icon size={20} color={accentColor} />
-        </div>
+    <div
+      className="vd-surface"
+      style={{
+        padding: '16px 20px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '8px',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <span
+          aria-hidden="true"
+          style={{
+            width: '8px',
+            height: '8px',
+            borderRadius: '50%',
+            background: accentColor,
+            flexShrink: 0,
+          }}
+        />
+        <span className="vd-small-caps">{title}</span>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px' }}>
-        <span style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--text-main)', fontFamily: 'var(--font-heading)' }}>
-          {value}
-        </span>
+      <div
+        style={{
+          fontSize: '1.75rem',
+          lineHeight: 1.15,
+          fontWeight: 700,
+          color: 'var(--text-main)',
+          fontVariantNumeric: 'tabular-nums',
+        }}
+      >
+        {value}
+      </div>
+
+      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+        <span>{subtitle}</span>
         {trend && (
-          <span style={{
-            fontSize: '0.75rem',
-            fontWeight: 600,
-            color: trendType === 'negative' ? 'var(--rose-danger)' : trendType === 'positive' ? 'var(--emerald-primary)' : 'var(--amber-warning)',
-          }}>
-            {trend}
-          </span>
+          <>
+            <span aria-hidden="true">·</span>
+            <span style={{ color: deltaColor, fontWeight: 600 }}>{trend}</span>
+          </>
         )}
-      </div>
-
-      <div style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>
-        {subtitle}
       </div>
     </div>
   );

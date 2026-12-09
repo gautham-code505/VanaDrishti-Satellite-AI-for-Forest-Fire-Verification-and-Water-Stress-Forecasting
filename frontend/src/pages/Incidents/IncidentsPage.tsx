@@ -1,14 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  ShieldAlert,
   Search,
-  Flame,
-  MapPin,
   Truck,
   AlertTriangle,
   CheckCircle2,
   RefreshCw,
 } from 'lucide-react';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatusDot } from '../../components/ui/StatusDot';
 import { fetchIncidents, resolveIncident, triggerEvaluateIncident } from '../../services/incidentService';
 import { EmergencyIncident } from '../../types/incident';
 import { formatLat, formatLng } from '../../utils/mlFormatting';
@@ -121,97 +120,61 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
     selectedIncident?.status === 'RESOLVED' || selectedIncident?.status === 'CONTAINED';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Header Controls & Filter Bar */}
-      <div
-        className="glass-panel"
-        style={{
-          padding: '16px 20px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: '16px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <ShieldAlert size={24} color="var(--rose-danger)" />
-          <div>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-              Forest Emergency Incidents Command
-            </h2>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: 0 }}>
-              Real-time wildfire tracking &amp; FLIR drone anomaly feeds
-            </p>
-          </div>
-        </div>
-
-        {/* Search & Severity Filters */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              background: 'var(--bg-subtle)',
-              border: '1px solid var(--border-glass)',
-              padding: '6px 12px',
-              borderRadius: 'var(--radius-sm)',
-              width: '240px',
-            }}
-          >
-            <Search size={16} color="var(--text-dim)" />
-            <input
-              type="text"
-              aria-label="Search incidents"
-              placeholder="Search sector, code, title..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+    <div className="vd-page">
+      <PageHeader
+        title="Forest Emergency Incidents"
+        subtitle="Active wildfire incidents scoped to your area, conformal evaluation details, and dispatch actions."
+        actions={
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <div
               style={{
-                background: 'transparent',
-                border: 'none',
-                color: 'var(--text-main)',
-                fontSize: '0.82rem',
-                outline: 'none',
-                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-glass)',
+                padding: '0 10px',
+                borderRadius: 'var(--radius-sm)',
+                height: '36px',
+                width: '220px',
               }}
-            />
-          </div>
-
-          <div style={{ display: 'flex', gap: '4px' }}>
-            {['ALL', 'CRITICAL', 'WARNING', 'MODERATE'].map((sev) => (
-              <button
-                key={sev}
-                type="button"
-                aria-pressed={selectedSeverity === sev}
-                onClick={() => setSelectedSeverity(sev)}
+            >
+              <Search size={16} strokeWidth={1.75} color="var(--text-dim)" aria-hidden="true" />
+              <input
+                type="text"
+                aria-label="Search incidents"
+                placeholder="Search sector, code, title..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 style={{
-                  background:
-                    selectedSeverity === sev
-                      ? sev === 'CRITICAL'
-                        ? 'var(--rose-danger)'
-                        : sev === 'WARNING'
-                          ? 'var(--amber-warning)'
-                          : 'var(--emerald-primary)'
-                      : 'var(--bg-subtle)',
-                  color:
-                    selectedSeverity === sev
-                      ? '#ffffff'
-                      : 'var(--text-main)',
-                  border: '1px solid var(--border-glass)',
-                  padding: '6px 12px',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 0,
+                  color: 'var(--text-main)',
+                  fontSize: '0.84rem',
+                  outline: 'none',
+                  width: '100%',
                 }}
-              >
-                {sev}
-              </button>
-            ))}
+              />
+            </div>
+
+            <div style={{ display: 'flex', gap: '4px' }} role="group" aria-label="Filter by severity">
+              {['ALL', 'CRITICAL', 'WARNING', 'MODERATE'].map((sev) => (
+                <button
+                  key={sev}
+                  type="button"
+                  aria-pressed={selectedSeverity === sev}
+                  onClick={() => setSelectedSeverity(sev)}
+                  className={selectedSeverity === sev ? 'vd-btn vd-btn-primary' : 'vd-btn vd-btn-secondary'}
+                  style={{ minHeight: '36px', padding: '0 10px', fontSize: '0.76rem' }}
+                >
+                  {sev}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-      </div>
+        }
+      />
 
       {loading && (
         <div className="glass-panel" style={{ padding: '24px', display: 'flex', alignItems: 'center', gap: '12px', color: 'var(--text-muted)' }}>
@@ -279,41 +242,33 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
                       setActionError(null);
                       setSelectedIncident(inc);
                     }}
-                    className="glass-panel"
+                    className="vd-surface"
                     style={{
                       width: '100%',
                       textAlign: 'left',
                       padding: '16px',
                       cursor: 'pointer',
-                      border: `1px solid ${isSelected ? 'var(--emerald-primary)' : 'var(--border-glass)'}`,
-                      background: isSelected ? 'rgba(16, 185, 129, 0.06)' : 'var(--bg-card)',
+                      borderColor: isSelected ? 'var(--emerald-primary)' : 'var(--border-glass)',
+                      borderLeftWidth: isSelected ? '3px' : '1px',
+                      background: isSelected ? 'var(--bg-card)' : 'var(--bg-surface)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: '10px',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '8px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <Flame size={18} color={inc.severity === 'CRITICAL' ? 'var(--rose-danger)' : 'var(--amber-warning)'} />
-                        <span style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--text-main)' }}>
-                          {inc.codeName}
-                        </span>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span className="badge badge-ai" style={{ fontSize: '0.65rem' }}>
-                          {inc.status}
-                        </span>
-                        <span
-                          className={
-                            inc.severity === 'CRITICAL'
-                              ? 'badge badge-critical'
-                              : inc.severity === 'WARNING'
-                                ? 'badge badge-warning'
-                                : 'badge badge-safe'
-                          }
-                        >
-                          {inc.severity}
-                        </span>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: '8px', flexWrap: 'wrap' }}>
+                      <span className="vd-mono" style={{ fontWeight: 600, fontSize: '0.92rem', color: 'var(--text-main)' }}>
+                        {inc.codeName}
+                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <StatusDot
+                          label={inc.status}
+                          tone={inc.status === 'RESOLVED' || inc.status === 'CONTAINED' ? 'forest' : 'water'}
+                        />
+                        <StatusDot
+                          label={inc.severity}
+                          tone={inc.severity === 'CRITICAL' ? 'fire' : inc.severity === 'WARNING' ? 'warning' : 'forest'}
+                        />
                       </div>
                     </div>
 
@@ -327,19 +282,16 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        fontSize: '0.75rem',
+                        fontSize: '0.76rem',
                         color: 'var(--text-dim)',
-                        paddingTop: '6px',
-                        borderTop: '1px solid rgba(255, 255, 255, 0.05)',
+                        paddingTop: '8px',
+                        borderTop: '1px solid var(--border-glass)',
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <MapPin size={12} color="var(--cyan-ai)" />
-                        {inc.location.sector}
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--rose-danger)', fontWeight: 700 }}>
+                      <span>{inc.location.sector}</span>
+                      <span style={{ color: 'var(--rose-danger)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                         AI Risk: {inc.aiRisk.riskScorePercent}%
-                      </div>
+                      </span>
                     </div>
                   </button>
                 );
@@ -364,71 +316,34 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
                   <button
                     type="button"
                     disabled={evaluating}
+                    title={evaluating ? 'Re-evaluation in progress' : undefined}
                     onClick={() => handleReevaluate(selectedIncident)}
-                    style={{
-                      background: 'rgba(6, 182, 212, 0.16)',
-                      color: 'var(--cyan-ai)',
-                      border: '1px solid rgba(6, 182, 212, 0.4)',
-                      padding: '8px 14px',
-                      borderRadius: 'var(--radius-sm)',
-                      fontWeight: 800,
-                      fontSize: '0.78rem',
-                      cursor: evaluating ? 'wait' : 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
+                    className="vd-btn vd-btn-secondary"
                   >
-                    <RefreshCw size={14} aria-hidden="true" />
+                    <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" />
                     <span>{evaluating ? 'Re-evaluating...' : 'Re-evaluate'}</span>
                   </button>
 
                   <button
                     type="button"
                     disabled={isSelectedClosed}
+                    title={isSelectedClosed ? 'Incident already closed' : undefined}
                     onClick={() => onOpenDispatch(selectedIncident)}
-                    style={{
-                      background: isSelectedClosed
-                        ? 'var(--bg-subtle)'
-                        : 'var(--emerald-primary)',
-                      color: isSelectedClosed ? 'var(--text-muted)' : '#ffffff',
-                      border: 'none',
-                      padding: '8px 14px',
-                      borderRadius: 'var(--radius-sm)',
-                      fontWeight: 800,
-                      fontSize: '0.78rem',
-                      cursor: isSelectedClosed ? 'not-allowed' : 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
+                    className="vd-btn vd-btn-primary"
                   >
-                    <Truck size={15} />
-                    <span>DISPATCH UNITS</span>
+                    <Truck size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Dispatch units</span>
                   </button>
 
                   <button
                     type="button"
                     disabled={isSelectedClosed || resolving}
+                    title={isSelectedClosed ? 'Incident already closed' : undefined}
                     onClick={() => handleResolve(selectedIncident)}
-                    style={{
-                      background: isSelectedClosed
-                        ? 'rgba(16, 185, 129, 0.14)'
-                        : 'rgba(16, 185, 129, 0.2)',
-                      color: 'var(--emerald-primary)',
-                      border: '1px solid rgba(16, 185, 129, 0.45)',
-                      padding: '8px 14px',
-                      borderRadius: 'var(--radius-sm)',
-                      fontWeight: 800,
-                      fontSize: '0.78rem',
-                      cursor: isSelectedClosed || resolving ? 'not-allowed' : 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
+                    className="vd-btn vd-btn-secondary"
                   >
-                    <CheckCircle2 size={15} />
-                    <span>{resolving ? 'RESOLVING...' : isSelectedClosed ? selectedIncident.status : 'RESOLVE'}</span>
+                    <CheckCircle2 size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <span>{resolving ? 'Resolving...' : isSelectedClosed ? selectedIncident.status : 'Resolve'}</span>
                   </button>
                 </div>
               </div>

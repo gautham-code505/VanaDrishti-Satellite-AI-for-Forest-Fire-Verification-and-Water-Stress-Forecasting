@@ -1,5 +1,7 @@
 import React, { FormEvent, useEffect, useState } from 'react';
-import { AlertTriangle, UserPlus, Users } from 'lucide-react';
+import { AlertTriangle, UserPlus } from 'lucide-react';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatusDot } from '../../components/ui/StatusDot';
 import { useAuth } from '../../contexts/AuthContext';
 import { listBeats } from '../../services/patrolService';
 import { createUser, listUsers, updateUser } from '../../services/usersService';
@@ -71,33 +73,23 @@ export const UsersPage: React.FC = () => {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div className="glass-panel" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <Users size={24} color="var(--emerald-primary)" />
-        <div>
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>
-            Reserve Users ({currentUser?.reserve ?? 'Reserve'})
-          </h2>
-          <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
-            Create Range Officers, Field Staff, or Viewers within your reserve and manage access
-          </p>
-        </div>
-      </div>
+    <div className="vd-page">
+      <PageHeader
+        title={`Reserve Users (${currentUser?.reserve ?? 'Reserve'})`}
+        subtitle="Create Range Officers, Field Staff, or Viewers within your reserve and manage access."
+      />
 
       {error && (
-        <div role="alert" className="glass-panel" style={{ padding: '12px 16px', borderColor: 'var(--rose-danger)', background: 'var(--rose-glow)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <AlertTriangle size={16} color="var(--rose-danger)" />
+        <div role="alert" className="vd-surface" style={{ padding: '12px 16px', borderColor: 'var(--rose-danger)', background: 'var(--rose-tint)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <AlertTriangle size={16} strokeWidth={1.75} color="var(--rose-danger)" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px', alignItems: 'start' }}>
         {/* Create User Form */}
-        <form onSubmit={handleCreate} className="glass-panel" style={{ padding: '20px', display: 'grid', gap: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <UserPlus size={18} color="var(--emerald-primary)" />
-            <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>Create Account</h3>
-          </div>
+        <form onSubmit={handleCreate} className="vd-surface" style={{ padding: '20px', display: 'grid', gap: '12px' }}>
+          <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>Create Account</h3>
 
           <label style={{ fontSize: '0.76rem', fontWeight: 700 }}>
             Username
@@ -150,68 +142,65 @@ export const UsersPage: React.FC = () => {
           </label>
 
           {formError && (
-            <div role="alert" style={{ padding: '8px 10px', borderRadius: 'var(--radius-sm)', background: 'var(--rose-glow)', border: '1px solid var(--rose-danger)', fontSize: '0.8rem' }}>
+            <div role="alert" style={{ padding: '8px 10px', borderRadius: 'var(--radius-sm)', background: 'var(--rose-tint)', border: '1px solid var(--rose-danger)', fontSize: '0.82rem' }}>
               {formError}
             </div>
           )}
 
-          <button type="submit" disabled={creating} className="btn-primary">
-            {creating ? 'Creating...' : 'Create User'}
+          <button type="submit" disabled={creating} className="vd-btn vd-btn-primary">
+            <UserPlus size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span>{creating ? 'Creating...' : 'Create User'}</span>
           </button>
         </form>
 
         {/* Users Table */}
-        <section className="glass-panel" style={{ padding: '20px' }}>
-          <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: '0 0 12px' }}>Accounts ({users.length})</h3>
+        <section className="vd-surface" style={{ padding: '20px' }}>
+          <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: '0 0 12px' }}>Accounts ({users.length})</h3>
           {loading ? (
             <progress aria-label="Loading users" />
+          ) : users.length === 0 ? (
+            <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)', margin: 0 }}>
+              No reserve accounts listed yet. Create a Range Officer, Field Staff, or Viewer account using the form.
+            </p>
           ) : (
             <div className="table-wrapper">
-              <table className="tanker-table">
+              <table className="vd-table">
                 <thead>
-                  <tr style={{ borderBottom: '1px solid var(--border-glass)', color: 'var(--text-muted)' }}>
-                    <th scope="col" style={{ padding: '8px 10px' }}>User</th>
-                    <th scope="col" style={{ padding: '8px 10px' }}>Role</th>
-                    <th scope="col" style={{ padding: '8px 10px' }}>Range / Beat</th>
-                    <th scope="col" style={{ padding: '8px 10px' }}>Status</th>
-                    <th scope="col" style={{ padding: '8px 10px' }}>Action</th>
+                  <tr>
+                    <th scope="col">User</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Range / Beat</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {users.map((u) => {
                     const isSelf = u.id === currentUser?.id;
                     return (
-                      <tr key={u.id} style={{ borderBottom: '1px solid var(--border-glass)' }}>
-                        <td data-label="User" style={{ padding: '10px' }}>
-                          <div style={{ fontWeight: 700 }}>{u.displayName}</div>
-                          <div style={{ fontSize: '0.72rem', fontFamily: 'var(--font-mono)', color: 'var(--text-dim)' }}>{u.username}</div>
+                      <tr key={u.id}>
+                        <td data-label="User">
+                          <div style={{ fontWeight: 600 }}>{u.displayName}</div>
+                          <div className="vd-mono" style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>{u.username}</div>
                         </td>
-                        <td data-label="Role" style={{ padding: '10px' }}>{u.role}</td>
-                        <td data-label="Area" style={{ padding: '10px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        <td data-label="Role" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{u.role}</td>
+                        <td data-label="Area" style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                           {[u.rangeName, u.beatId].filter(Boolean).join(' · ') || 'Reserve-wide'}
                         </td>
-                        <td data-label="Status" style={{ padding: '10px' }}>
-                          <span className={u.active ? 'badge badge-safe' : 'badge badge-neutral'}>
-                            {u.active ? 'Active' : 'Inactive'}
-                          </span>
+                        <td data-label="Status">
+                          <StatusDot
+                            label={u.active ? 'Active' : 'Inactive'}
+                            tone={u.active ? 'forest' : 'neutral'}
+                          />
                         </td>
-                        <td data-label="Action" style={{ padding: '10px' }}>
+                        <td data-label="Action">
                           <button
                             type="button"
                             disabled={isSelf}
                             title={isSelf ? 'Cannot deactivate your own account' : undefined}
                             onClick={() => toggleActive(u)}
-                            style={{
-                              padding: '5px 10px',
-                              borderRadius: 'var(--radius-sm)',
-                              border: '1px solid var(--border-glass)',
-                              background: 'var(--bg-surface)',
-                              color: u.active ? 'var(--rose-danger)' : 'var(--emerald-primary)',
-                              fontWeight: 700,
-                              fontSize: '0.74rem',
-                              cursor: isSelf ? 'not-allowed' : 'pointer',
-                              opacity: isSelf ? 0.5 : 1,
-                            }}
+                            className={u.active ? 'vd-btn vd-btn-destructive' : 'vd-btn vd-btn-secondary'}
+                            style={{ minHeight: '32px', padding: '0 10px', fontSize: '0.78rem' }}
                           >
                             {u.active ? 'Deactivate' : 'Activate'}
                           </button>
