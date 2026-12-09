@@ -15,7 +15,7 @@ import {
 
 export interface EventsQueryParams {
   family?: EventFamily | '';
-  state?: EventState | '';
+  state?: EventState | 'open' | '';
   priority?: EventPriority | '';
   reserve?: string;
   since?: string;
@@ -66,8 +66,15 @@ export async function fetchEvents(params: EventsQueryParams = {}): Promise<Event
       const raw = (mod.default ?? mod) as EventsPageResponse;
       let items = raw.items ?? [];
       if (params.family) items = items.filter((e) => e.family === params.family);
-      if (params.state) items = items.filter((e) => e.state === params.state);
-      else items = items.filter((e) => e.state !== 'MERGED');
+      if (params.state === 'open') {
+        items = items.filter(
+          (e) => e.state === 'NEW' || e.state === 'ASSIGNED' || e.state === 'VERIFYING'
+        );
+      } else if (params.state) {
+        items = items.filter((e) => e.state === params.state);
+      } else {
+        items = items.filter((e) => e.state !== 'MERGED');
+      }
       if (params.priority) items = items.filter((e) => e.priority === params.priority);
       if (params.reserve) items = items.filter((e) => e.reserve === params.reserve);
       if (params.since) items = items.filter((e) => e.observedAt >= params.since!);
