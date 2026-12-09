@@ -10,7 +10,7 @@ import os
 import secrets
 
 from backend.app.api import auth as auth_api, field, incidents, ml, patrols
-from backend.app.core.security import hash_password
+from backend.app.core.security import hash_password, verify_password
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -26,8 +26,8 @@ except Exception as e:
 
 from contextlib import asynccontextmanager
 
-# Role accounts for the sign-in picker (ml/CONTRACT.md). Always created; existing accounts are never changed.
-# Without DEMO_PASSWORD they have no usable password: they sign in only through the role picker.
+# Role accounts for the sign-in screen (ml/CONTRACT.md). Always created. In demo mode they share the demo
+# password (1234, or DEMO_PASSWORD); with ROLE_PICKER=0 and no DEMO_PASSWORD it is random, so 1234 stops working.
 DEMO_USERS = [
     ("director.mudumalai", "Field Director, Mudumalai", "FIELD_DIRECTOR", "Mudumalai", None, None),
     ("rfo.masinagudi", "RFO, Masinagudi Range", "RANGE_OFFICER", "Mudumalai", "Masinagudi Range", None),
@@ -38,20 +38,35 @@ DEMO_USERS = [
 ]
 
 
+DEFAULT_DEMO_PASSWORD = "1234"
+
+
+def demo_password() -> str | None:
+    """The shared password of the six role accounts, or None when demo mode is off."""
+    if os.environ.get("DEMO_PASSWORD"):
+        return os.environ["DEMO_PASSWORD"]
+    return DEFAULT_DEMO_PASSWORD if os.environ.get("ROLE_PICKER", "1") != "0" else None
+
+
 def seed_demo_users(db) -> int:
-    password = os.environ.get("DEMO_PASSWORD") or secrets.token_urlsafe(32)
-    existing = {u.username for u in db.query(models.User).all()}
+    """Create missing role accounts and keep all six on the current demo password; returns how many were added."""
+    password = demo_password()
+    users = {u.username: u for u in db.query(models.User).all()}
     now = datetime.now(timezone.utc).isoformat()
     added = 0
     for username, name, role, reserve, range_name, beat_id in DEMO_USERS:
-        if username in existing:
-            continue
-        db.add(models.User(
-            id=f"USR-{username.upper().replace('.', '-')}", username=username, displayName=name,
-            passwordHash=hash_password(password), role=role, reserve=reserve, rangeName=range_name,
-            beatId=beat_id, active=1, createdAt=now,
-        ))
-        added += 1
+        user = users.get(username)
+        if user is None:
+            db.add(models.User(
+                id=f"USR-{username.upper().replace('.', '-')}", username=username, displayName=name,
+                passwordHash=hash_password(password or secrets.token_urlsafe(32)), role=role, reserve=reserve,
+                rangeName=range_name, beatId=beat_id, active=1, createdAt=now,
+            ))
+            added += 1
+        elif password is not None and not verify_password(password, user.passwordHash):
+            user.passwordHash = hash_password(password)
+        elif password is None and verify_password(DEFAULT_DEMO_PASSWORD, user.passwordHash):
+            user.passwordHash = hash_password(secrets.token_urlsafe(32))
     db.commit()
     return added
 

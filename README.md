@@ -67,6 +67,43 @@ pytest .
 reserve-month), with seed 42 and 1,000 resamples. It reports each method and the paired gain of the model
 over each baseline. Its outputs (`results.json`, `table_*.csv|tex`, `fig_*.png|pdf`) are committed.
 
+## Computational setup
+All models are trained and evaluated on one student laptop, CPU only. No GPU and no cloud training were
+used; Earth Engine does the pixel work on Google's servers (8- and 16-day composites reduced to 1 km cells
+and to alert points), and the laptop handles only the resulting tables.
+
+| | |
+|---|---|
+| CPU | Intel Core i5-13420H, 8 cores / 12 threads |
+| RAM | 16 GB |
+| GPU | NVIDIA RTX 3050 4 GB present, **not used** |
+| OS | Windows 11 |
+| Software | Python 3.13.15, LightGBM 4.7.0, NumPy 2.5.2, SciPy 1.18.1, scikit-learn 1.9.1, Matplotlib 3.11.2, earthengine-api 1.7.53 |
+| Seeds | fixed (42) in every script |
+
+Wall-clock times, measured on 9 Dec 2026 on the machine above (training from the extracted tables; the
+Earth Engine extraction runs server-side beforehand):
+
+| Step | Data | Time |
+|---|---|---|
+| `water_forecast.train` | 4,470 cells, LightGBM discrete-time hazard model, 3 baselines, split-conformal intervals | 64 s |
+| `fire_verifier.train` | 2,436 labelled VIIRS alerts, leave-one-reserve-out LightGBM, Venn–Abers + Mondrian conformal | 34 s |
+| `evaluation.make_paper_results` | block bootstrap, 1,000 resamples, all tables and figures | 4.3 min |
+
+Re-running the three steps reproduces `ml/outputs/paper/results.json` exactly.
+
+Why CPU: with a few thousand rows, gradient-boosted trees train in seconds and moving data to a GPU costs
+more than it saves. The water model is a LightGBM hazard model on person-period rows rather than
+scikit-survival's gradient-boosting survival model, which scales poorly on larger tables.
+
+Paper text (Experimental setup):
+
+> All experiments ran on a single laptop (Intel Core i5-13420H, 8 cores, 16 GB RAM, Windows 11) without a
+> GPU. Image compositing and zonal reduction were done server-side in Google Earth Engine, so the local
+> pipeline works only on tables. Training the water dry-up model took 64 s and the fire verifier 34 s; the
+> full evaluation with 1,000 block-bootstrap resamples took 4.3 min (Python 3.13, LightGBM 4.7, fixed seeds).
+> The complete pipeline is therefore reproducible on ordinary student hardware.
+
 ## Ethics
 Exact water-source locations are never published, because they show poachers where animals gather.
 Public outputs are aggregated to a 1 km grid; exact locations are shared only with the forest department.

@@ -115,15 +115,51 @@ def test_bad_login_and_missing_token(client):
     assert client.get("/health").status_code == 200
 
 
-def test_role_accounts_without_demo_password_have_no_usable_password(tmp_path, monkeypatch):
-    monkeypatch.delenv("DEMO_PASSWORD", raising=False)
-    engine = create_engine(f"sqlite:///{tmp_path / 'nodemo.db'}")
+def _seed_db(tmp_path, name):
+    engine = create_engine(f"sqlite:///{tmp_path / name}")
     Base.metadata.create_all(bind=engine)
-    Session = sessionmaker(bind=engine)
-    db = Session()
+    return engine, sessionmaker(bind=engine)()
+
+
+def test_role_accounts_use_1234_in_demo_mode(tmp_path, monkeypatch):
+    monkeypatch.delenv("DEMO_PASSWORD", raising=False)
+    monkeypatch.delenv("ROLE_PICKER", raising=False)
+    engine, db = _seed_db(tmp_path, "demo.db")
     assert main.seed_demo_users(db) == len(main.DEMO_USERS)
     assert main.seed_demo_users(db) == 0  # never duplicated
     for user in db.query(models.User).all():
+        assert security.verify_password("1234", user.passwordHash)
+    db.close()
+    engine.dispose()
+
+
+def test_startup_resets_role_accounts_to_demo_password(tmp_path, monkeypatch):
+    monkeypatch.delenv("ROLE_PICKER", raising=False)
+    monkeypatch.setenv("DEMO_PASSWORD", "old-password")
+    engine, db = _seed_db(tmp_path, "reset.db")
+    main.seed_demo_users(db)
+    db.add(models.User(id="USR-OWN", username="rfo.own", displayName="Own", passwordHash=security.hash_password("own-pw"),
+                       role="RANGE_OFFICER", reserve="Mudumalai", rangeName="Masinagudi Range", active=1, createdAt="x"))
+    db.commit()
+    monkeypatch.delenv("DEMO_PASSWORD")
+    main.seed_demo_users(db)  # demo mode, default password
+    director = db.query(models.User).filter_by(username="director.mudumalai").one()
+    assert security.verify_password("1234", director.passwordHash)
+    own = db.query(models.User).filter_by(username="rfo.own").one()
+    assert security.verify_password("own-pw", own.passwordHash)  # accounts made by a director are left alone
+    db.close()
+    engine.dispose()
+
+
+def test_ending_demo_mode_retires_1234(tmp_path, monkeypatch):
+    monkeypatch.delenv("DEMO_PASSWORD", raising=False)
+    monkeypatch.delenv("ROLE_PICKER", raising=False)
+    engine, db = _seed_db(tmp_path, "off.db")
+    main.seed_demo_users(db)
+    monkeypatch.setenv("ROLE_PICKER", "0")
+    main.seed_demo_users(db)
+    for user in db.query(models.User).all():
+        assert not security.verify_password("1234", user.passwordHash)
         assert not security.verify_password("", user.passwordHash)
     db.close()
     engine.dispose()
@@ -131,7 +167,19 @@ def test_role_accounts_without_demo_password_have_no_usable_password(tmp_path, m
 
 # --- role picker (click to sign in) -------------------------------------------------------------
 
-def test_role_picker_lists_accounts_and_signs_in(client):
+def test_role_accounts_listed_and_sign_in_with_password(client):
+    accounts = client.get("/api/auth/accounts").json()
+    assert [a["username"] for a in accounts] == [row[0] for row in main.DEMO_USERS]
+    res = login(client, accounts[0]["username"])
+    assert res.status_code == 200 and res.json()["user"]["role"] == "FIELD_DIRECTOR"
+
+
+def test_passwordless_sign_in_is_off_by_default(client):
+    assert client.post("/api/auth/select", json={"username": "analyst"}).status_code == 403
+
+
+def test_role_picker_lists_accounts_and_signs_in(client, monkeypatch):
+    monkeypatch.setenv("PASSWORDLESS_LOGIN", "1")
     accounts = client.get("/api/auth/accounts").json()
     assert [a["username"] for a in accounts] == [row[0] for row in main.DEMO_USERS]
     assert {a["role"] for a in accounts} == {"FIELD_DIRECTOR", "RANGE_OFFICER", "FIELD_STAFF", "ANALYST", "VIEWER"}
@@ -143,7 +191,8 @@ def test_role_picker_lists_accounts_and_signs_in(client):
     assert any(e["action"] == "LOGIN_ROLE" and e["username"] == "rfo.masinagudi" for e in audit)
 
 
-def test_role_picker_only_offers_role_accounts(client):
+def test_role_picker_only_offers_role_accounts(client, monkeypatch):
+    monkeypatch.setenv("PASSWORDLESS_LOGIN", "1")
     director = as_user(client, "director.mudumalai")
     client.post("/api/users", headers=director, json={
         "username": "rfo.extra", "displayName": "Extra RFO", "password": "long-enough-pw",
@@ -156,6 +205,7 @@ def test_role_picker_only_offers_role_accounts(client):
 
 def test_role_picker_can_be_turned_off(client, monkeypatch):
     monkeypatch.setenv("ROLE_PICKER", "0")
+    monkeypatch.setenv("PASSWORDLESS_LOGIN", "1")
     assert client.get("/api/auth/accounts").json() == []
     assert client.post("/api/auth/select", json={"username": "analyst"}).status_code == 403
     assert login(client, "analyst").status_code == 200  # passwords still work
