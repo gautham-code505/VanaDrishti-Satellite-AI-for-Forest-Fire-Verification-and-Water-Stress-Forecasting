@@ -304,6 +304,30 @@ seed 42, and a model card JSON (version, data window, features, metrics, conform
 4. **Senna regrowth.** Time-series recovery curve per cleared plot, then a classifier trained on plots the field
    team has checked.
 
+**Evaluation metrics (what each model is judged on):**
+
+| Model | Ranking / skill | Calibration and uncertainty | Operational number officers understand |
+|---|---|---|---|
+| Fire verifier | ROC-AUC, PR-AUC (shown next to the fire share, its no-skill line) | Brier score, reliability curve, conformal coverage and singleton rate per class | False alarms removed while keeping 95% of real fires |
+| Water dry-up | Harrell's and Uno's C-index (Uno handles censoring), time-dependent AUC at 16 / 32 / 64 days | Integrated Brier score (censoring-weighted), interval coverage and width | Precision@10 of the tanker list; MAE in days on cells that did dry |
+| Dry-season stress | Index: Spearman with next-period water loss and fire count; forecast: skill vs climatology `1 − MSE/MSE_clim` | CRPS if probabilistic | Known stress events caught in the top 10% of beats, and how many days early |
+| Clearing verifier | ROC-AUC, PR-AUC, F1 | Brier, reliability curve | User's and producer's accuracy; area-adjusted accuracy (Olofsson good practice) |
+| Conflict risk | Spatial-block AUC, continuous Boyce index (right for presence-only data) | Not absolute (presence-background) | Share of incidents inside the top 10% of risk area |
+| Senna regrowth | Per-class user's / producer's accuracy, F1 | Reliability curve | Months between real regrowth and detection |
+
+Every metric comes with a 95% block-bootstrap interval (blocks = cell or reserve-month), and every gain over a
+baseline is a *paired* bootstrap difference. Folds keep a spatial buffer (≥ 2 km) so neighbouring cells don't
+leak. Hyperparameters, if tuned, are tuned inside the training folds only (nested), never on the test reserve.
+
+**Efficiency:**
+- One shared feature table: 1 km cell × 8-day period, built once in Earth Engine and stored as float32 Parquet,
+  read by water, stress and conflict models (only new columns are exported, not whole tables).
+- Export only what changed since the last run (incremental by period); keep raw exports out of git.
+- LightGBM: `n_jobs=8` (physical cores), early stopping on a held-out fold, `deterministic=True`, seed 42;
+  tuning at most 50 trials, small trees (`num_leaves` 7–31) for small label sets.
+- Score only new events (`state=NEW`, no score yet), not the whole history.
+- Model files saved with their card; `predict.py` loads once and scores in batches.
+
 **Rules for all models:** a baseline is always reported, including when the model loses; intervals must reach
 their stated coverage on held-out data; weather is a coarse covariate (IMD 1°, ERA5 ~9 km); outputs follow
 `ml/CONTRACT.md`; sensitive outputs stay at 1 km.
@@ -407,3 +431,5 @@ payments, anything replacing M-STrIPES or official warnings.
 - More than ~50 concurrent users or long jobs → move the API off serverless.
 - Patrol tracks (`observations`) at volume → partition by month.
 - Export adapter to SMART/EarthRanger (SERCA) once a partner asks for it.
+
+Who builds which part, in what order and how it is checked: [WORK_PLAN.md](WORK_PLAN.md).
