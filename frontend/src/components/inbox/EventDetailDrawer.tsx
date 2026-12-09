@@ -11,19 +11,18 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  EventAssignee,
   EventPriority,
   EventState,
   EventVerdictValue,
   InboxEventDetail,
 } from '../../types/events';
-import type { User } from '../../types/auth';
 import {
+  fetchEventAssignees,
   fetchEventDetail,
   patchEvent,
   postEventVerdict,
 } from '../../services/eventsService';
-import { listUsers } from '../../services/usersService';
-import { fetchRoleAccounts } from '../../services/authService';
 import { ApiError } from '../../services/apiClient';
 import { useAuth } from '../../contexts/AuthContext';
 import { StatusDot, StatusTone } from '../ui/StatusDot';
@@ -59,6 +58,26 @@ const PRIORITY_STYLE: Record<EventPriority, { bg: string; color: string; border:
   P4: { bg: 'var(--bg-subtle)', color: 'var(--text-muted)', border: 'var(--border-glass)' },
 };
 
+const CLOSED_STATE_LABEL: Partial<Record<EventState, string>> = {
+  RESOLVED: 'Resolved · no further action',
+  FALSE_ALARM: 'False alarm · no further action',
+  MERGED: 'Merged · no further action',
+  EXPIRED: 'Expired · no further action',
+};
+
+function formatObservedDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const datePart = iso.slice(0, 10);
+  const parsed = new Date(`${datePart}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(parsed);
+}
+
 function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -87,7 +106,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   // Assignee & priority override state (RFO / Director)
-  const [assignees, setAssignees] = useState<User[]>([]);
+  const [assignees, setAssignees] = useState<EventAssignee[]>([]);
   const [selectedAssigneeId, setSelectedAssigneeId] = useState<string>('');
   const [overridePriority, setOverridePriority] = useState<EventPriority>('P1');
   const [priorityReason, setPriorityReason] = useState<string>('');
@@ -138,33 +157,23 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
     void loadDetail(eventId);
   }, [eventId, loadDetail]);
 
-  // Load eligible assignees for RFO / Director
+  // Load eligible assignees for RFO / Director on open events
   useEffect(() => {
-    if (!canManage || !detail) return;
+    if (!canManage || !detail || detail.state in CLOSED_STATE_LABEL) return;
     let cancelled = false;
 
-    const loadCandidates = async () => {
-      try {
-        const allUsers =
-          role === 'FIELD_DIRECTOR' ? await listUsers() : await fetchRoleAccounts();
-        if (cancelled) return;
-        const eligible = allUsers.filter(
-          (u) =>
-            u.active &&
-            (u.role === 'FIELD_STAFF' || u.role === 'RANGE_OFFICER') &&
-            (!detail.reserve || !u.reserve || u.reserve === detail.reserve)
-        );
-        setAssignees(eligible);
-      } catch {
+    fetchEventAssignees(detail.id)
+      .then((list) => {
+        if (!cancelled) setAssignees(list);
+      })
+      .catch(() => {
         if (!cancelled) setAssignees([]);
-      }
-    };
+      });
 
-    void loadCandidates();
     return () => {
       cancelled = true;
     };
-  }, [canManage, detail, role]);
+  }, [canManage, detail]);
 
   if (!eventId) return null;
 
@@ -288,6 +297,8 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
     ? (detailsObj.reasons as string[])
     : [];
 
+  const closedNotice = detail ? CLOSED_STATE_LABEL[detail.state] : undefined;
+
   return (
     <aside
       aria-label="Event detail"
@@ -299,6 +310,9 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
         display: 'flex',
         flexDirection: 'column',
         gap: '16px',
+        minWidth: 0,
+        maxWidth: '100%',
+        boxSizing: 'border-box',
       }}
     >
       <div
@@ -390,7 +404,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                 {detail.reserve}
                 {detail.rangeName ? ` · ${detail.rangeName}` : ''}
                 {detail.beatId ? ` · ${detail.beatId}` : ''} · Observed{' '}
-                {formatDateTime(detail.observedAt)}
+                {formatObservedDate(detail.observedAt)}
               </p>
             </>
           ) : (
@@ -674,8 +688,26 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
             )}
           </div>
 
+          {/* Closed event notice */}
+          {closedNotice && (
+            <div
+              role="status"
+              style={{
+                padding: '10px 12px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--border-glass)',
+                background: 'var(--bg-surface)',
+                color: 'var(--text-muted)',
+                fontSize: '0.83rem',
+                fontWeight: 500,
+              }}
+            >
+              {closedNotice}
+            </div>
+          )}
+
           {/* RFO / Field Director Actions */}
-          {canManage && (
+          {!closedNotice && canManage && (
             <div
               style={{
                 padding: '12px',
@@ -700,13 +732,13 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
               </h4>
 
               {/* Assign / Unassign */}
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', minWidth: 0 }}>
                 <select
                   aria-label="Select assignee"
                   value={selectedAssigneeId}
                   onChange={(e) => setSelectedAssigneeId(e.target.value)}
                   className="vd-input"
-                  style={{ flex: '1 1 180px', height: '36px' }}
+                  style={{ flex: '1 1 180px', minWidth: 0, maxWidth: '100%', height: '36px' }}
                 >
                   <option value="">Select staff in {detail.reserve}...</option>
                   {assignees.map((u) => (
@@ -777,7 +809,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
           )}
 
           {/* Field Staff Actions */}
-          {isFieldStaff && (
+          {!closedNotice && isFieldStaff && (
             <div
               style={{
                 padding: '12px',

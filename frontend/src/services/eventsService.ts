@@ -1,6 +1,7 @@
 import { apiRequest, NetworkOfflineError } from './apiClient';
 import {
   DataSource,
+  EventAssignee,
   EventFamily,
   EventPriority,
   EventState,
@@ -113,6 +114,19 @@ export function postEventVerdict(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
+}
+
+export async function fetchEventAssignees(eventId: string): Promise<EventAssignee[]> {
+  try {
+    return await apiRequest<EventAssignee[]>(
+      `/api/events/${encodeURIComponent(eventId)}/assignees`
+    );
+  } catch (err) {
+    if (err instanceof NetworkOfflineError) {
+      return [];
+    }
+    throw err;
+  }
 }
 
 export async function fetchGeoUnits(

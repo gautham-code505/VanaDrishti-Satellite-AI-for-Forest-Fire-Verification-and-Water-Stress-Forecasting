@@ -194,7 +194,7 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
                   >
                     stale
                   </span>
-                ) : (
+                ) : src.lastSuccessAt ? (
                   <span
                     style={{
                       fontSize: '0.72rem',
@@ -203,6 +203,16 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
                     }}
                   >
                     current
+                  </span>
+                ) : (
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontWeight: 500,
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    not run yet
                   </span>
                 )}
               </div>
