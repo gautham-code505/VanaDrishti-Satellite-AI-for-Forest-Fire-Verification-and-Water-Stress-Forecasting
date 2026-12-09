@@ -171,3 +171,17 @@ def test_simplified_outline_stays_closed_and_smaller():
         simple = ev_service.simplify_geometry(geom)
         ring = ev_service._polys(simple)[0][0]
         assert ring[0] == ring[-1] and 4 <= len(ring) <= len(ev_service._polys(geom)[0][0])
+
+
+def test_assignee_list_matches_what_patch_accepts(client):
+    rfo = as_user(client, "rfo.masinagudi")
+    eid = _events(client, "rfo.masinagudi")["items"][0]["id"]
+    people = client.get(f"/api/events/{eid}/assignees", headers=rfo).json()
+    assert {p["username"] for p in people} == {"guard.masinagudi", "rfo.masinagudi"}
+    assert "passwordHash" not in people[0]
+    for p in people:
+        assert client.patch(f"/api/events/{eid}", headers=rfo, json={"assigneeId": p["id"]}).status_code == 200
+    director = client.get(f"/api/events/{eid}/assignees", headers=as_user(client, "director.mudumalai")).json()
+    assert {p["username"] for p in people} <= {p["username"] for p in director}
+    for who in ("guard.masinagudi", "analyst"):
+        assert client.get(f"/api/events/{eid}/assignees", headers=as_user(client, who)).status_code == 403
