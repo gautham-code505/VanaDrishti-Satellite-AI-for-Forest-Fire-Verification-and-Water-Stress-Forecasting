@@ -276,3 +276,22 @@ class Verdict(Base):
     clientId = Column(String, nullable=True, unique=True)
     modelVersion = Column(String, nullable=True)
     confidenceAtTime = Column(Float, nullable=True)
+
+
+class IngestRun(Base):
+    """One call of /api/ingest (or one startup load of an ML file): what came in and what happened to it."""
+    __tablename__ = "ingest_runs"
+
+    id = Column(String, primary_key=True)
+    sourceId = Column(String, nullable=False, index=True)
+    runId = Column(String, nullable=False, unique=True)  # sender's id; a retry with the same runId is not re-applied
+    status = Column(String, nullable=False)  # ok | partial | failed
+    startedAt = Column(String, nullable=False)
+    finishedAt = Column(String, nullable=False)
+    received = Column(Integer, default=0)
+    created = Column(Integer, default=0)
+    merged = Column(Integer, default=0)
+    updated = Column(Integer, default=0)
+    skipped = Column(Integer, default=0)
+    rejected = Column(Integer, default=0)
+    errors = Column(JSON, default=list)

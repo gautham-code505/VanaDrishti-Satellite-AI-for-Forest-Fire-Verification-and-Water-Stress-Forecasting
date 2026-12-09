@@ -116,7 +116,7 @@ ML endpoints are limited to the user's reserve (asking for another reserve → 4
   - fire check: `{ "kind": "FIRE", "alertId" or "incidentId", "verdict": "FIRE" | "NO_FIRE" | "CANNOT_REACH", "note" }`
   - water check: `{ "kind": "WATER", "cellId": "MUD_0412", "verdict": "OK" | "LOW" | "DRY", "note" }`
   - `note` ≤ 500 chars; a water note with coordinate-like numbers is rejected (422): **1 km cells only**
-  → `FieldReport` (201): `{ "id", "kind", "alertId", "incidentId", "cellId", "verdict", "note", "reserve", "username", "createdAt" }`
+  → `FieldReport` (201): `{ "id", "kind", "alertId", "incidentId", "cellId", "verdict", "note", "reserve", "username", "createdAt", "eventId" }`
 - `GET /api/field-reports?kind=&reserve=` → `FieldReport[]`, newest first, within the user's area
 - `GET /api/field-reports/agreement?reserve=` → model label vs staff verdict on alerts:
   `{ "n": 12, "agree": 10, "agreement": 0.83, "matrix": { "verified": {"FIRE": 9, "NO_FIRE": 1}, "uncertain": {...}, "likely_false": {...} } }`
@@ -208,6 +208,41 @@ caller's area; Analyst and Viewer see all reserves read-only.
   (`stale` is true when `lastSuccessAt` is older than `expectedEveryMinutes`; null schedule = run by hand, never stale)
 - Audit actions added: `EVENT_ASSIGN`, `EVENT_PRIORITY`, `EVENT_STATE`, `EVENT_VERDICT`.
 - Mock responses for frontend work: `ml/outputs/mock_events.json`, `mock_event_detail.json`, `mock_geo_units.json`, `mock_sources.json`.
+
+### Ingest: how connectors and models send events (machines only)
+- `POST /api/ingest` with header `X-Ingest-Key: <key>`; each source has its own key, set as a server secret
+  `VD_INGEST_KEY_<SOURCE>` (e.g. `VD_INGEST_KEY_FIRMS`). No key set for a source = that source cannot ingest.
+  ```json
+  { "sourceId": "firms", "runId": "firms-2026-02-10T06:00Z", "version": "firms-connector@1",
+    "records": [ { "externalId": "VIIRS_NOAA20_20260210_0612_11.6040_76.7150", "type": "fire_hotspot",
+                   "observedAt": "2026-02-10", "lat": 11.604, "lng": 76.715, "confidence": 0.8,
+                   "title": "VIIRS hotspot", "details": { "frp": 4.1, "satellite": "N20" } } ] }
+  ```
+  - At most 1000 records per call. Each record: `externalId` (≤ 128 chars), `type` (`fire_hotspot` | `water_dryup_risk`),
+    `observedAt` (`YYYY-MM-DD`), `lat`, `lng`, and the optional Event fields (`title`, `confidence`, `confidenceLow`,
+    `confidenceHigh`, `confidenceMethod`, `label`, `modelVersion`, `cellId`, `details` ≤ 4 KB).
+  - **Routing:** inside a reserve outline → that reserve. Within 5 km outside → the nearest reserve, with
+    `details.outsideKm`. Farther → rejected (`"outside all reserves"`).
+  - **Water is 1 km cells:** a `water_dryup_risk` record must name a `cellId` that exists in the water grid; the
+    server replaces `lat`/`lng` with that cell's centre, whatever was sent.
+  - Same `(sourceId, externalId)` again → not duplicated (counted `skipped`, or `updated` if a NEW event's
+    confidence/label changed). Fire within 1 km and 1 day of an open fire event → folded into it (`merged`).
+  - Same `runId` again → the first run's result is returned, nothing is written twice (safe to retry).
+  → `200` `IngestRun`: `{ "id", "sourceId", "runId", "status": "ok" | "partial" | "failed", "startedAt", "finishedAt",
+    "received", "created", "merged", "updated", "skipped", "rejected", "errors": [{ "index", "externalId", "reason" }] }`
+    (`partial` = some records rejected; `errors` lists at most 50). Bad or missing key → `401`.
+  - The source's `lastSuccessAt` and `version` are updated on `ok`/`partial`, `lastError` on `failed`.
+- `GET /api/ingest-runs?sourceId=&limit=50` (FIELD_DIRECTOR, ANALYST) → `IngestRun[]`, newest first.
+- The startup load of the ML files (`fire-verifier`, `water-dryup`) goes through the same code and writes an `IngestRun`.
+
+### Field reports become event verdicts
+`POST /api/field-reports` (above) keeps working. A fire check of an `alertId` that belongs to an event, or a water
+check of a `cellId` with an open water event, also adds a `Verdict` to that event and moves its state by the
+verdict rules. The report response gains `"eventId"` (null when no event matched).
+
+### Old pages on events (counts)
+Events merge duplicate fire alerts, so an inbox count is lower than an alert count: for one reserve and season,
+`sum(1 + mergedCount)` over FIRE events = the number of alerts in `alerts_verified.json` for that season.
 
 ### Shared feature table (ML, planned)
 One table per run: `ml/data/features/cells_8day/<reserve>/<year>.parquet`, rows = 1 km cell × 8-day period,

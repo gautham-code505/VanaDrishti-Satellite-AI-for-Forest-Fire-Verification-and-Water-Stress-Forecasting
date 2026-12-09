@@ -44,8 +44,9 @@ def test_seed_is_idempotent(client):
     before = db.query(models.Event).count()
     assert ev_service.seed_events(db) == {}  # files unchanged → skipped
     db.get(models.Source, "fire-verifier").dataKey = None  # force a reload
-    out = ev_service.seed_events(db)
-    assert out["fire-verifier"]["created"] == 0 and db.query(models.Event).count() == before
+    runs = db.query(models.IngestRun).count()
+    ev_service.seed_events(db)  # same file → same runId → the first run is returned, nothing written
+    assert db.query(models.Event).count() == before and db.query(models.IngestRun).count() == runs
     gen.close()
 
 

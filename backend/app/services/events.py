@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import re
+from uuid import uuid4
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -119,6 +120,50 @@ def simplify_geometry(geometry: dict, tol: float = SIMPLIFY_DEG) -> dict:
 
 def km_between(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     return ml_outputs.km_between(lat1, lng1, lat2, lng2)
+
+
+ROUTE_BUFFER_KM = 5.0
+
+
+def _km_to_ring(lat: float, lng: float, ring: list) -> float:
+    """Shortest distance (km) from a point to a ring's edges, on a local flat projection (fine at 5 km)."""
+    kx, ky = 111.32 * math.cos(math.radians(lat)), 110.57
+    best = float("inf")
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+        ax, ay = (x1 - lng) * kx, (y1 - lat) * ky
+        bx, by = (x2 - lng) * kx, (y2 - lat) * ky
+        dx, dy = bx - ax, by - ay
+        t = 0.0 if dx == dy == 0 else max(0.0, min(1.0, -(ax * dx + ay * dy) / (dx * dx + dy * dy)))
+        best = min(best, math.hypot(ax + t * dx, ay + t * dy))
+    return best
+
+
+def route(lat: float, lng: float, buffer_km: float = ROUTE_BUFFER_KM) -> tuple[str | None, float]:
+    """(reserve, km outside it): inside → (name, 0); within buffer_km of an outline → nearest; else (None, km)."""
+    inside = reserve_at(lat, lng)
+    if inside:
+        return inside, 0.0
+    pad_lat, pad_lng = buffer_km / 110.57, buffer_km / (111.32 * math.cos(math.radians(lat)))
+    best: tuple[str | None, float] = (None, float("inf"))
+    for name, (w, s_, e, n), geom in reserve_outlines():
+        if not (w - pad_lng <= lng <= e + pad_lng and s_ - pad_lat <= lat <= n + pad_lat):
+            continue
+        for poly in _polys(simplify_geometry(geom)):
+            d = _km_to_ring(lat, lng, poly[0])
+            if d < best[1]:
+                best = (name, d)
+    return best if best[1] <= buffer_km else (None, best[1])
+
+
+def water_cells() -> dict[str, tuple[float, float, str]]:
+    """cell_id → (lat, lng of the cell centre, reserve), from the water grid file."""
+    grid = ml_outputs.load("water_grid.geojson") or {}
+    out = {}
+    for f in grid.get("features", []):
+        ring = f["geometry"]["coordinates"][0][:-1]
+        out[f["properties"]["cell_id"]] = (round(sum(p[1] for p in ring) / len(ring), 4),
+                                           round(sum(p[0] for p in ring) / len(ring), 4), f["properties"]["reserve"])
+    return out
 
 
 # --- Priority ---------------------------------------------------------------------------------
@@ -233,6 +278,132 @@ def upsert_events(db: Session, source_id: str, records: list[dict], now: str | N
     return counts
 
 
+# --- Ingest (ml/CONTRACT.md, "Ingest") -------------------------------------------------------
+
+MAX_DETAILS_BYTES = 4096
+MAX_ERRORS = 50
+
+
+def _validate(raw: dict, cells: dict | None) -> dict:
+    """One incoming record → a clean record for upsert_events; raises ValueError with a short reason."""
+    from pydantic import ValidationError
+
+    from backend.app.schemas.schemas import IngestRecordSchema
+
+    try:
+        rec = IngestRecordSchema.model_validate(raw).model_dump()
+    except ValidationError as err:
+        first = err.errors()[0]
+        raise ValueError(f"{'.'.join(str(x) for x in first['loc'])}: {first['msg']}") from None
+    try:
+        date.fromisoformat(rec["observedAt"])
+    except ValueError:
+        raise ValueError("observedAt: not a real date") from None
+    if len(json.dumps(rec["details"])) > MAX_DETAILS_BYTES:
+        raise ValueError("details: larger than 4 KB")
+    if rec["type"] == "water_dryup_risk":
+        if cells is None:
+            cells = {}
+        cell = cells.get(rec["cellId"] or "")
+        if cell is None:
+            raise ValueError("cellId: water records need a 1 km cell id from the water grid")
+        rec["lat"], rec["lng"], rec["reserve"] = cell  # cell centre, never the sent point
+        return rec
+    reserve, outside = route(rec["lat"], rec["lng"])
+    if reserve is None:
+        raise ValueError("outside all reserves")
+    rec["reserve"] = reserve
+    if outside > 0:
+        rec["details"] = {**rec["details"], "outsideKm": round(outside, 2)}
+    return rec
+
+
+def ingest(db: Session, source_id: str, run_id: str, records: list, version: str | None = None) -> models.IngestRun:
+    """Validate, route and upsert one batch; record it as an IngestRun. A repeated runId returns the first run."""
+    prior = db.query(models.IngestRun).filter(models.IngestRun.runId == run_id).first()
+    if prior is not None:
+        return prior
+    started = utc_now()
+    clean, errors = [], []
+    cells = water_cells() if any(isinstance(r, dict) and r.get("type") == "water_dryup_risk" for r in records) else None
+    for i, raw in enumerate(records):
+        try:
+            if not isinstance(raw, dict):
+                raise ValueError("record must be an object")
+            rec = _validate(raw, cells)
+            if version and not rec.get("modelVersion"):
+                rec["modelVersion"] = version
+            clean.append(rec)
+        except ValueError as err:
+            errors.append({"index": i, "externalId": raw.get("externalId") if isinstance(raw, dict) else None,
+                           "reason": str(err)[:200]})
+    src = db.get(models.Source, source_id)
+    try:
+        counts = upsert_events(db, source_id, clean, now=started)
+        status = "ok" if not errors else ("partial" if clean else "failed")
+        if src is not None:
+            if status != "failed":
+                src.lastSuccessAt, src.lastError = utc_now(), None
+                src.version = version or src.version
+            else:
+                src.lastError = "; ".join(e["reason"] for e in errors[:3])
+    except Exception as err:  # a database error: keep the run, report it
+        db.rollback()
+        counts = {"created": 0, "merged": 0, "updated": 0, "skipped": 0}
+        status = "failed"
+        errors = [{"index": None, "externalId": None, "reason": f"server error: {type(err).__name__}"}] + errors
+        src = db.get(models.Source, source_id)
+        if src is not None:
+            src.lastError = errors[0]["reason"]
+    run = models.IngestRun(
+        id=f"RUN-{uuid4().hex[:10].upper()}", sourceId=source_id, runId=run_id, status=status, startedAt=started,
+        finishedAt=utc_now(), received=len(records), rejected=len([e for e in errors if e["index"] is not None]),
+        errors=errors[:MAX_ERRORS], **counts,
+    )
+    db.add(run)
+    db.flush()
+    return run
+
+
+# --- Verdicts (shared by /api/events/{id}/verdicts and /api/field-reports) -----------------------
+
+VERDICT_STATE = {
+    "FIRE": {"FIRE": "RESOLVED", "NO_FIRE": "FALSE_ALARM", "CANNOT_REACH": "VERIFYING"},
+    "WATER": {"DRY": "RESOLVED", "LOW": "RESOLVED", "OK": "FALSE_ALARM"},
+}
+
+
+def apply_verdict(db: Session, user: models.User, ev: models.Event, verdict: str, note: str = "",
+                  client_id: str | None = None, offline_created_at: str | None = None) -> models.Verdict:
+    """Record a person's verdict on an open event and move its state. Caller checks area and openness."""
+    from backend.app.core import auth
+
+    row = models.Verdict(
+        id=f"VRD-{uuid4().hex[:10].upper()}", eventId=ev.id, verdict=verdict, note=(note or "").strip(),
+        userId=user.id, username=user.username, role=user.role, at=utc_now(),
+        offlineCreatedAt=offline_created_at, clientId=client_id,
+        modelVersion=ev.modelVersion, confidenceAtTime=ev.confidence,
+    )
+    db.add(row)
+    ev.state, ev.updatedAt = VERDICT_STATE[ev.family][verdict], row.at
+    auth.audit(db, user, "EVENT_VERDICT", "event", ev.id, ev.reserve, f"{verdict} → {ev.state}")
+    return row
+
+
+def event_for_field_report(db: Session, alert_id: str | None, cell_id: str | None) -> models.Event | None:
+    """The open event a field report is about: the event holding that alert, or the open water event of that cell."""
+    E = models.Event
+    if alert_id:
+        link = db.query(models.EventSource).filter(models.EventSource.externalId == alert_id).first()
+        ev = db.get(E, link.eventId) if link else None
+    elif cell_id:
+        ev = (db.query(E).filter(E.family == "WATER", E.cellId == cell_id, E.state.notin_(CLOSED))
+              .order_by(E.observedAt.desc()).first())
+    else:
+        ev = None
+    return ev if ev is not None and ev.state not in CLOSED else None
+
+
 # --- Records from the ML output files ---------------------------------------------------------
 
 
@@ -255,7 +426,7 @@ def fire_records(alerts: list[dict], version: str) -> list[dict]:
         words = {"verified": "verified", "uncertain": "uncertain", "likely_false": "likely false"}[a["label"]]
         out.append({
             "externalId": a["id"], "type": "fire_hotspot", "observedAt": a["date"],
-            "lat": a["lat"], "lng": a["lng"], "reserve": a["reserve"],
+            "lat": a["lat"], "lng": a["lng"],
             "title": f"Fire alert, {words} ({round(a['p_fire'] * 100)}%)",
             "confidence": a["p_fire"], "confidenceLow": a["ci_low"], "confidenceHigh": a["ci_high"],
             "confidenceMethod": "venn_abers", "label": a["label"], "modelVersion": version,
@@ -277,7 +448,7 @@ def water_records(grid: dict, version: str) -> list[dict]:
         lng = round(sum(pt[0] for pt in ring) / len(ring), 4)
         out.append({
             "externalId": f"{p['cell_id']}:{p['week']}", "type": "water_dryup_risk", "observedAt": _week_start(p["week"]),
-            "lat": lat, "lng": lng, "cellId": p["cell_id"], "reserve": p["reserve"],
+            "lat": lat, "lng": lng, "cellId": p["cell_id"],
             "title": f"Water may halve in {days} days ({p['cell_id']})",
             "confidence": p["stress_0_1"], "confidenceMethod": "split_conformal", "modelVersion": version,
             "details": {"cellId": p["cell_id"], "daysToDry": days, "ciDays": p.get("ci_days"),
@@ -344,8 +515,9 @@ def load_ml_events(db: Session) -> dict:
         if key is None or src.dataKey == key[0]:
             continue
         version = f"{source_id}@{key[0][:8]}" + ("-mock" if key[1] == "mock" else "")
-        result[source_id] = upsert_events(db, source_id, to_records(ml_outputs.load(name), version))
-        src.version, src.dataKey, src.lastSuccessAt, src.lastError = version, key[0], utc_now(), None
+        run = ingest(db, source_id, f"{source_id}:file:{key[0]}", to_records(ml_outputs.load(name), version), version)
+        result[source_id] = {k: getattr(run, k) for k in ("created", "merged", "updated", "skipped", "rejected")}
+        src.dataKey = key[0]
     db.flush()
     return result
 

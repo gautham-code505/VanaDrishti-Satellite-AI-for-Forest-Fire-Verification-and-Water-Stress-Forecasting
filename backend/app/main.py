@@ -9,7 +9,7 @@ from backend.app.models import models
 import os
 import secrets
 
-from backend.app.api import auth as auth_api, events, field, incidents, ml, patrols
+from backend.app.api import auth as auth_api, events, field, incidents, ingest, ml, patrols
 from backend.app.services import events as events_service
 from backend.app.core.security import hash_password, verify_password
 
@@ -274,6 +274,7 @@ app.add_middleware(
 app.include_router(auth_api.router)
 app.include_router(field.router)
 app.include_router(events.router)
+app.include_router(ingest.router)
 app.include_router(incidents.router)
 app.include_router(patrols.router)
 app.include_router(ml.router)  # contract paths: /alerts/verified, /water/stress, /water/tankers
