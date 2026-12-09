@@ -257,6 +257,7 @@ class FieldReportSchema(BaseModel):
     reserve: Optional[str] = None
     username: str
     createdAt: str
+    eventId: Optional[str] = None
 
     model_config = {"from_attributes": True}
 
@@ -391,3 +392,50 @@ class SourceSchema(BaseModel):
     expectedEveryMinutes: Optional[int] = None
     stale: bool = False
     lagMinutes: Optional[int] = None
+
+
+# --- Ingest (ml/CONTRACT.md, "Ingest") ---------------------------------------------------------
+
+
+class IngestRecordSchema(BaseModel):
+    externalId: str = Field(..., min_length=1, max_length=128)
+    type: Literal["fire_hotspot", "water_dryup_risk"]
+    observedAt: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
+    lat: float = Field(..., ge=-90, le=90)
+    lng: float = Field(..., ge=-180, le=180)
+    title: Optional[str] = Field(None, max_length=200)
+    confidence: Optional[float] = Field(None, ge=0, le=1)
+    confidenceLow: Optional[float] = Field(None, ge=0, le=1)
+    confidenceHigh: Optional[float] = Field(None, ge=0, le=1)
+    confidenceMethod: Optional[str] = Field(None, max_length=40)
+    label: Optional[Literal["verified", "uncertain", "likely_false"]] = None
+    modelVersion: Optional[str] = Field(None, max_length=80)
+    cellId: Optional[str] = Field(None, max_length=40)
+    details: Dict[str, Any] = {}
+
+    model_config = {"extra": "forbid"}
+
+
+class IngestRequestSchema(BaseModel):
+    sourceId: str = Field(..., max_length=40)
+    runId: str = Field(..., min_length=1, max_length=120)
+    version: Optional[str] = Field(None, max_length=80)
+    records: List[Any] = Field(..., max_length=1000)  # validated one by one, so one bad record is not fatal
+
+
+class IngestRunSchema(BaseModel):
+    id: str
+    sourceId: str
+    runId: str
+    status: Literal["ok", "partial", "failed"]
+    startedAt: str
+    finishedAt: str
+    received: int = 0
+    created: int = 0
+    merged: int = 0
+    updated: int = 0
+    skipped: int = 0
+    rejected: int = 0
+    errors: List[Dict[str, Any]] = []
+
+    model_config = {"from_attributes": True}

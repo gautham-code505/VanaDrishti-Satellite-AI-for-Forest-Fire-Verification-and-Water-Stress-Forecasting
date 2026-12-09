@@ -15,15 +15,11 @@ from backend.app.core import auth
 from backend.app.core.database import get_db
 from backend.app.models import models
 from backend.app.schemas import schemas
-from backend.app.services.events import CLOSED, utc_now
+from backend.app.services.events import CLOSED, VERDICT_STATE, apply_verdict, utc_now
 
 router = APIRouter(prefix="/api", tags=["events"])
 
 OPEN_STATES = ("NEW", "ASSIGNED", "VERIFYING")
-VERDICT_STATE = {
-    "FIRE": {"FIRE": "RESOLVED", "NO_FIRE": "FALSE_ALARM", "CANNOT_REACH": "VERIFYING"},
-    "WATER": {"DRY": "RESOLVED", "LOW": "RESOLVED", "OK": "FALSE_ALARM"},
-}
 _COORDINATE = re.compile(r"\d{1,3}\.\d{3,}")  # same rule as field reports: no locations in water notes
 
 
@@ -227,15 +223,7 @@ def add_verdict(event_id: str, payload: schemas.VerdictCreateSchema, response: R
         raise HTTPException(status_code=422, detail=f"Verdict for a {ev.family} event must be one of {sorted(allowed)}")
     if ev.family == "WATER" and _COORDINATE.search(payload.note):
         raise HTTPException(status_code=422, detail="Notes on water must not contain coordinates (1 km cells only)")
-    verdict = models.Verdict(
-        id=f"VRD-{uuid4().hex[:10].upper()}", eventId=ev.id, verdict=payload.verdict, note=payload.note.strip(),
-        userId=user.id, username=user.username, role=user.role, at=utc_now(),
-        offlineCreatedAt=payload.offlineCreatedAt, clientId=payload.clientId,
-        modelVersion=ev.modelVersion, confidenceAtTime=ev.confidence,
-    )
-    db.add(verdict)
-    ev.state, ev.updatedAt = allowed[payload.verdict], verdict.at
-    auth.audit(db, user, "EVENT_VERDICT", "event", ev.id, ev.reserve, f"{payload.verdict} → {ev.state}")
+    verdict = apply_verdict(db, user, ev, payload.verdict, payload.note, payload.clientId, payload.offlineCreatedAt)
     db.commit()
     db.refresh(verdict)
     return verdict
