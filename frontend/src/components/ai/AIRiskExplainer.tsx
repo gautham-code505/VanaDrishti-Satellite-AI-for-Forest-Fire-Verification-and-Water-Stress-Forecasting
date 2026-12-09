@@ -100,35 +100,33 @@ export const AIRiskExplainer: React.FC<AIRiskExplainerProps> = ({
         </div>
       )}
 
-      {/* Risk Gauge Progress Bar */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 600 }}>
-          <span style={{ color: 'var(--text-muted)' }}>WILDFIRE SPREAD INDEX</span>
-          <span style={{ color: 'var(--rose-danger)', fontWeight: 800, fontSize: '1.1rem' }}>
-            {aiRisk.riskScorePercent} / 100 ({incident.severity})
-          </span>
-        </div>
-        <div
-          style={{
-            height: '10px',
-            borderRadius: '9999px',
-            background: 'rgba(255, 255, 255, 0.08)',
-            overflow: 'hidden',
-            position: 'relative',
-          }}
-        >
-          <div
-            style={{
-              height: '100%',
-              width: `${aiRisk.riskScorePercent}%`,
-              background: 'linear-gradient(90deg, #f59e0b 0%, #ef4444 100%)',
-              borderRadius: '9999px',
-              boxShadow: '0 0 12px rgba(239, 68, 68, 0.8)',
-              transition: 'width 1s ease-in-out',
-            }}
-          />
-        </div>
-      </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 600 }}>
+              <span style={{ color: 'var(--text-muted)' }}>WILDFIRE SPREAD INDEX</span>
+              <span style={{ color: 'var(--rose-danger)', fontWeight: 700, fontSize: '1.05rem', fontVariantNumeric: 'tabular-nums' }}>
+                {aiRisk.riskScorePercent} / 100 ({incident.severity})
+              </span>
+            </div>
+            <div
+              style={{
+                height: '8px',
+                borderRadius: '4px',
+                background: 'var(--bg-subtle)',
+                overflow: 'hidden',
+                position: 'relative',
+              }}
+            >
+              <div
+                style={{
+                  height: '100%',
+                  width: `${aiRisk.riskScorePercent}%`,
+                  background: 'var(--rose-danger)',
+                  borderRadius: '4px',
+                  transition: 'width 0.3s ease',
+                }}
+              />
+            </div>
+          </div>
 
       {/* Environmental Factors Grid */}
       <div

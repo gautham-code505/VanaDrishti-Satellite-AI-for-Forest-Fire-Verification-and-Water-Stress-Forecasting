@@ -1,14 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Droplets,
-  Flame,
-  History,
-  MapPin,
-  ShieldAlert,
-  ShieldOff,
-  Truck,
-  X,
-} from 'lucide-react';
+import { MapPin, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { MlDataState } from '../../hooks/useMlData';
 import { fetchIncidents, fetchUnits } from '../../services/incidentService';
@@ -16,6 +7,8 @@ import { fetchAuditLog } from '../../services/usersService';
 import { AuditEntry } from '../../types/auth';
 import { DispatchUnit, EmergencyIncident } from '../../types/incident';
 import { VerifiedAlert } from '../../types/ml';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatusDot } from '../../components/ui/StatusDot';
 import { AlertWhyPanel } from '../../components/alerts/AlertWhyPanel';
 import { VerifiedAlertsList } from '../../components/alerts/VerifiedAlertsList';
 import { MetricCard } from '../../components/cards/MetricCard';
@@ -42,7 +35,7 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
   onOpenDispatch,
   externalSelectedAlert = null,
 }) => {
-  const { role } = useAuth();
+  const { user, role } = useAuth();
   const isViewer = role === 'VIEWER';
 
   const [incidents, setIncidents] = useState<EmergencyIncident[]>([]);
@@ -123,14 +116,24 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div className="vd-page">
+      <PageHeader
+        title="Reserve Today"
+        subtitle={`Operational summary for ${user?.reserve ?? 'all reserves'}, active incidents, and latest audit actions.`}
+        actions={
+          isViewer ? (
+            <StatusDot label="View only" tone="neutral" />
+          ) : undefined
+        }
+      />
+
       {mlData.hasMockData && (
-        <div role="status" className="glass-panel" style={{ padding: '10px 14px', borderColor: 'var(--amber-warning)', background: 'var(--amber-glow)', fontWeight: 700, fontSize: '0.82rem', color: 'var(--amber-warning)' }}>
+        <div role="status" className="vd-surface" style={{ padding: '10px 14px', borderColor: 'var(--amber-warning)', background: 'var(--amber-tint)', fontWeight: 600, fontSize: '0.84rem', color: 'var(--amber-warning)' }}>
           Demo data
         </div>
       )}
       {mlData.hasMissingData && (
-        <div role="alert" className="glass-panel" style={{ padding: '10px 14px', borderColor: 'var(--rose-danger)', background: 'var(--rose-glow)', fontWeight: 700, fontSize: '0.82rem', color: 'var(--rose-danger)' }}>
+        <div role="alert" className="vd-surface" style={{ padding: '10px 14px', borderColor: 'var(--rose-danger)', background: 'var(--rose-tint)', fontWeight: 600, fontSize: '0.84rem', color: 'var(--rose-danger)' }}>
           ML output missing
         </div>
       )}
@@ -139,42 +142,38 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-          gap: '14px',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: '16px',
         }}
       >
         <MetricCard
           title="Verified Fires This Season"
-          value={mlData.alertsLoading ? '...' : verifiedSeasonCount}
+          value={mlData.alertsLoading ? '…' : verifiedSeasonCount}
           subtitle={`Season ${mlData.alertYear === 'all' ? '2019–2025' : mlData.alertYear}`}
-          icon={Flame}
           trend="Conformal verified"
           trendType="negative"
-          accentColor="var(--rose-danger)"
+          accentColor="var(--fire-dot)"
         />
         <MetricCard
           title="Likely-False Filtered Out"
-          value={mlData.alertsLoading ? '...' : likelyFalseCount}
-          subtitle="Agricultural / non-forest hotspots"
-          icon={ShieldOff}
+          value={mlData.alertsLoading ? '…' : likelyFalseCount}
+          subtitle="Agricultural / non-forest"
           trend="Saved patrol hours"
           trendType="positive"
           accentColor="var(--neutral-grey)"
         />
         <MetricCard
           title="Water Cells (≤ 14 Days)"
-          value={mlData.waterLoading ? '...' : urgentWaterCellsCount}
+          value={mlData.waterLoading ? '…' : urgentWaterCellsCount}
           subtitle={mlData.waterWeek ? `Forecast ${mlData.waterWeek}` : '1 km grid cells'}
-          icon={Droplets}
           trend="Tanker priority"
           trendType="negative"
-          accentColor="var(--cyan-ai)"
+          accentColor="var(--water-dot)"
         />
         <MetricCard
           title="Units Deployed"
           value={deployedUnitsCount}
           subtitle={`${units.filter((u) => u.status === 'STANDBY').length} standby`}
-          icon={Truck}
           trend="Reserve readiness"
           trendType="positive"
           accentColor="var(--emerald-primary)"
@@ -183,11 +182,11 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
 
       {highlightedCellId && (
         <div
-          className="glass-panel"
+          className="vd-surface"
           style={{
             padding: '10px 14px',
             borderColor: 'var(--cyan-ai)',
-            background: 'var(--cyan-glow)',
+            background: 'var(--cyan-tint)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -195,27 +194,17 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem' }}>
-            <MapPin size={16} color="var(--cyan-ai)" aria-hidden="true" />
-            Highlighting 1 km cell <strong style={{ fontFamily: 'var(--font-mono)' }}>{highlightedCellId}</strong>
+            <MapPin size={16} strokeWidth={1.75} color="var(--cyan-ai)" aria-hidden="true" />
+            Highlighting 1 km cell <strong className="vd-mono">{highlightedCellId}</strong>
           </span>
           <button
             type="button"
             onClick={onClearHighlightedCell}
-            style={{
-              padding: '4px 10px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--border-glass)',
-              background: 'var(--bg-surface)',
-              color: 'var(--text-main)',
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-            }}
+            className="vd-btn vd-btn-secondary"
+            style={{ minHeight: '30px', padding: '0 10px', fontSize: '0.78rem' }}
           >
-            <X size={13} /> Clear
+            <X size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>Clear</span>
           </button>
         </div>
       )}
@@ -255,26 +244,25 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-          gap: '20px',
+          gap: '24px',
           alignItems: 'start',
         }}
       >
         {/* Active Incidents Card */}
-        <section className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <section className="vd-surface" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <ShieldAlert size={18} color="var(--rose-danger)" aria-hidden="true" />
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>
-                Active Incidents ({activeIncidents.length})
-              </h3>
-            </div>
-            {isViewer && <span className="badge badge-neutral">Read-only</span>}
+            <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>
+              Active Incidents ({activeIncidents.length})
+            </h3>
+            {isViewer && <StatusDot label="Read-only" tone="neutral" />}
           </div>
 
           {activeIncidents.length === 0 ? (
-            <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>No active incidents in this reserve.</p>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+              No active incidents in this reserve. Review incoming fire alerts below if triage is needed.
+            </p>
           ) : (
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {activeIncidents.map((inc) => (
                 <li
                   key={inc.id}
@@ -282,7 +270,7 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
                     padding: '12px',
                     borderRadius: 'var(--radius-sm)',
                     border: '1px solid var(--border-glass)',
-                    background: 'var(--bg-surface)',
+                    background: 'var(--bg-card)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -291,11 +279,14 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
                   }}
                 >
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <strong style={{ fontSize: '0.88rem' }}>{inc.codeName}</strong>
-                      <span className="badge badge-ai" style={{ fontSize: '0.62rem' }}>{inc.status}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                      <strong className="vd-mono" style={{ fontSize: '0.86rem' }}>{inc.codeName}</strong>
+                      <StatusDot
+                        label={inc.status}
+                        tone={inc.status === 'DISPATCHED' ? 'water' : 'fire'}
+                      />
                     </div>
-                    <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                       {inc.location.sector} · Risk {inc.aiRisk.riskScorePercent}%
                     </div>
                   </div>
@@ -304,8 +295,7 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
                     disabled={isViewer}
                     title={isViewer ? 'View only' : 'Dispatch a unit'}
                     onClick={() => !isViewer && onOpenDispatch(inc)}
-                    className="btn-primary"
-                    style={{ fontSize: '0.75rem', padding: '6px 12px' }}
+                    className="vd-btn vd-btn-primary"
                   >
                     Dispatch
                   </button>
@@ -316,20 +306,19 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
         </section>
 
         {/* Latest 5 Audit Entries (or Viewer note) */}
-        <section className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <History size={18} color="var(--emerald-primary)" aria-hidden="true" />
-            <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>
-              Latest Audit Log
-            </h3>
-          </div>
+        <section className="vd-surface" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>
+            Latest Audit Log
+          </h3>
 
           {isViewer ? (
             <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
               Audit trail is visible to Field Director and Analyst roles.
             </p>
           ) : auditEntries.length === 0 ? (
-            <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>No audit entries recorded yet.</p>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+              No audit entries recorded yet.
+            </p>
           ) : (
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {auditEntries.slice(0, 5).map((entry) => (
@@ -339,18 +328,18 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
                     padding: '10px 12px',
                     borderRadius: 'var(--radius-sm)',
                     border: '1px solid var(--border-glass)',
-                    background: 'var(--bg-surface)',
+                    background: 'var(--bg-card)',
                     fontSize: '0.8rem',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
                     <strong>{entry.action}</strong>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--text-dim)' }}>
+                    <span className="vd-mono" style={{ fontSize: '0.72rem', color: 'var(--text-dim)' }}>
                       {entry.at.slice(0, 19).replace('T', ' ')}
                     </span>
                   </div>
-                  <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginTop: '2px' }}>
-                    {entry.username} · {entry.targetId ?? entry.targetType ?? '—'}
+                  <div style={{ color: 'var(--text-muted)', fontSize: '0.76rem', marginTop: '2px' }}>
+                    <span className="vd-mono">{entry.username}</span> · {entry.targetId ?? entry.targetType ?? '—'}
                     {entry.detail ? ` (${entry.detail})` : ''}
                   </div>
                 </li>

@@ -118,46 +118,25 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
           display: 'flex',
           flexDirection: 'column',
           gap: '18px',
-          border: '1px solid var(--border-glass)',
-          boxShadow: '0 12px 32px rgba(27, 31, 29, 0.22)',
+          border: '1px solid var(--border-strong)',
         }}
       >
-        {/* Modal Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div
-              style={{
-                padding: '9px',
-                borderRadius: '10px',
-                background: 'var(--emerald-glow)',
-                color: 'var(--emerald-primary)',
-              }}
-            >
-              <Truck size={22} />
-            </div>
-            <div>
-              <h3 style={{ fontSize: '1.12rem', fontWeight: 800, color: 'var(--text-main)' }}>
-                Unit Dispatch
-              </h3>
-              <p style={{ fontSize: '0.75rem', color: 'var(--emerald-primary)', margin: 0, fontWeight: 600 }}>
-                {incident.codeName} • {incident.location.sector}
-              </p>
-            </div>
+          <div>
+            <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.15rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
+              Unit Dispatch
+            </h3>
+            <p className="vd-mono" style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: '2px 0 0' }}>
+              {incident.codeName} · {incident.location.sector}
+            </p>
           </div>
           <button
             type="button"
             aria-label="Close dispatch modal"
             onClick={onClose}
-            style={{
-              background: 'var(--bg-subtle)',
-              border: '1px solid var(--border-glass)',
-              borderRadius: '8px',
-              color: 'var(--text-muted)',
-              cursor: 'pointer',
-              padding: '6px',
-            }}
+            className="vd-icon-btn"
           >
-            <X size={18} />
+            <X size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
 
@@ -319,46 +298,32 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
           )}
 
           {/* Action Buttons */}
-          <div style={{ display: 'flex', gap: '12px', marginTop: '4px' }}>
+          <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
             <button
               type="button"
               onClick={onClose}
-              style={{
-                flex: 1,
-                background: 'var(--bg-subtle)',
-                border: '1px solid var(--border-glass)',
-                color: 'var(--text-main)',
-                padding: '10px',
-                borderRadius: 'var(--radius-sm)',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
+              className="vd-btn vd-btn-secondary"
+              style={{ flex: 1 }}
             >
-              CANCEL
+              Cancel
             </button>
 
             <button
               type="submit"
               disabled={!selectedUnitId || submitting || isSubmitted || unitsLoading}
-              className="btn-primary"
-              style={{
-                flex: 2,
-                padding: '10px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-              }}
+              title={!selectedUnitId ? 'Select an available unit first' : undefined}
+              className="vd-btn vd-btn-primary"
+              style={{ flex: 2 }}
             >
               {isSubmitted ? (
                 <>
-                  <Check size={18} />
-                  <span>DISPATCH CONFIRMED!</span>
+                  <Check size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Dispatch confirmed</span>
                 </>
               ) : (
                 <>
-                  <Truck size={18} />
-                  <span>{submitting ? 'DISPATCHING...' : 'AUTHORIZE DISPATCH'}</span>
+                  <Truck size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{submitting ? 'Dispatching...' : 'Authorize dispatch'}</span>
                 </>
               )}
             </button>

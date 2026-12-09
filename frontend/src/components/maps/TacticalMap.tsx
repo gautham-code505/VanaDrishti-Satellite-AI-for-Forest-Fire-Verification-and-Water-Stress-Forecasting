@@ -15,9 +15,6 @@ import {
   AlertTriangle,
   Droplets,
   Flame,
-  Layers,
-  Navigation,
-  Radio,
   RefreshCw,
   Shield,
 } from 'lucide-react';
@@ -302,6 +299,7 @@ interface TacticalMapProps {
   waterError?: string | null;
   onRetryAlerts?: () => void;
   onRetryWater?: () => void;
+  theme?: 'light' | 'dark';
 }
 
 export const TacticalMap: React.FC<TacticalMapProps> = ({
@@ -324,8 +322,33 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   waterError = null,
   onRetryAlerts,
   onRetryWater,
+  theme: propTheme,
 }) => {
   const { user } = useAuth();
+  const [observedTheme, setObservedTheme] = useState<'light' | 'dark'>(() =>
+    typeof document !== 'undefined' &&
+    document.documentElement.getAttribute('data-theme') === 'dark'
+      ? 'dark'
+      : 'light'
+  );
+  useEffect(() => {
+    if (propTheme || typeof document === 'undefined') return;
+    const sync = () => {
+      setObservedTheme(
+        document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'
+      );
+    };
+    sync();
+    const obs = new MutationObserver(sync);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => obs.disconnect();
+  }, [propTheme]);
+  const mapTheme = propTheme ?? observedTheme;
+  const tileUrl =
+    mapTheme === 'dark'
+      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+      : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+
   const [showAlerts, setShowAlerts] = useState<boolean>(true);
   const [internalShowWater, setInternalShowWater] = useState<boolean>(true);
   const [showIncidents, setShowIncidents] = useState<boolean>(true);
@@ -365,7 +388,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     if (selectedAlert) {
       return `${formatLat(selectedAlert.lat)}, ${formatLng(selectedAlert.lng)} • ${selectedAlert.reserve.toUpperCase()}`;
     }
-    return '11.5800° N, 76.5500° E • MUDUMALAI, WESTERN GHATS';
+    return `11.5800° N, 76.5500° E · ${reserveTitle.toUpperCase()}`;
   }, [highlightedFeature, highlightedCellId, selectedAlert]);
 
   const isLoading = alertsLoading || waterLoading;
@@ -376,11 +399,11 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
   return (
     <div
-      className="glass-panel"
+      className="vd-surface"
       style={{
         height: '100%',
         minHeight: '500px',
-        padding: '18px',
+        padding: '16px',
         display: 'flex',
         flexDirection: 'column',
         gap: '12px',
@@ -395,17 +418,16 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '10px',
+          gap: '12px',
           zIndex: 10,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <Navigation size={18} color="var(--emerald-primary)" aria-hidden="true" />
-          <h3 style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-main)' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', flexWrap: 'wrap' }}>
+          <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.08rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
             Western Ghats Map · {reserveTitle}
           </h3>
           {waterWeek && (
-            <span className="badge badge-ai" style={{ fontSize: '0.68rem', padding: '2px 8px' }}>
+            <span className="vd-mono" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
               Forecast for {waterWeek}
             </span>
           )}
@@ -417,11 +439,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           aria-label="Map data layers"
           style={{
             display: 'flex',
-            gap: '4px',
-            background: 'var(--bg-subtle)',
-            padding: '4px',
-            borderRadius: 'var(--radius-sm)',
-            border: '1px solid var(--border-glass)',
+            gap: '6px',
             flexWrap: 'wrap',
           }}
         >
@@ -429,66 +447,54 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             type="button"
             aria-pressed={showAlerts}
             onClick={() => setShowAlerts((v) => !v)}
+            className="vd-btn vd-btn-secondary"
             style={{
-              background: showAlerts ? 'var(--rose-danger)' : 'transparent',
-              color: showAlerts ? '#FFFFFF' : 'var(--text-muted)',
-              border: 'none',
-              padding: '5px 10px',
-              minHeight: '28px',
-              borderRadius: '4px',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px',
+              minHeight: '32px',
+              padding: '0 10px',
+              fontSize: '0.78rem',
+              borderColor: showAlerts ? 'var(--fire-dot)' : 'var(--border-glass)',
+              background: showAlerts ? 'var(--rose-tint)' : 'var(--bg-surface)',
+              color: showAlerts ? 'var(--rose-danger)' : 'var(--text-muted)',
             }}
           >
-            <Flame size={13} aria-hidden="true" /> Fire Alerts ({alerts.length})
+            <Flame size={15} strokeWidth={1.75} aria-hidden="true" />
+            <span>Fire Alerts ({alerts.length})</span>
           </button>
 
           <button
             type="button"
             aria-pressed={waterLayerVisible}
             onClick={toggleWater}
+            className="vd-btn vd-btn-secondary"
             style={{
-              background: waterLayerVisible ? 'var(--cyan-ai)' : 'transparent',
-              color: waterLayerVisible ? '#FFFFFF' : 'var(--text-muted)',
-              border: 'none',
-              padding: '5px 10px',
-              minHeight: '28px',
-              borderRadius: '4px',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px',
+              minHeight: '32px',
+              padding: '0 10px',
+              fontSize: '0.78rem',
+              borderColor: waterLayerVisible ? 'var(--water-dot)' : 'var(--border-glass)',
+              background: waterLayerVisible ? 'var(--cyan-tint)' : 'var(--bg-surface)',
+              color: waterLayerVisible ? 'var(--cyan-ai)' : 'var(--text-muted)',
             }}
           >
-            <Droplets size={13} aria-hidden="true" /> Water Stress ({waterGrid?.features.length ?? 0})
+            <Droplets size={15} strokeWidth={1.75} aria-hidden="true" />
+            <span>Water Stress ({waterGrid?.features.length ?? 0})</span>
           </button>
 
           <button
             type="button"
             aria-pressed={showIncidents}
             onClick={() => setShowIncidents((v) => !v)}
+            className="vd-btn vd-btn-secondary"
             style={{
-              background: showIncidents ? 'var(--emerald-primary)' : 'transparent',
-              color: showIncidents ? '#FFFFFF' : 'var(--text-muted)',
-              border: 'none',
-              padding: '5px 10px',
-              minHeight: '28px',
-              borderRadius: '4px',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '5px',
+              minHeight: '32px',
+              padding: '0 10px',
+              fontSize: '0.78rem',
+              borderColor: showIncidents ? 'var(--emerald-primary)' : 'var(--border-glass)',
+              background: showIncidents ? 'var(--emerald-tint)' : 'var(--bg-surface)',
+              color: showIncidents ? 'var(--emerald-primary)' : 'var(--text-muted)',
             }}
           >
-            <Shield size={13} aria-hidden="true" /> Active Incidents
+            <Shield size={15} strokeWidth={1.75} aria-hidden="true" />
+            <span>Active Incidents</span>
           </button>
         </div>
       </div>
@@ -654,8 +660,9 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           scrollWheelZoom
         >
           <TileLayer
-            attribution="&copy; OpenStreetMap contributors"
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            key={mapTheme}
+            attribution="&copy; OpenStreetMap contributors &copy; CARTO"
+            url={tileUrl}
           />
 
           <MapFocusController
@@ -706,84 +713,92 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             })}
         </MapContainer>
 
-        {/* Status & Alert Pins Legend Overlay */}
+        {/* Compact Bordered Legend Overlay (Bottom-Left) */}
         <div
+          aria-label="Map legend"
           style={{
             position: 'absolute',
             bottom: '12px',
             left: '12px',
             zIndex: 450,
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '10px',
-            fontSize: '0.7rem',
-            fontFamily: 'var(--font-mono)',
-            color: 'var(--text-main)',
+            maxWidth: 'calc(100% - 24px)',
             background: 'var(--bg-surface)',
-            padding: '6px 10px',
-            borderRadius: '6px',
             border: '1px solid var(--border-glass)',
-            pointerEvents: 'none',
-            boxShadow: '0 2px 6px rgba(27, 31, 29, 0.14)',
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: 'var(--emerald-primary)' }}>
-            <Radio size={12} color="var(--emerald-primary)" aria-hidden="true" />
-            {statusLine}
-          </span>
-          <span style={{ color: 'var(--text-dim)' }}>|</span>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: '#E4572E', fontWeight: 700, whiteSpace: 'nowrap' }}>
-            <Layers size={11} aria-hidden="true" /> Verified
-          </span>
-          <span style={{ color: '#B86B11', fontWeight: 700, whiteSpace: 'nowrap' }}>Uncertain</span>
-          <span style={{ color: '#8A8F98', fontWeight: 700, whiteSpace: 'nowrap' }}>Likely False</span>
-        </div>
-      </div>
-
-      {/* Water-Stress Layer Legend (Blue -> Red) */}
-      {waterLayerVisible && (
-        <div
-          aria-label="Water-stress layer legend"
-          style={{
-            padding: '10px 14px',
             borderRadius: 'var(--radius-sm)',
-            background: 'var(--bg-subtle)',
-            border: '1px solid var(--border-glass)',
+            padding: '8px 10px',
             display: 'flex',
             flexDirection: 'column',
             gap: '6px',
-            fontSize: '0.76rem',
+            fontSize: '0.72rem',
+            color: 'var(--text-main)',
+            pointerEvents: 'none',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-            <span style={{ fontWeight: 700, color: 'var(--text-main)' }}>
-              Water Stress Scale ({waterWeek ? `Forecast for ${waterWeek}` : '1 km cells'})
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
+            <span className="vd-mono" style={{ fontWeight: 500, color: 'var(--text-muted)' }}>
+              {statusLine}
             </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontFamily: 'var(--font-mono)', fontSize: '0.72rem', fontWeight: 700 }}>
-              <span style={{ color: '#2B7BB9' }}>0.0</span>
-              <span
-                aria-hidden="true"
-                style={{
-                  width: '120px',
-                  height: '8px',
-                  borderRadius: '9999px',
-                  background: 'linear-gradient(90deg, #2B7BB9 0%, #D9822B 50%, #E4572E 100%)',
-                }}
-              />
-              <span style={{ color: '#E4572E' }}>1.0</span>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}>
+              <span aria-hidden="true" style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#E4572E' }} />
+              Verified
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}>
+              <span aria-hidden="true" style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#B86B11' }} />
+              Uncertain
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontWeight: 600 }}>
+              <span aria-hidden="true" style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#8A8F98' }} />
+              Likely false
+            </span>
+          </div>
+
+          {waterLayerVisible && (
+            <div
+              style={{
+                borderTop: '1px solid var(--border-glass)',
+                paddingTop: '6px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 600 }}>Water stress:</span>
+                {[0.0, 0.25, 0.5, 0.75, 1.0].map((step) => (
+                  <span
+                    key={step}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                      fontFamily: 'var(--font-mono)',
+                      fontSize: '0.68rem',
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: '12px',
+                        height: '10px',
+                        borderRadius: '2px',
+                        background: getWaterStressColor(step),
+                        border: '1px solid var(--border-glass)',
+                      }}
+                    />
+                    {step.toFixed(step === 0 || step === 1 ? 1 : 2)}
+                  </span>
+                ))}
+              </div>
+              <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                Forecast cells: chance water halves within 32 days · Other cells: distance to nearest open water (1.0 = 5 km or more)
+              </div>
             </div>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 18px', color: 'var(--text-muted)' }}>
-            <span>
-              <strong style={{ color: 'var(--text-main)' }}>Forecast cells:</strong> chance water halves within 32 days
-            </span>
-            <span>
-              <strong style={{ color: 'var(--text-main)' }}>Other cells:</strong> distance to nearest open water (1.0 = 5 km or more)
-            </span>
-          </div>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 };

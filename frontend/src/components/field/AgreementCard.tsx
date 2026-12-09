@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
+import { StatusDot } from '../ui/StatusDot';
 import { AgreementSummary } from '../../types/auth';
 import { fetchFieldAgreement } from '../../services/fieldService';
 
@@ -41,21 +42,21 @@ export const AgreementCard: React.FC<AgreementCardProps> = ({
     data && data.agreement !== null ? Math.round(data.agreement * 100) : null;
 
   return (
-    <section className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+    <section className="vd-surface" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <CheckCircle2 size={18} color="var(--emerald-primary)" aria-hidden="true" />
-          <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>
-            Model vs. Field Staff Agreement
-          </h3>
-        </div>
+        <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>
+          Model vs. Field Staff Agreement
+        </h3>
 
         {!loading && data && (
-          <span className="badge badge-safe" style={{ fontSize: '0.75rem', textTransform: 'none' }}>
-            {pct !== null
-              ? `Model vs field staff: ${pct}% agree, n = ${data.n}`
-              : 'Model vs field staff: n = 0 (no completed checks yet)'}
-          </span>
+          <StatusDot
+            label={
+              pct !== null
+                ? `Model vs field staff: ${pct}% agree, n = ${data.n}`
+                : 'Model vs field staff: n = 0 (no completed checks yet)'
+            }
+            tone={pct !== null && pct >= 70 ? 'forest' : 'neutral'}
+          />
         )}
       </div>
 
@@ -72,7 +73,7 @@ export const AgreementCard: React.FC<AgreementCardProps> = ({
           style={{
             padding: '10px 12px',
             borderRadius: 'var(--radius-sm)',
-            background: 'var(--rose-glow)',
+            background: 'var(--rose-tint)',
             border: '1px solid var(--rose-danger)',
             display: 'flex',
             alignItems: 'center',
@@ -82,24 +83,25 @@ export const AgreementCard: React.FC<AgreementCardProps> = ({
           }}
         >
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-            <AlertTriangle size={15} color="var(--rose-danger)" aria-hidden="true" />
+            <AlertTriangle size={16} strokeWidth={1.75} color="var(--rose-danger)" aria-hidden="true" />
             {error}
           </span>
-          <button type="button" onClick={() => setNonce((n) => n + 1)} className="btn-primary" style={{ fontSize: '0.75rem', padding: '4px 10px' }}>
-            <RefreshCw size={12} aria-hidden="true" /> Retry
+          <button type="button" onClick={() => setNonce((n) => n + 1)} className="vd-btn vd-btn-secondary">
+            <RefreshCw size={15} strokeWidth={1.75} aria-hidden="true" />
+            <span>Retry</span>
           </button>
         </div>
       )}
 
       {!loading && !error && data && (
         <div className="table-wrapper">
-          <table className="tanker-table" style={{ fontSize: '0.82rem' }}>
+          <table className="vd-table">
             <caption className="visually-hidden">3 by 2 confusion matrix of model label vs field verdict</caption>
             <thead>
-              <tr style={{ borderBottom: '1px solid var(--border-glass)', color: 'var(--text-muted)' }}>
-                <th scope="col" style={{ padding: '8px 10px' }}>Model Label</th>
-                <th scope="col" style={{ padding: '8px 10px' }}>Staff: Fire</th>
-                <th scope="col" style={{ padding: '8px 10px' }}>Staff: No Fire</th>
+              <tr>
+                <th scope="col">Model Label</th>
+                <th scope="col" className="vd-num">Staff: Fire</th>
+                <th scope="col" className="vd-num">Staff: No Fire</th>
               </tr>
             </thead>
             <tbody>
@@ -110,14 +112,14 @@ export const AgreementCard: React.FC<AgreementCardProps> = ({
                   { key: 'likely_false', label: 'Likely false (no fire)' },
                 ] as const
               ).map((row) => (
-                <tr key={row.key} style={{ borderBottom: '1px solid var(--border-glass)' }}>
-                  <th scope="row" style={{ padding: '8px 10px', fontWeight: 700 }}>
+                <tr key={row.key}>
+                  <th scope="row" style={{ fontWeight: 600 }}>
                     {row.label}
                   </th>
-                  <td style={{ padding: '8px 10px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--rose-danger)' }}>
+                  <td className="vd-num vd-mono" style={{ fontWeight: 600, color: 'var(--rose-danger)' }}>
                     {data.matrix[row.key].FIRE}
                   </td>
-                  <td style={{ padding: '8px 10px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--emerald-primary)' }}>
+                  <td className="vd-num vd-mono" style={{ fontWeight: 600, color: 'var(--emerald-primary)' }}>
                     {data.matrix[row.key].NO_FIRE}
                   </td>
                 </tr>

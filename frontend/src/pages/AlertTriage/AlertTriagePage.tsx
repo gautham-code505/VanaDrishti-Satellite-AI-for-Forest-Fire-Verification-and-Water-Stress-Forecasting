@@ -3,11 +3,12 @@ import {
   AlertTriangle,
   CheckCircle2,
   ClipboardCheck,
-  Flame,
   PlusCircle,
   Truck,
   X,
 } from 'lucide-react';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatusDot } from '../../components/ui/StatusDot';
 import { useAuth } from '../../contexts/AuthContext';
 import { MlDataState } from '../../hooks/useMlData';
 import { createIncident, fetchIncidents } from '../../services/incidentService';
@@ -100,87 +101,92 @@ export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
   const containedCol = incidents.filter((i) => i.status === 'CONTAINED' || i.status === 'RESOLVED');
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-      <div className="glass-panel" style={{ padding: '18px 20px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
-        <div>
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>
-            Alert Triage &amp; Dispatch Board
-          </h2>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '2px 0 0' }}>
-            Verified alerts ranked first · Create an incident, ask field staff to check, or dismiss locally
-          </p>
-        </div>
-        <span className="badge badge-critical">
-          {mlData.seasonAlerts.filter((a) => a.label === 'verified').length} verified in season
-        </span>
-      </div>
+    <div className="vd-page">
+      <PageHeader
+        title="Alert Triage & Dispatch Board"
+        subtitle="Verified alerts ranked first. Create an incident, ask field staff to check, or dismiss locally."
+        actions={
+          <StatusDot
+            label={`${mlData.seasonAlerts.filter((a) => a.label === 'verified').length} verified in season`}
+            tone="fire"
+          />
+        }
+      />
 
       {createdNotice && (
-        <div role="status" className="glass-panel" style={{ padding: '10px 14px', borderColor: 'var(--emerald-primary)', background: 'var(--emerald-glow)', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', fontWeight: 700, color: 'var(--emerald-primary)' }}>
-          <CheckCircle2 size={16} />
+        <div role="status" className="vd-surface" style={{ padding: '10px 14px', borderColor: 'var(--emerald-primary)', background: 'var(--emerald-tint)', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', fontWeight: 600, color: 'var(--emerald-primary)' }}>
+          <CheckCircle2 size={16} strokeWidth={1.75} aria-hidden="true" />
           <span>{createdNotice}</span>
         </div>
       )}
 
       {actionError && (
-        <div role="alert" className="glass-panel" style={{ padding: '10px 14px', borderColor: 'var(--rose-danger)', background: 'var(--rose-glow)', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', fontWeight: 600 }}>
-          <AlertTriangle size={16} color="var(--rose-danger)" />
+        <div role="alert" className="vd-surface" style={{ padding: '10px 14px', borderColor: 'var(--rose-danger)', background: 'var(--rose-tint)', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', fontWeight: 600 }}>
+          <AlertTriangle size={16} strokeWidth={1.75} color="var(--rose-danger)" aria-hidden="true" />
           <span>{actionError}</span>
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '20px', alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '24px', alignItems: 'start' }}>
         {/* Left: Alert Triage Cards */}
         <section style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>
+          <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>
             Incoming Satellite Alerts ({sortedAlerts.length})
           </h3>
 
           {mlData.alertsLoading ? (
-            <div className="glass-panel" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div className="vd-surface" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
               <progress aria-label="Loading alerts" />
               <span style={{ color: 'var(--text-muted)' }}>Loading alerts...</span>
             </div>
           ) : sortedAlerts.length === 0 ? (
-            <div className="glass-panel" style={{ padding: '20px', color: 'var(--text-muted)' }}>
-              No alerts pending triage for this season.
+            <div className="vd-surface" style={{ padding: '20px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+              <span>No alerts pending triage for this season.</span>
+              {dismissedIds.size > 0 && (
+                <button type="button" onClick={() => setDismissedIds(new Set())} className="vd-btn vd-btn-secondary">
+                  Restore dismissed
+                </button>
+              )}
             </div>
           ) : (
             sortedAlerts.map((alert) => {
               const meta = ALERT_LABEL_META[alert.label];
+              const tone = alert.label === 'verified' ? 'fire' : alert.label === 'uncertain' ? 'warning' : 'neutral';
               return (
                 <article
                   key={alert.id}
-                  className="glass-panel"
+                  className="vd-surface"
                   style={{
                     padding: '16px',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '10px',
-                    borderLeft: `4px solid ${meta.color}`,
+                    borderLeft: `3px solid ${meta.color}`,
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Flame size={16} color={meta.color} />
-                      <strong style={{ fontFamily: 'var(--font-mono)', fontSize: '0.88rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <strong className="vd-mono" style={{ fontSize: '0.86rem' }}>
                         {alert.id}
                       </strong>
-                      <span className={meta.badgeClass}>{meta.text.replace('_', ' ')}</span>
+                      <StatusDot label={meta.text.replace('_', ' ')} tone={tone} />
                     </div>
-                    <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                    <span className="vd-mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                       {alert.date} · {alert.reserve}
                     </span>
                   </div>
 
-                  <div style={{ fontSize: '0.86rem', fontWeight: 700 }}>
-                    Probability: <span style={{ color: meta.color }}>{toPercent(alert.p_fire)}%</span>{' '}
-                    <span style={{ fontWeight: 500, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
+                  <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>
+                    Probability:{' '}
+                    <span style={{ color: meta.color, fontVariantNumeric: 'tabular-nums' }}>
+                      {toPercent(alert.p_fire)}%
+                    </span>{' '}
+                    <span className="vd-mono" style={{ fontWeight: 400, color: 'var(--text-muted)', fontSize: '0.78rem' }}>
                       [{toPercent(alert.ci_low)}–{toPercent(alert.ci_high)}%]
                     </span>
                   </div>
 
-                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                     {alert.top_reasons.map((reason, idx) => (
                       <li key={idx}>{reason}</li>
                     ))}
@@ -191,31 +197,18 @@ export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
                       type="button"
                       disabled={creatingId === alert.id}
                       onClick={() => handleCreateIncident(alert)}
-                      className="btn-primary"
-                      style={{ fontSize: '0.75rem', padding: '6px 10px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                      className="vd-btn vd-btn-primary"
                     >
-                      <PlusCircle size={13} />
+                      <PlusCircle size={16} strokeWidth={1.75} aria-hidden="true" />
                       <span>{creatingId === alert.id ? 'Creating...' : 'Create incident'}</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => onAskFieldStaff(alert.id)}
-                      style={{
-                        padding: '6px 10px',
-                        borderRadius: 'var(--radius-sm)',
-                        border: '1px solid var(--cyan-ai)',
-                        background: 'var(--cyan-glow)',
-                        color: 'var(--cyan-ai)',
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                      }}
+                      className="vd-btn vd-btn-secondary"
                     >
-                      <ClipboardCheck size={13} />
+                      <ClipboardCheck size={16} strokeWidth={1.75} aria-hidden="true" />
                       <span>Ask field staff to check</span>
                     </button>
 
@@ -228,21 +221,9 @@ export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
                           return next;
                         })
                       }
-                      style={{
-                        padding: '6px 10px',
-                        borderRadius: 'var(--radius-sm)',
-                        border: '1px solid var(--border-glass)',
-                        background: 'var(--bg-surface)',
-                        color: 'var(--text-muted)',
-                        fontSize: '0.75rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                      }}
+                      className="vd-btn vd-btn-secondary"
                     >
-                      <X size={13} />
+                      <X size={16} strokeWidth={1.75} aria-hidden="true" />
                       <span>Dismiss</span>
                     </button>
                   </div>
@@ -253,23 +234,24 @@ export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
         </section>
 
         {/* Right: 3-column Dispatch Board */}
-        <section className="glass-panel" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <h3 style={{ fontSize: '0.98rem', fontWeight: 700, margin: 0 }}>
+        <section className="vd-surface" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>
             Dispatch Board (Active → Dispatched → Contained)
           </h3>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
             {(
               [
-                { title: 'Active', items: activeCol, color: 'var(--rose-danger)', canDispatch: true },
-                { title: 'Dispatched', items: dispatchedCol, color: 'var(--amber-warning)', canDispatch: true },
-                { title: 'Contained', items: containedCol, color: 'var(--emerald-primary)', canDispatch: false },
+                { title: 'Active', items: activeCol, tone: 'fire', canDispatch: true },
+                { title: 'Dispatched', items: dispatchedCol, tone: 'warning', canDispatch: true },
+                { title: 'Contained', items: containedCol, tone: 'forest', canDispatch: false },
               ] as const
             ).map((col) => (
               <div
                 key={col.title}
                 style={{
-                  background: 'var(--bg-subtle)',
+                  background: 'var(--bg-card)',
+                  border: '1px solid var(--border-glass)',
                   borderRadius: 'var(--radius-sm)',
                   padding: '10px',
                   display: 'flex',
@@ -277,12 +259,14 @@ export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
                   gap: '8px',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', fontWeight: 800, color: col.color }}>
-                  <span>{col.title}</span>
-                  <span>{col.items.length}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <StatusDot label={col.title} tone={col.tone} />
+                  <span className="vd-mono" style={{ fontSize: '0.78rem', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                    {col.items.length}
+                  </span>
                 </div>
                 {col.items.length === 0 ? (
-                  <span style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>None</span>
+                  <span style={{ fontSize: '0.76rem', color: 'var(--text-dim)' }}>No incidents</span>
                 ) : (
                   col.items.map((inc) => (
                     <div
@@ -291,25 +275,26 @@ export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
                         background: 'var(--bg-surface)',
                         border: '1px solid var(--border-glass)',
                         borderRadius: 'var(--radius-sm)',
-                        padding: '8px',
+                        padding: '10px',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '6px',
-                        fontSize: '0.75rem',
+                        fontSize: '0.78rem',
                       }}
                     >
-                      <strong style={{ color: 'var(--text-main)' }}>{inc.codeName}</strong>
-                      <span style={{ color: 'var(--text-muted)', fontSize: '0.7rem' }}>
+                      <strong className="vd-mono" style={{ color: 'var(--text-main)' }}>{inc.codeName}</strong>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '0.74rem' }}>
                         {inc.location.sector}
                       </span>
                       {col.canDispatch && (
                         <button
                           type="button"
                           onClick={() => onOpenDispatch(inc)}
-                          className="btn-primary"
-                          style={{ fontSize: '0.7rem', padding: '4px 8px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
+                          className="vd-btn vd-btn-primary"
+                          style={{ minHeight: '32px', fontSize: '0.76rem' }}
                         >
-                          <Truck size={12} /> Dispatch
+                          <Truck size={15} strokeWidth={1.75} aria-hidden="true" />
+                          <span>Dispatch</span>
                         </button>
                       )}
                     </div>

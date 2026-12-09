@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  CheckCircle2,
-  Droplets,
+  Ban,
+  Check,
   Flame,
   Play,
-  Route,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { MlDataState } from '../../hooks/useMlData';
@@ -14,6 +13,8 @@ import { listPatrols, updatePatrol } from '../../services/patrolService';
 import { FireVerdict, WaterVerdict } from '../../types/auth';
 import { Patrol } from '../../types/patrol';
 import { formatDaysToDry, toPercent } from '../../utils/mlFormatting';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StatusDot } from '../../components/ui/StatusDot';
 
 interface MyBeatTodayPageProps {
   mlData: MlDataState;
@@ -124,26 +125,18 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
   };
 
   return (
-    <div style={{ maxWidth: '640px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-      {/* Beat Banner */}
-      <div className="glass-panel" style={{ padding: '18px', borderLeft: '4px solid var(--emerald-primary)' }}>
-        <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
-          My Beat Today
-        </h2>
-        <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', margin: '4px 0 0' }}>
-          {user?.reserve ?? 'Reserve'} · {user?.rangeName ?? 'Range'} · {user?.beatId ?? 'Assigned Beat'}
-        </p>
-      </div>
+    <div className="vd-page" style={{ maxWidth: '680px' }}>
+      <PageHeader
+        title="My Beat Today"
+        subtitle={`${user?.reserve ?? 'Reserve'} · ${user?.rangeName ?? 'Range'} · ${user?.beatId ?? 'Assigned Beat'}`}
+      />
 
       {/* Section 1: My Patrols */}
-      <section className="glass-panel" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Route size={19} color="var(--emerald-primary)" />
-          <h3 style={{ fontSize: '1.02rem', fontWeight: 800, margin: 0 }}>My Patrols</h3>
-        </div>
+      <section className="vd-surface" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>My Patrols</h3>
 
         {patrolError && (
-          <div role="alert" style={{ padding: '10px', borderRadius: 'var(--radius-sm)', background: 'var(--rose-glow)', border: '1px solid var(--rose-danger)', fontSize: '0.84rem' }}>
+          <div role="alert" style={{ padding: '10px', borderRadius: 'var(--radius-sm)', background: 'var(--rose-tint)', border: '1px solid var(--rose-danger)', fontSize: '0.84rem' }}>
             {patrolError}
           </div>
         )}
@@ -152,7 +145,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
           <progress aria-label="Loading my patrols" />
         ) : patrols.length === 0 ? (
           <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)', margin: 0 }}>
-            No patrols assigned to your beat today.
+            No patrols assigned to your beat today. Check back with your Range Officer if an assignment is pending.
           </p>
         ) : (
           patrols.map((patrol) => (
@@ -162,7 +155,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                 padding: '14px',
                 borderRadius: 'var(--radius-sm)',
                 border: '1px solid var(--border-glass)',
-                background: 'var(--bg-surface)',
+                background: 'var(--bg-card)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '10px',
@@ -170,55 +163,36 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <strong style={{ fontSize: '0.96rem' }}>{patrol.name}</strong>
-                <span className={patrol.status === 'COMPLETED' ? 'badge badge-safe' : patrol.status === 'ACTIVE' ? 'badge badge-ai' : 'badge badge-warning'}>
-                  {patrol.status}
-                </span>
+                <StatusDot
+                  label={patrol.status}
+                  tone={patrol.status === 'COMPLETED' ? 'forest' : patrol.status === 'ACTIVE' ? 'water' : 'warning'}
+                />
               </div>
               {patrol.notes && (
                 <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0 }}>{patrol.notes}</p>
               )}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                 <button
                   type="button"
                   disabled={patrol.status === 'ACTIVE' || updatingPatrolId === patrol.id}
+                  title={patrol.status === 'ACTIVE' ? 'Patrol already active' : undefined}
                   onClick={() => handlePatrolStatus(patrol.id, 'ACTIVE')}
-                  style={{
-                    minHeight: '46px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: 'none',
-                    background: patrol.status === 'ACTIVE' ? 'var(--bg-subtle)' : 'var(--emerald-primary)',
-                    color: patrol.status === 'ACTIVE' ? 'var(--text-dim)' : '#FFFFFF',
-                    fontWeight: 800,
-                    fontSize: '0.9rem',
-                    cursor: patrol.status === 'ACTIVE' ? 'not-allowed' : 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px',
-                  }}
+                  className="vd-btn vd-btn-primary"
+                  style={{ minHeight: '44px' }}
                 >
-                  <Play size={16} /> Start
+                  <Play size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Start</span>
                 </button>
                 <button
                   type="button"
                   disabled={patrol.status === 'COMPLETED' || updatingPatrolId === patrol.id}
+                  title={patrol.status === 'COMPLETED' ? 'Patrol already completed' : undefined}
                   onClick={() => handlePatrolStatus(patrol.id, 'COMPLETED')}
-                  style={{
-                    minHeight: '46px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '2px solid var(--emerald-primary)',
-                    background: 'var(--bg-surface)',
-                    color: 'var(--emerald-primary)',
-                    fontWeight: 800,
-                    fontSize: '0.9rem',
-                    cursor: patrol.status === 'COMPLETED' ? 'not-allowed' : 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px',
-                  }}
+                  className="vd-btn vd-btn-secondary"
+                  style={{ minHeight: '44px' }}
                 >
-                  <CheckCircle2 size={16} /> Done
+                  <Check size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Done</span>
                 </button>
               </div>
             </div>
@@ -227,16 +201,13 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
       </section>
 
       {/* Section 2: Nearby Fire Alerts */}
-      <section className="glass-panel" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Flame size={19} color="var(--rose-danger)" />
-          <h3 style={{ fontSize: '1.02rem', fontWeight: 800, margin: 0 }}>
-            Nearby Alerts ({user?.reserve ?? 'Reserve'})
-          </h3>
-        </div>
+      <section className="vd-surface" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>
+          Nearby Alerts ({user?.reserve ?? 'Reserve'})
+        </h3>
 
         {alertSubmitError && (
-          <div role="alert" style={{ padding: '10px', borderRadius: 'var(--radius-sm)', background: 'var(--rose-glow)', border: '1px solid var(--rose-danger)', fontSize: '0.84rem' }}>
+          <div role="alert" style={{ padding: '10px', borderRadius: 'var(--radius-sm)', background: 'var(--rose-tint)', border: '1px solid var(--rose-danger)', fontSize: '0.84rem' }}>
             {alertSubmitError}
           </div>
         )}
@@ -244,7 +215,9 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
         {mlData.alertsLoading ? (
           <progress aria-label="Loading nearby alerts" />
         ) : nearbyAlerts.length === 0 ? (
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>No alerts in your reserve for this season.</p>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
+            No fire alerts in your reserve for this season. Switch seasons on the Map tab to inspect prior years.
+          </p>
         ) : (
           nearbyAlerts.map((alert) => {
             const submitted = alertStatus[alert.id];
@@ -255,72 +228,49 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                   padding: '14px',
                   borderRadius: 'var(--radius-sm)',
                   border: '1px solid var(--border-glass)',
-                  background: 'var(--bg-surface)',
+                  background: 'var(--bg-card)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '10px',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <strong style={{ fontFamily: 'var(--font-mono)', fontSize: '0.86rem' }}>{alert.id}</strong>
-                  <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--rose-danger)' }}>
+                  <strong className="vd-mono" style={{ fontSize: '0.84rem' }}>{alert.id}</strong>
+                  <span className="vd-mono" style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--rose-danger)', fontVariantNumeric: 'tabular-nums' }}>
                     {alert.date} · {toPercent(alert.p_fire)}%
                   </span>
                 </div>
 
                 {submitted ? (
-                  <div className="badge badge-safe" style={{ alignSelf: 'flex-start' }}>
-                    Logged: {submitted}
-                  </div>
+                  <StatusDot label={`Logged: ${submitted}`} tone="forest" />
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                     <button
                       type="button"
                       onClick={() => handleFireVerdict(alert.id, 'FIRE')}
-                      style={{
-                        minHeight: '48px',
-                        borderRadius: 'var(--radius-sm)',
-                        border: 'none',
-                        background: '#E4572E',
-                        color: '#FFFFFF',
-                        fontWeight: 800,
-                        fontSize: '0.86rem',
-                        cursor: 'pointer',
-                      }}
+                      className="vd-btn vd-btn-destructive"
+                      style={{ flex: '1 1 88px', minHeight: '44px' }}
                     >
-                      🔥 Fire
+                      <Flame size={16} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Fire</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleFireVerdict(alert.id, 'NO_FIRE')}
-                      style={{
-                        minHeight: '48px',
-                        borderRadius: 'var(--radius-sm)',
-                        border: 'none',
-                        background: '#1F4D3A',
-                        color: '#FFFFFF',
-                        fontWeight: 800,
-                        fontSize: '0.86rem',
-                        cursor: 'pointer',
-                      }}
+                      className="vd-btn vd-btn-primary"
+                      style={{ flex: '1 1 96px', minHeight: '44px' }}
                     >
-                      ✅ No fire
+                      <Check size={16} strokeWidth={1.75} aria-hidden="true" />
+                      <span>No fire</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleFireVerdict(alert.id, 'CANNOT_REACH')}
-                      style={{
-                        minHeight: '48px',
-                        borderRadius: 'var(--radius-sm)',
-                        border: '1px solid var(--border-glass)',
-                        background: 'var(--bg-subtle)',
-                        color: 'var(--text-main)',
-                        fontWeight: 800,
-                        fontSize: '0.82rem',
-                        cursor: 'pointer',
-                      }}
+                      className="vd-btn vd-btn-secondary"
+                      style={{ flex: '1 1 112px', minHeight: '44px' }}
                     >
-                      ⛔ Can&apos;t reach
+                      <Ban size={16} strokeWidth={1.75} aria-hidden="true" />
+                      <span>Can&apos;t reach</span>
                     </button>
                   </div>
                 )}
@@ -331,38 +281,35 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
       </section>
 
       {/* Section 3: Report Water (1 km cell only) */}
-      <section className="glass-panel" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Droplets size={19} color="var(--cyan-ai)" />
-          <h3 style={{ fontSize: '1.02rem', fontWeight: 800, margin: 0 }}>Report Water</h3>
-        </div>
+      <section className="vd-surface" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>Report Water</h3>
 
         <div
           style={{
             padding: '10px 12px',
             borderRadius: 'var(--radius-sm)',
-            background: 'var(--cyan-glow)',
+            background: 'var(--cyan-tint)',
             border: '1px solid var(--cyan-ai)',
             fontSize: '0.8rem',
-            fontWeight: 700,
+            fontWeight: 600,
             color: 'var(--cyan-ai)',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
           }}
         >
-          <AlertTriangle size={15} aria-hidden="true" />
+          <AlertTriangle size={16} strokeWidth={1.75} aria-hidden="true" />
           <span>Never type exact water locations, 1 km cells only.</span>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <label htmlFor="beat-water-cell" style={{ fontSize: '0.8rem', fontWeight: 700 }}>
+          <label htmlFor="beat-water-cell" style={{ fontSize: '0.8rem', fontWeight: 600 }}>
             1 km Cell ID
           </label>
           <select
             id="beat-water-cell"
             className="vd-select"
-            style={{ minHeight: '44px' }}
+            style={{ minHeight: '44px', fontFamily: 'var(--font-mono)' }}
             value={selectedCellId}
             onChange={(e) => setSelectedCellId(e.target.value)}
           >
@@ -375,7 +322,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <label htmlFor="beat-water-note" style={{ fontSize: '0.8rem', fontWeight: 700 }}>
+          <label htmlFor="beat-water-note" style={{ fontSize: '0.8rem', fontWeight: 600 }}>
             Field Note (optional, no GPS coordinates)
           </label>
           <input
@@ -389,66 +336,45 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
         </div>
 
         {waterError && (
-          <div role="alert" style={{ padding: '10px', borderRadius: 'var(--radius-sm)', background: 'var(--rose-glow)', border: '1px solid var(--rose-danger)', fontSize: '0.84rem' }}>
+          <div role="alert" style={{ padding: '10px', borderRadius: 'var(--radius-sm)', background: 'var(--rose-tint)', border: '1px solid var(--rose-danger)', fontSize: '0.84rem' }}>
             {waterError}
           </div>
         )}
 
         {waterSuccess && (
-          <div role="status" style={{ padding: '10px', borderRadius: 'var(--radius-sm)', background: 'var(--emerald-glow)', border: '1px solid var(--emerald-primary)', fontSize: '0.84rem', fontWeight: 700, color: 'var(--emerald-primary)' }}>
+          <div role="status" style={{ padding: '10px', borderRadius: 'var(--radius-sm)', background: 'var(--emerald-tint)', border: '1px solid var(--emerald-primary)', fontSize: '0.84rem', fontWeight: 600, color: 'var(--emerald-primary)' }}>
             {waterSuccess}
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           <button
             type="button"
             disabled={waterSubmitting || !selectedCellId}
+            title={!selectedCellId ? 'Select a 1 km cell first' : undefined}
             onClick={() => handleWaterVerdict('OK')}
-            style={{
-              minHeight: '48px',
-              borderRadius: 'var(--radius-sm)',
-              border: 'none',
-              background: '#2B7BB9',
-              color: '#FFFFFF',
-              fontWeight: 800,
-              fontSize: '0.9rem',
-              cursor: 'pointer',
-            }}
+            className="vd-btn vd-btn-primary"
+            style={{ flex: '1 1 80px', minHeight: '44px' }}
           >
             OK
           </button>
           <button
             type="button"
             disabled={waterSubmitting || !selectedCellId}
+            title={!selectedCellId ? 'Select a 1 km cell first' : undefined}
             onClick={() => handleWaterVerdict('LOW')}
-            style={{
-              minHeight: '48px',
-              borderRadius: 'var(--radius-sm)',
-              border: 'none',
-              background: '#B86B11',
-              color: '#FFFFFF',
-              fontWeight: 800,
-              fontSize: '0.9rem',
-              cursor: 'pointer',
-            }}
+            className="vd-btn vd-btn-secondary"
+            style={{ flex: '1 1 80px', minHeight: '44px', borderColor: 'var(--amber-warning)', color: 'var(--amber-warning)' }}
           >
             Low
           </button>
           <button
             type="button"
             disabled={waterSubmitting || !selectedCellId}
+            title={!selectedCellId ? 'Select a 1 km cell first' : undefined}
             onClick={() => handleWaterVerdict('DRY')}
-            style={{
-              minHeight: '48px',
-              borderRadius: 'var(--radius-sm)',
-              border: 'none',
-              background: '#E4572E',
-              color: '#FFFFFF',
-              fontWeight: 800,
-              fontSize: '0.9rem',
-              cursor: 'pointer',
-            }}
+            className="vd-btn vd-btn-destructive"
+            style={{ flex: '1 1 80px', minHeight: '44px' }}
           >
             Dry
           </button>

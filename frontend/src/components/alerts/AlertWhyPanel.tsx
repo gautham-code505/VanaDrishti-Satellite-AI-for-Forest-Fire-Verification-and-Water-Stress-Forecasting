@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrainCircuit, Calendar, MapPin, Satellite, X } from 'lucide-react';
+import { Calendar, MapPin, Satellite, X } from 'lucide-react';
 import { VerifiedAlert } from '../../types/ml';
 import { ALERT_LABEL_META, toPercent } from '../../utils/mlFormatting';
 
@@ -13,7 +13,7 @@ export const AlertWhyPanel: React.FC<AlertWhyPanelProps> = ({ alert, onClose }) 
     return (
       <aside
         aria-label="Alert Verification Explanation"
-        className="glass-panel"
+        className="vd-surface"
         style={{
           padding: '24px',
           display: 'flex',
@@ -21,16 +21,14 @@ export const AlertWhyPanel: React.FC<AlertWhyPanelProps> = ({ alert, onClose }) 
           justifyContent: 'center',
           alignItems: 'center',
           textAlign: 'center',
-          gap: '10px',
+          gap: '8px',
           minHeight: '300px',
-          border: '1px solid rgba(6, 182, 212, 0.25)',
         }}
       >
-        <BrainCircuit size={28} color="var(--cyan-ai)" aria-hidden="true" />
-        <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>
+        <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.08rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
           Select a Fire Alert
         </h3>
-        <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', maxWidth: '280px' }}>
+        <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)', maxWidth: '280px', margin: 0 }}>
           Click any alert pin on the Western Ghats map or an alert in the stream to inspect its conformal confidence range and top 3 ML reasons.
         </p>
       </aside>
@@ -46,38 +44,24 @@ export const AlertWhyPanel: React.FC<AlertWhyPanelProps> = ({ alert, onClose }) 
   return (
     <aside
       aria-label={`Why panel for alert ${alert.id}`}
-      className="glass-panel"
+      className="vd-surface"
       style={{
         padding: '20px',
         display: 'flex',
         flexDirection: 'column',
         gap: '16px',
         border: `1px solid ${meta.borderColor}`,
-        boxShadow: `0 0 24px ${meta.bgColor}`,
       }}
     >
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-          <div
-            style={{
-              padding: '8px',
-              borderRadius: '10px',
-              background: meta.bgColor,
-              border: `1px solid ${meta.borderColor}`,
-              flexShrink: 0,
-            }}
-          >
-            <BrainCircuit size={20} color={meta.color} aria-hidden="true" />
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <h3 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
-              Fire Verification &ldquo;Why&rdquo; Panel
-            </h3>
-            <span style={{ fontSize: '0.75rem', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', wordBreak: 'break-all' }}>
-              {alert.id}
-            </span>
-          </div>
+        <div style={{ minWidth: 0 }}>
+          <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.05rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
+            Fire Verification &ldquo;Why&rdquo; Panel
+          </h3>
+          <span className="vd-mono" style={{ fontSize: '0.75rem', color: 'var(--text-muted)', wordBreak: 'break-all' }}>
+            {alert.id}
+          </span>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -87,20 +71,10 @@ export const AlertWhyPanel: React.FC<AlertWhyPanelProps> = ({ alert, onClose }) 
               type="button"
               onClick={onClose}
               aria-label="Close Why panel"
-              style={{
-                background: 'rgba(255, 255, 255, 0.06)',
-                border: '1px solid var(--border-glass)',
-                color: 'var(--text-muted)',
-                borderRadius: '6px',
-                minWidth: '28px',
-                minHeight: '28px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-              }}
+              className="vd-icon-btn"
+              style={{ width: '28px', height: '28px' }}
             >
-              <X size={14} aria-hidden="true" />
+              <X size={14} strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
         </div>

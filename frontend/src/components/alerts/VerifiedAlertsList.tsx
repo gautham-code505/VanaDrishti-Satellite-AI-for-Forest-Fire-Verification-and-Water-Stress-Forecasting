@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Flame, RefreshCw, AlertTriangle } from 'lucide-react';
+import { RefreshCw, AlertTriangle } from 'lucide-react';
+import { StatusDot } from '../ui/StatusDot';
 import { AlertYearFilter, AlertLabelFilter } from '../../hooks/useMlData';
 import { VerifiedAlert } from '../../types/ml';
 import { ALERT_LABEL_META, toPercent } from '../../utils/mlFormatting';
@@ -54,21 +55,18 @@ export const VerifiedAlertsList: React.FC<VerifiedAlertsListProps> = ({
   return (
     <section
       aria-label="Verified Satellite Fire Alerts"
-      className="glass-panel"
+      className="vd-surface"
       style={{
         padding: '20px',
         display: 'flex',
         flexDirection: 'column',
-        gap: '14px',
+        gap: '16px',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Flame size={18} color="var(--rose-danger)" aria-hidden="true" />
-          <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
-            ML Verified Satellite Fire Alerts ({alerts.length})
-          </h3>
-        </div>
+        <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.08rem', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
+          ML Verified Satellite Fire Alerts ({alerts.length})
+        </h3>
 
         {/* Season / Year selector */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -114,17 +112,8 @@ export const VerifiedAlertsList: React.FC<VerifiedAlertsListProps> = ({
               onClick={() => {
                 onChangeLabel(item.id);
               }}
-              style={{
-                minHeight: '28px',
-                padding: '4px 10px',
-                borderRadius: 'var(--radius-sm)',
-                border: `1px solid ${active ? 'var(--emerald-primary)' : 'var(--border-glass)'}`,
-                background: active ? 'var(--emerald-primary)' : 'var(--bg-surface)',
-                color: active ? '#FFFFFF' : 'var(--text-muted)',
-                fontSize: '0.75rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
+              className={active ? 'vd-btn vd-btn-primary' : 'vd-btn vd-btn-secondary'}
+              style={{ minHeight: '32px', padding: '0 10px', fontSize: '0.78rem' }}
             >
               {item.label}
             </button>
@@ -162,22 +151,9 @@ export const VerifiedAlertsList: React.FC<VerifiedAlertsListProps> = ({
           <button
             type="button"
             onClick={onRetry}
-            style={{
-              minHeight: '30px',
-              padding: '4px 12px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid rgba(239, 68, 68, 0.45)',
-              background: 'rgba(239, 68, 68, 0.2)',
-              color: '#fff',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-            }}
+            className="vd-btn vd-btn-secondary"
           >
-            <RefreshCw size={13} aria-hidden="true" />
+            <RefreshCw size={15} strokeWidth={1.75} aria-hidden="true" />
             <span>Retry</span>
           </button>
         </div>
@@ -229,12 +205,13 @@ export const VerifiedAlertsList: React.FC<VerifiedAlertsListProps> = ({
                   >
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem', fontWeight: 700 }}>
+                        <span className="vd-mono" style={{ fontSize: '0.8rem', fontWeight: 500 }}>
                           {alert.id}
                         </span>
-                        <span className={meta.badgeClass} style={{ fontSize: '0.65rem', padding: '2px 8px' }}>
-                          {meta.text.replace('_', ' ')}
-                        </span>
+                        <StatusDot
+                          label={meta.text.replace('_', ' ')}
+                          tone={alert.label === 'verified' ? 'fire' : alert.label === 'uncertain' ? 'warning' : 'neutral'}
+                        />
                       </div>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                         {alert.reserve} • {alert.date} • {alert.source}
