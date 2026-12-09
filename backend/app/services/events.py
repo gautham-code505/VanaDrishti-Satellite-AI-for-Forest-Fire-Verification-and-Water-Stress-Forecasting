@@ -218,6 +218,15 @@ def _find_duplicate(candidates: list[models.Event], rec: dict, family: str) -> m
     return None
 
 
+def _count_label(ev: models.Event, label: str | None) -> None:
+    """details.labelCounts: how many of the event's alerts had each label (merged events keep every alert's label)."""
+    if ev.family != "FIRE" or not label:
+        return
+    counts = dict((ev.details or {}).get("labelCounts") or {})
+    counts[label] = counts.get(label, 0) + 1
+    ev.details = {**(ev.details or {}), "labelCounts": counts}  # new dict so the JSON column is saved
+
+
 def upsert_events(db: Session, source_id: str, records: list[dict], now: str | None = None) -> dict:
     """Write records as events. Each record: externalId, type, observedAt, lat, lng and optional cellId,
     reserve, rangeName, beatId, title, confidence, confidenceLow, confidenceHigh, confidenceMethod, label,
@@ -238,6 +247,9 @@ def upsert_events(db: Session, source_id: str, records: list[dict], now: str | N
                 ev.confidence, ev.label = rec.get("confidence"), rec.get("label")
                 ev.confidenceLow, ev.confidenceHigh = rec.get("confidenceLow"), rec.get("confidenceHigh")
                 ev.priorityScore, ev.priority, ev.priorityReason = score, band(score), reason
+                if not ev.mergedCount:
+                    ev.details = {k: v for k, v in (ev.details or {}).items() if k != "labelCounts"}
+                    _count_label(ev, rec.get("label"))
                 ev.modelVersion, ev.updatedAt = rec.get("modelVersion"), now
                 counts["updated"] += 1
             else:
@@ -247,6 +259,7 @@ def upsert_events(db: Session, source_id: str, records: list[dict], now: str | N
         dup = _find_duplicate(candidates, rec, family)
         if dup is not None:
             dup.mergedCount = (dup.mergedCount or 0) + 1
+            _count_label(dup, rec.get("label"))
             if score > dup.priorityScore:
                 dup.priorityScore, dup.priority, dup.priorityReason = score, band(score), reason
                 dup.confidence, dup.label = rec.get("confidence"), rec.get("label")
@@ -267,6 +280,7 @@ def upsert_events(db: Session, source_id: str, records: list[dict], now: str | N
             confidenceMethod=rec.get("confidenceMethod"), label=rec.get("label"), sourceId=source_id,
             modelVersion=rec.get("modelVersion"), mergedCount=0, details=rec.get("details") or {},
         )
+        _count_label(ev, rec.get("label"))
         db.add(ev)
         db.add(models.EventSource(eventId=ev.id, sourceId=source_id, externalId=ext, receivedAt=now))
         if family == "FIRE":
@@ -522,8 +536,28 @@ def load_ml_events(db: Session) -> dict:
     return result
 
 
+def backfill_label_counts(db: Session) -> int:
+    """Fire events loaded before labelCounts existed: rebuild it from their alerts' labels. Returns events fixed."""
+    todo = [e for e in db.query(models.Event).filter(models.Event.family == "FIRE").all()
+            if "labelCounts" not in (e.details or {})]
+    if not todo:
+        return 0
+    labels = {a["id"]: a["label"] for a in (ml_outputs.load("alerts_verified.json") or [])}
+    links: dict[str, list[str]] = {}
+    for row in db.query(models.EventSource).filter(models.EventSource.eventId.in_([e.id for e in todo])).all():
+        links.setdefault(row.eventId, []).append(row.externalId)
+    for ev in todo:
+        for ext in links.get(ev.id, []):
+            _count_label(ev, labels.get(ext))
+        if "labelCounts" not in (ev.details or {}):
+            ev.details = {**(ev.details or {}), "labelCounts": {}}
+    db.flush()
+    return len(todo)
+
+
 def seed_events(db: Session) -> dict:
     seed_geo_units(db)
     result = load_ml_events(db)
+    backfill_label_counts(db)
     db.commit()
     return result
