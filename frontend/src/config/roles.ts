@@ -1,6 +1,7 @@
 import { Role, User } from '../types/auth';
 
 export type TabType =
+  | 'inbox'
   | 'reserve-today'
   | 'map'
   | 'alert-triage'
@@ -29,6 +30,7 @@ export const TAB_META: Record<
   TabType,
   { label: string; staffLabel?: string; section: NavSection }
 > = {
+  inbox: { label: 'Inbox', section: 'OPERATIONS' },
   'reserve-today': { label: 'Reserve Today', section: 'OPERATIONS' },
   'alert-triage': { label: 'Alert Triage', section: 'OPERATIONS' },
   map: { label: 'Map', section: 'OPERATIONS' },
@@ -59,6 +61,7 @@ export const ROLE_HOME_TAB: Record<Role, TabType> = {
 
 export const ROLE_TABS: Record<Role, TabType[]> = {
   FIELD_DIRECTOR: [
+    'inbox',
     'reserve-today',
     'alert-triage',
     'map',
@@ -72,6 +75,7 @@ export const ROLE_TABS: Record<Role, TabType[]> = {
     'audit-log',
   ],
   RANGE_OFFICER: [
+    'inbox',
     'alert-triage',
     'map',
     'incidents',
@@ -81,9 +85,9 @@ export const ROLE_TABS: Record<Role, TabType[]> = {
     'field-reports',
     'reports',
   ],
-  FIELD_STAFF: ['my-beat', 'map', 'field-reports'],
-  ANALYST: ['model-room', 'map', 'field-reports', 'reports', 'audit-log'],
-  VIEWER: ['reserve-today', 'map', 'model-room', 'water-tankers'],
+  FIELD_STAFF: ['inbox', 'my-beat', 'map', 'field-reports'],
+  ANALYST: ['inbox', 'model-room', 'map', 'field-reports', 'reports', 'audit-log'],
+  VIEWER: ['inbox', 'reserve-today', 'map', 'model-room', 'water-tankers'],
 };
 
 export const ROLE_DISPLAY: Record<Role, { label: string; summary: string }> = {

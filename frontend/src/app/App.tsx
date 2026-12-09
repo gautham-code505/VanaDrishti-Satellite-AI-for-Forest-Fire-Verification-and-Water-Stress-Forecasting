@@ -15,6 +15,9 @@ import { useMlData } from '../hooks/useMlData';
 const SignInPage = lazy(() =>
   import('../pages/Auth/SignInPage').then((m) => ({ default: m.SignInPage }))
 );
+const InboxPage = lazy(() =>
+  import('../pages/Inbox/InboxPage').then((m) => ({ default: m.InboxPage }))
+);
 const ReserveTodayPage = lazy(() =>
   import('../pages/ReserveToday/ReserveTodayPage').then((m) => ({
     default: m.ReserveTodayPage,
@@ -353,6 +356,7 @@ const AppShell: React.FC = () => {
         <main className="vd-main">
           <div key={safeActiveTab} className="vd-page-enter">
           <Suspense fallback={<PageFallback />}>
+          {safeActiveTab === 'inbox' && <InboxPage />}
           {safeActiveTab === 'reserve-today' && (
             <ReserveTodayPage
               mlData={mlData}

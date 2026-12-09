@@ -1,0 +1,1012 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  CheckCircle2,
+  Clock,
+  Droplets,
+  Flame,
+  Navigation,
+  ShieldAlert,
+  UserCheck,
+  UserX,
+  X,
+} from 'lucide-react';
+import type {
+  EventPriority,
+  EventState,
+  EventVerdictValue,
+  InboxEventDetail,
+} from '../../types/events';
+import type { User } from '../../types/auth';
+import {
+  fetchEventDetail,
+  patchEvent,
+  postEventVerdict,
+} from '../../services/eventsService';
+import { listUsers } from '../../services/usersService';
+import { fetchRoleAccounts } from '../../services/authService';
+import { ApiError } from '../../services/apiClient';
+import { useAuth } from '../../contexts/AuthContext';
+import { StatusDot, StatusTone } from '../ui/StatusDot';
+import { SkeletonCard } from '../ui/Skeleton';
+import {
+  formatCiDays,
+  formatDaysToDry,
+  formatLat,
+  formatLng,
+  toPercent,
+} from '../../utils/mlFormatting';
+
+interface EventDetailDrawerProps {
+  eventId: string | null;
+  onClose: () => void;
+  onEventUpdated: () => void;
+}
+
+const STATE_TONE: Record<EventState, StatusTone> = {
+  NEW: 'fire',
+  ASSIGNED: 'warning',
+  VERIFYING: 'water',
+  RESOLVED: 'forest',
+  FALSE_ALARM: 'neutral',
+  MERGED: 'neutral',
+  EXPIRED: 'neutral',
+};
+
+const PRIORITY_STYLE: Record<EventPriority, { bg: string; color: string; border: string }> = {
+  P1: { bg: 'var(--rose-tint)', color: 'var(--rose-danger)', border: 'var(--rose-danger)' },
+  P2: { bg: 'var(--amber-tint)', color: 'var(--amber-warning)', border: 'var(--amber-warning)' },
+  P3: { bg: 'var(--cyan-tint)', color: 'var(--cyan-ai)', border: 'var(--cyan-ai)' },
+  P4: { bg: 'var(--bg-subtle)', color: 'var(--text-muted)', border: 'var(--border-glass)' },
+};
+
+function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
+  eventId,
+  onClose,
+  onEventUpdated,
+}) => {
+  const { user, role } = useAuth();
+  const [detail, setDetail] = useState<InboxEventDetail | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+
+  // Assignee & priority override state (RFO / Director)
+  const [assignees, setAssignees] = useState<User[]>([]);
+  const [selectedAssigneeId, setSelectedAssigneeId] = useState<string>('');
+  const [overridePriority, setOverridePriority] = useState<EventPriority>('P1');
+  const [priorityReason, setPriorityReason] = useState<string>('');
+
+  // Field staff verdict state
+  const [verdictNote, setVerdictNote] = useState<string>('');
+  const pendingVerdictRef = useRef<{
+    verdict: EventVerdictValue;
+    clientId: string;
+  } | null>(null);
+
+  const canManage = role === 'RANGE_OFFICER' || role === 'FIELD_DIRECTOR';
+  const isFieldStaff = role === 'FIELD_STAFF';
+
+  const loadDetail = useCallback(async (id: string) => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const data = await fetchEventDetail(id);
+      setDetail(data);
+      setSelectedAssigneeId(data.assigneeId ?? '');
+      setOverridePriority(data.priority);
+      setPriorityReason('');
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.detail
+          : err instanceof Error
+          ? err.message
+          : 'Unable to load event details.';
+      setLoadError(msg);
+      setDetail(null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    setActionError(null);
+    setActionSuccess(null);
+    setVerdictNote('');
+    pendingVerdictRef.current = null;
+
+    if (!eventId) {
+      setDetail(null);
+      return;
+    }
+    void loadDetail(eventId);
+  }, [eventId, loadDetail]);
+
+  // Load eligible assignees for RFO / Director
+  useEffect(() => {
+    if (!canManage || !detail) return;
+    let cancelled = false;
+
+    const loadCandidates = async () => {
+      try {
+        const allUsers =
+          role === 'FIELD_DIRECTOR' ? await listUsers() : await fetchRoleAccounts();
+        if (cancelled) return;
+        const eligible = allUsers.filter(
+          (u) =>
+            u.active &&
+            (u.role === 'FIELD_STAFF' || u.role === 'RANGE_OFFICER') &&
+            (!detail.reserve || !u.reserve || u.reserve === detail.reserve)
+        );
+        setAssignees(eligible);
+      } catch {
+        if (!cancelled) setAssignees([]);
+      }
+    };
+
+    void loadCandidates();
+    return () => {
+      cancelled = true;
+    };
+  }, [canManage, detail, role]);
+
+  if (!eventId) return null;
+
+  const extractError = (err: unknown, fallback: string): string => {
+    if (err instanceof ApiError) return err.detail;
+    if (err instanceof Error) return err.message;
+    return fallback;
+  };
+
+  const handleAssign = async () => {
+    if (!detail || !selectedAssigneeId) return;
+    setBusyAction('assign');
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      await patchEvent(detail.id, { assigneeId: selectedAssigneeId });
+      setActionSuccess('Assignee updated.');
+      await loadDetail(detail.id);
+      onEventUpdated();
+    } catch (err) {
+      setActionError(extractError(err, 'Unable to assign event.'));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleUnassign = async () => {
+    if (!detail) return;
+    setBusyAction('unassign');
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      await patchEvent(detail.id, { assigneeId: null });
+      setActionSuccess('Event unassigned.');
+      await loadDetail(detail.id);
+      onEventUpdated();
+    } catch (err) {
+      setActionError(extractError(err, 'Unable to unassign event.'));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handlePriorityOverride = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!detail) return;
+    const trimmed = priorityReason.trim();
+    if (!trimmed) {
+      setActionError('A reason is required to override priority.');
+      return;
+    }
+    setBusyAction('priority');
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      await patchEvent(detail.id, {
+        priority: overridePriority,
+        priorityReason: trimmed,
+      });
+      setActionSuccess(`Priority updated to ${overridePriority}.`);
+      await loadDetail(detail.id);
+      onEventUpdated();
+    } catch (err) {
+      setActionError(extractError(err, 'Unable to update priority.'));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleOnMyWay = async () => {
+    if (!detail) return;
+    setBusyAction('verifying');
+    setActionError(null);
+    setActionSuccess(null);
+    try {
+      await patchEvent(detail.id, { state: 'VERIFYING' });
+      setActionSuccess('Marked as verifying.');
+      await loadDetail(detail.id);
+      onEventUpdated();
+    } catch (err) {
+      setActionError(extractError(err, 'Unable to update state.'));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSubmitVerdict = async (verdict: EventVerdictValue) => {
+    if (!detail) return;
+    setBusyAction(`verdict-${verdict}`);
+    setActionError(null);
+    setActionSuccess(null);
+
+    const existing = pendingVerdictRef.current;
+    const clientId =
+      existing && existing.verdict === verdict
+        ? existing.clientId
+        : crypto.randomUUID();
+    pendingVerdictRef.current = { verdict, clientId };
+
+    try {
+      await postEventVerdict(detail.id, {
+        verdict,
+        note: verdictNote.trim(),
+        clientId,
+        offlineCreatedAt: null,
+      });
+      pendingVerdictRef.current = null;
+      setVerdictNote('');
+      setActionSuccess(`Verdict recorded (${verdict}).`);
+      await loadDetail(detail.id);
+      onEventUpdated();
+    } catch (err) {
+      setActionError(extractError(err, 'Unable to submit verdict. You can retry safely.'));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const detailsObj = (detail?.details ?? {}) as Record<string, unknown>;
+  const fireReasons = Array.isArray(detailsObj.reasons)
+    ? (detailsObj.reasons as string[])
+    : [];
+
+  return (
+    <aside
+      aria-label="Event detail"
+      style={{
+        background: 'var(--bg-card)',
+        border: '1px solid var(--border-glass)',
+        borderRadius: 'var(--radius-md)',
+        padding: '18px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: '12px',
+          borderBottom: '1px solid var(--border-glass)',
+          paddingBottom: '12px',
+        }}
+      >
+        <div style={{ minWidth: 0 }}>
+          {detail ? (
+            <>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                  marginBottom: '6px',
+                }}
+              >
+                <span
+                  style={{
+                    padding: '2px 7px',
+                    borderRadius: '4px',
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    fontFamily: 'var(--font-mono)',
+                    background: PRIORITY_STYLE[detail.priority].bg,
+                    color: PRIORITY_STYLE[detail.priority].color,
+                    border: `1px solid ${PRIORITY_STYLE[detail.priority].border}`,
+                  }}
+                >
+                  {detail.priority}
+                </span>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    fontSize: '0.74rem',
+                    fontWeight: 600,
+                    color:
+                      detail.family === 'FIRE'
+                        ? 'var(--fire-dot)'
+                        : 'var(--water-dot)',
+                  }}
+                >
+                  {detail.family === 'FIRE' ? (
+                    <Flame size={14} strokeWidth={1.75} />
+                  ) : (
+                    <Droplets size={14} strokeWidth={1.75} />
+                  )}
+                  {detail.family}
+                </span>
+                <StatusDot label={detail.state} tone={STATE_TONE[detail.state]} />
+                {detail.mergedCount > 0 && (
+                  <span
+                    style={{
+                      fontSize: '0.72rem',
+                      fontFamily: 'var(--font-mono)',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    +{detail.mergedCount} merged
+                  </span>
+                )}
+              </div>
+              <h3
+                style={{
+                  margin: 0,
+                  fontFamily: 'var(--font-serif)',
+                  fontSize: '1.15rem',
+                  color: 'var(--text-main)',
+                }}
+              >
+                {detail.title}
+              </h3>
+              <p
+                style={{
+                  margin: '4px 0 0',
+                  fontSize: '0.8rem',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                {detail.reserve}
+                {detail.rangeName ? ` · ${detail.rangeName}` : ''}
+                {detail.beatId ? ` · ${detail.beatId}` : ''} · Observed{' '}
+                {formatDateTime(detail.observedAt)}
+              </p>
+            </>
+          ) : (
+            <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-main)' }}>
+              Event Detail
+            </h3>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="vd-btn vd-btn-secondary"
+          onClick={onClose}
+          aria-label="Close event detail"
+          style={{ padding: '0 8px', height: '32px', flexShrink: 0 }}
+        >
+          <X size={16} strokeWidth={1.75} />
+        </button>
+      </div>
+
+      {loading ? (
+        <SkeletonCard />
+      ) : loadError ? (
+        <div
+          role="alert"
+          style={{
+            padding: '10px 12px',
+            borderRadius: 'var(--radius-sm)',
+            border: '1px solid var(--rose-danger)',
+            background: 'var(--rose-tint)',
+            color: 'var(--rose-danger)',
+            fontSize: '0.84rem',
+          }}
+        >
+          {loadError}
+        </div>
+      ) : detail ? (
+        <>
+          {actionError && (
+            <div
+              role="alert"
+              style={{
+                padding: '10px 12px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--rose-danger)',
+                background: 'var(--rose-tint)',
+                color: 'var(--rose-danger)',
+                fontSize: '0.83rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <ShieldAlert size={16} strokeWidth={1.75} style={{ flexShrink: 0 }} />
+              <span>{actionError}</span>
+            </div>
+          )}
+
+          {actionSuccess && (
+            <div
+              role="status"
+              style={{
+                padding: '10px 12px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--emerald-primary)',
+                background: 'var(--emerald-tint)',
+                color: 'var(--emerald-primary)',
+                fontSize: '0.83rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+              }}
+            >
+              <CheckCircle2 size={16} strokeWidth={1.75} style={{ flexShrink: 0 }} />
+              <span>{actionSuccess}</span>
+            </div>
+          )}
+
+          {/* Confidence & Priority Reason */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+              gap: '10px',
+            }}
+          >
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--border-glass)',
+                background: 'var(--bg-surface)',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '0.7rem',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  color: 'var(--text-muted)',
+                  marginBottom: '4px',
+                }}
+              >
+                Confidence
+              </div>
+              <div
+                style={{
+                  fontSize: '1.05rem',
+                  fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
+                  color: 'var(--text-main)',
+                }}
+              >
+                {detail.confidence != null ? toPercent(detail.confidence) : '—'}{' '}
+                {detail.confidenceLow != null && detail.confidenceHigh != null && (
+                  <span
+                    style={{
+                      fontSize: '0.78rem',
+                      fontWeight: 500,
+                      color: 'var(--text-muted)',
+                      fontFamily: 'var(--font-mono)',
+                    }}
+                  >
+                    [{toPercent(detail.confidenceLow)}–{toPercent(detail.confidenceHigh)}]
+                  </span>
+                )}
+              </div>
+              <div
+                style={{
+                  fontSize: '0.74rem',
+                  color: 'var(--text-muted)',
+                  fontFamily: 'var(--font-mono)',
+                  marginTop: '2px',
+                }}
+              >
+                {detail.confidenceMethod ?? '—'}
+              </div>
+            </div>
+
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--border-glass)',
+                background: 'var(--bg-surface)',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '0.7rem',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  color: 'var(--text-muted)',
+                  marginBottom: '4px',
+                }}
+              >
+                Assignment & Priority
+              </div>
+              <div style={{ fontSize: '0.84rem', color: 'var(--text-main)', fontWeight: 600 }}>
+                {detail.assigneeName ? detail.assigneeName : 'Unassigned'}
+              </div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                {detail.priorityReason || 'Standard priority scoring'}
+              </div>
+            </div>
+          </div>
+
+          {/* Family-specific details */}
+          <div
+            style={{
+              padding: '12px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--border-glass)',
+              background: 'var(--bg-surface)',
+            }}
+          >
+            <h4
+              style={{
+                margin: '0 0 8px',
+                fontSize: '0.74rem',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                color: 'var(--text-muted)',
+              }}
+            >
+              {detail.family === 'FIRE' ? 'Fire signal details' : 'Water cell details (1 km grid)'}
+            </h4>
+
+            {detail.family === 'FIRE' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '16px',
+                    fontSize: '0.8rem',
+                    color: 'var(--text-main)',
+                  }}
+                >
+                  <span>
+                    <strong>Satellite:</strong>{' '}
+                    <span className="vd-mono">
+                      {typeof detailsObj.satellite === 'string'
+                        ? detailsObj.satellite
+                        : 'VIIRS / MODIS'}
+                    </span>
+                  </span>
+                  <span>
+                    <strong>Coordinates:</strong>{' '}
+                    <span className="vd-mono">
+                      {formatLat(detail.lat)}, {formatLng(detail.lng)}
+                    </span>
+                  </span>
+                </div>
+                {fireReasons.length > 0 && (
+                  <ul
+                    style={{
+                      margin: 0,
+                      paddingLeft: '18px',
+                      fontSize: '0.82rem',
+                      color: 'var(--text-main)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '4px',
+                    }}
+                  >
+                    {fireReasons.slice(0, 3).map((reason, idx) => (
+                      <li key={idx}>{reason}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+                  gap: '10px',
+                  fontSize: '0.82rem',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>1 km Cell</div>
+                  <div className="vd-mono" style={{ fontWeight: 600 }}>
+                    {typeof detailsObj.cellId === 'string' ? detailsObj.cellId : detail.id}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Days to dry</div>
+                  <div style={{ fontWeight: 600 }}>
+                    {formatDaysToDry(
+                      typeof detailsObj.daysToDry === 'number' ? detailsObj.daysToDry : null
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>CI (days)</div>
+                  <div className="vd-mono">
+                    {formatCiDays(
+                      Array.isArray(detailsObj.ciDays)
+                        ? (detailsObj.ciDays as [number, number])
+                        : null
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Stress</div>
+                  <div style={{ fontWeight: 600 }}>
+                    {typeof detailsObj.stress === 'number'
+                      ? `${Math.round(detailsObj.stress * 100)}%`
+                      : '—'}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Week</div>
+                  <div className="vd-mono">
+                    {typeof detailsObj.week === 'string' ? detailsObj.week : '—'}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* RFO / Field Director Actions */}
+          {canManage && (
+            <div
+              style={{
+                padding: '12px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--border-glass)',
+                background: 'var(--bg-surface)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+              }}
+            >
+              <h4
+                style={{
+                  margin: 0,
+                  fontSize: '0.74rem',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                Officer actions
+              </h4>
+
+              {/* Assign / Unassign */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                <select
+                  aria-label="Select assignee"
+                  value={selectedAssigneeId}
+                  onChange={(e) => setSelectedAssigneeId(e.target.value)}
+                  className="vd-input"
+                  style={{ flex: '1 1 180px', height: '36px' }}
+                >
+                  <option value="">Select staff in {detail.reserve}...</option>
+                  {assignees.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.displayName} ({u.role === 'FIELD_STAFF' ? 'Beat' : 'RFO'}
+                      {u.beatId ? ` · ${u.beatId}` : u.rangeName ? ` · ${u.rangeName}` : ''})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="vd-btn vd-btn-primary"
+                  disabled={!selectedAssigneeId || busyAction !== null}
+                  onClick={() => void handleAssign()}
+                >
+                  <UserCheck size={15} strokeWidth={1.75} />
+                  {busyAction === 'assign' ? 'Assigning…' : 'Assign'}
+                </button>
+                {detail.assigneeId && (
+                  <button
+                    type="button"
+                    className="vd-btn vd-btn-secondary"
+                    disabled={busyAction !== null}
+                    onClick={() => void handleUnassign()}
+                  >
+                    <UserX size={15} strokeWidth={1.75} />
+                    {busyAction === 'unassign' ? 'Unassigning…' : 'Unassign'}
+                  </button>
+                )}
+              </div>
+
+              {/* Priority Override */}
+              <form
+                onSubmit={(e) => void handlePriorityOverride(e)}
+                style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}
+              >
+                <select
+                  aria-label="Override priority"
+                  value={overridePriority}
+                  onChange={(e) => setOverridePriority(e.target.value as EventPriority)}
+                  className="vd-input"
+                  style={{ width: '88px', height: '36px' }}
+                >
+                  <option value="P1">P1</option>
+                  <option value="P2">P2</option>
+                  <option value="P3">P3</option>
+                  <option value="P4">P4</option>
+                </select>
+                <input
+                  type="text"
+                  aria-label="Priority override reason"
+                  placeholder="Reason for priority override (required)"
+                  value={priorityReason}
+                  maxLength={200}
+                  onChange={(e) => setPriorityReason(e.target.value)}
+                  className="vd-input"
+                  style={{ flex: '1 1 200px', height: '36px' }}
+                />
+                <button
+                  type="submit"
+                  className="vd-btn vd-btn-secondary"
+                  disabled={busyAction !== null}
+                >
+                  {busyAction === 'priority' ? 'Saving…' : 'Set priority'}
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* Field Staff Actions */}
+          {isFieldStaff && (
+            <div
+              style={{
+                padding: '12px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--border-glass)',
+                background: 'var(--bg-surface)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <h4
+                  style={{
+                    margin: 0,
+                    fontSize: '0.74rem',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  Field verification ({user?.beatId || user?.rangeName || 'Beat'})
+                </h4>
+                <button
+                  type="button"
+                  className="vd-btn vd-btn-secondary"
+                  disabled={busyAction !== null || detail.state === 'VERIFYING'}
+                  onClick={() => void handleOnMyWay()}
+                >
+                  <Navigation size={15} strokeWidth={1.75} />
+                  {detail.state === 'VERIFYING'
+                    ? 'Verifying'
+                    : busyAction === 'verifying'
+                    ? 'Updating…'
+                    : 'On my way'}
+                </button>
+              </div>
+
+              {detail.family === 'WATER' && (
+                <p style={{ margin: 0, fontSize: '0.76rem', color: 'var(--amber-warning)' }}>
+                  1 km cell only — never type exact water locations or coordinates.
+                </p>
+              )}
+
+              <input
+                type="text"
+                aria-label="Field verification note"
+                placeholder="Short field note (optional, max 300 chars)"
+                value={verdictNote}
+                maxLength={300}
+                onChange={(e) => setVerdictNote(e.target.value)}
+                className="vd-input"
+                style={{ width: '100%', height: '38px' }}
+              />
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                {detail.family === 'FIRE' ? (
+                  <>
+                    <button
+                      type="button"
+                      className="vd-btn vd-btn-destructive"
+                      disabled={busyAction !== null}
+                      onClick={() => void handleSubmitVerdict('FIRE')}
+                    >
+                      Fire
+                    </button>
+                    <button
+                      type="button"
+                      className="vd-btn vd-btn-primary"
+                      disabled={busyAction !== null}
+                      onClick={() => void handleSubmitVerdict('NO_FIRE')}
+                    >
+                      No fire
+                    </button>
+                    <button
+                      type="button"
+                      className="vd-btn vd-btn-secondary"
+                      disabled={busyAction !== null}
+                      onClick={() => void handleSubmitVerdict('CANNOT_REACH')}
+                    >
+                      Can&apos;t reach
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="vd-btn vd-btn-destructive"
+                      disabled={busyAction !== null}
+                      onClick={() => void handleSubmitVerdict('DRY')}
+                    >
+                      Dry
+                    </button>
+                    <button
+                      type="button"
+                      className="vd-btn vd-btn-secondary"
+                      disabled={busyAction !== null}
+                      onClick={() => void handleSubmitVerdict('LOW')}
+                    >
+                      Low
+                    </button>
+                    <button
+                      type="button"
+                      className="vd-btn vd-btn-primary"
+                      disabled={busyAction !== null}
+                      onClick={() => void handleSubmitVerdict('OK')}
+                    >
+                      OK
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Verdicts list */}
+          <div>
+            <h4
+              style={{
+                margin: '0 0 8px',
+                fontSize: '0.74rem',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                color: 'var(--text-muted)',
+              }}
+            >
+              Field verdicts ({detail.verdicts.length})
+            </h4>
+            {detail.verdicts.length === 0 ? (
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                No field verdicts submitted yet.
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {detail.verdicts.map((v) => (
+                  <div
+                    key={v.id}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: 'var(--radius-sm)',
+                      border: '1px solid var(--border-glass)',
+                      background: 'var(--bg-surface)',
+                      fontSize: '0.8rem',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        fontWeight: 600,
+                      }}
+                    >
+                      <span>
+                        {v.verdict} · {v.username}
+                      </span>
+                      <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                        {formatDateTime(v.at)}
+                      </span>
+                    </div>
+                    {v.note && (
+                      <div style={{ marginTop: '4px', color: 'var(--text-muted)' }}>
+                        {v.note}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* History timeline */}
+          <div>
+            <h4
+              style={{
+                margin: '0 0 8px',
+                fontSize: '0.74rem',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                color: 'var(--text-muted)',
+              }}
+            >
+              History ({detail.history.length})
+            </h4>
+            {detail.history.length === 0 ? (
+              <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                No audit history entries.
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {detail.history.map((h, idx) => (
+                  <div
+                    key={`${h.at}-${h.action}-${idx}`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: '8px',
+                      fontSize: '0.78rem',
+                      color: 'var(--text-main)',
+                    }}
+                  >
+                    <Clock
+                      size={13}
+                      strokeWidth={1.75}
+                      style={{ color: 'var(--text-muted)', marginTop: '2px', flexShrink: 0 }}
+                    />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ fontWeight: 600 }}>{h.action}</span>
+                      {h.username ? ` · ${h.username}` : ''}
+                      {h.detail ? ` — ${h.detail}` : ''}
+                      <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        {formatDateTime(h.at)}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      ) : null}
+    </aside>
+  );
+};
