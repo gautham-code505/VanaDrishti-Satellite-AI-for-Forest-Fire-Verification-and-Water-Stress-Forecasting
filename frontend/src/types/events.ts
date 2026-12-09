@@ -22,6 +22,7 @@ export interface FireEventDetails {
   alertId?: string;
   satellite?: string;
   reasons?: string[];
+  labelCounts?: Record<string, number>;
 }
 
 export interface WaterEventDetails {

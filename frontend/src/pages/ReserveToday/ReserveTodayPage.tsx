@@ -108,17 +108,19 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
 
   const verifiedSeasonCount = useMemo(
     () =>
-      fireSeasonEvents
-        .filter((e) => e.label === 'verified')
-        .reduce((sum, e) => sum + 1 + (e.mergedCount || 0), 0),
+      fireSeasonEvents.reduce(
+        (sum, e) => sum + (e.details?.labelCounts?.verified ?? 0),
+        0
+      ),
     [fireSeasonEvents]
   );
 
   const likelyFalseCount = useMemo(
     () =>
-      fireSeasonEvents
-        .filter((e) => e.label === 'likely_false')
-        .reduce((sum, e) => sum + 1 + (e.mergedCount || 0), 0),
+      fireSeasonEvents.reduce(
+        (sum, e) => sum + (e.details?.labelCounts?.likely_false ?? 0),
+        0
+      ),
     [fireSeasonEvents]
   );
 

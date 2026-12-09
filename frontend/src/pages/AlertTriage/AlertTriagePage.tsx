@@ -168,9 +168,10 @@ export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
 
   const seasonVerifiedTotal = useMemo(
     () =>
-      seasonFireEvents
-        .filter((ev) => ev.label === 'verified')
-        .reduce((sum, ev) => sum + 1 + (ev.mergedCount || 0), 0),
+      seasonFireEvents.reduce(
+        (sum, ev) => sum + (ev.details?.labelCounts?.verified ?? 0),
+        0
+      ),
     [seasonFireEvents]
   );
 
