@@ -262,7 +262,56 @@ off is one line.
 Guard rails: verdicts from one beat are capped per batch (one keen guard can't dominate); "Can't reach" is never
 a label; field-vs-model agreement is reported per range.
 
-### 3.8 Field app (PWA)
+### 3.8 ML models
+
+**Recipe (same for every model; only data and labels change):**
+
+```text
+ 1. Data       Earth Engine reduces pixels to tables (1 km cells, alert points, beats) → laptop gets CSV
+ 2. Labels     what is "true": satellite evidence, field verdicts, department records
+ 3. Features   weather, vegetation, water, terrain, land cover, history (all free in Earth Engine)
+ 4. Model      LightGBM by default (fast on CPU, handles missing data, works on small data)
+ 5. Test       spatial or time holdout only (leave-one-reserve-out / future year), never a random split;
+               must beat a simple baseline, with 95% block-bootstrap intervals
+ 6. Trust      conformal intervals (how sure) + SHAP (top 3 reasons in plain words)
+ 7. Output     events into the inbox, each with model version, confidence and reasons
+ 8. Learn      field verdicts → labels → monthly retrain → shadow → promote only if better (3.7)
+```
+
+Every model gets the same layout: `ml/<model>/build_dataset.py`, `train.py`, `predict.py`, a pytest test,
+seed 42, and a model card JSON (version, data window, features, metrics, conformal thresholds).
+
+**The six models:**
+
+| Model | Status | Label (what "true" means) | Key features | Baseline to beat |
+|---|---|---|---|---|
+| Fire verifier | *exists* (ROC-AUC 0.676) | Sentinel-2 burn scar (dNBR) after the alert; later field Fire / No fire | Hotspot brightness, FRP, dryness, land cover, past fires | Rule engine, FIRMS confidence |
+| Water dry-up | *exists* (C-index 0.743) | Day open water in a 1 km cell halves (Sentinel-1/2) | Water trend, rain, ERA5 heat, history | Climatology, persistence, water balance |
+| Dry-season stress | new, free data | Step 1: none (index). Step 2: next-16-day water loss and fire per beat | Water loss, NDMI anomaly, CHIRPS rain shortfall, MODIS LST anomaly | Last period's value, climatology |
+| Clearing verifier | new, free data | Whether a Global Nature Watch alert is a real clearing (before/after Sentinel-2 + team hand check) | Vegetation drop size and shape, Sentinel-1 change, slope, roads nearby | The alert's own confidence |
+| Conflict risk map | needs department data | Conflict records (e-Parihara) per 1 km cell per month | Distance to forest edge, cropland, crop season (NDVI), water, roads, villages, terrain | Distance to forest edge alone |
+| Senna regrowth | needs department data | Field-checked regrowth on cleared plots | Vegetation recovery curve after clearing date, red-edge bands, rain | "Regrown if NDVI returns to pre-clearing level" rule |
+
+**How each new one starts:**
+
+1. **Dry-season stress** (first; needs nothing new). Start as a transparent index: four anomaly scores combined
+   per beat, each shown. Check it against known events (Moyar low in March 2026, Kabini 2024, our water dry-up
+   results). Then make it a forecast of next-period water loss and fire per beat, so it can be tested.
+2. **Clearing verifier.** Copy the fire verifier: swap FIRMS for Global Nature Watch alerts and burn scars for
+   before/after vegetation change; keep leave-one-reserve-out. The team hand-checks about 200 alerts.
+3. **Conflict risk.** Presence-vs-background training with spatial block CV (conflict points cluster; random
+   splits inflate AUC to ~0.9). Output: risk per 1 km cell per month, never animal locations.
+4. **Senna regrowth.** Time-series recovery curve per cleared plot, then a classifier trained on plots the field
+   team has checked.
+
+**Rules for all models:** a baseline is always reported, including when the model loses; intervals must reach
+their stated coverage on held-out data; weather is a coarse covariate (IMD 1°, ERA5 ~9 km); outputs follow
+`ml/CONTRACT.md`; sensitive outputs stay at 1 km.
+
+**Not training:** own fire or deforestation detector, fire-danger index, camera-trap model (use SpeciesNet),
+landslide model, sandalwood or under-canopy Lantana detection, disease detection, credit-grade carbon.
+
+### 3.9 Field app (PWA)
 
 - Installable from the same site; service worker caches the app shell and today's beat events.
 - IndexedDB **outbox**: verdicts, photos (compressed ≤ 300 KB), voice notes (≤ 60 s) queue offline, sync with
@@ -270,7 +319,7 @@ a label; field-vs-model agreement is reported per range.
 - Strings in English, Tamil, Kannada, Malayalam; big buttons (48 px), works one-handed.
 - Shows only the guard's beat; never shows water-source points.
 
-### 3.9 Security and ethics
+### 3.10 Security and ethics
 
 - People: JWT roles and areas (exists). Machines: one ingest token per source, scoped to its event types.
 - Sensitive types (`water_*`, `hwc_report`, `carcass`) store and return the **1 km cell**, never the exact point.
