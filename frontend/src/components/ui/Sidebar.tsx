@@ -25,7 +25,7 @@ interface SidebarProps {
   role: Role;
   activeTab: TabType;
   setActiveTab: (tab: TabType) => void;
-  activeIncidentsCount: number;
+  activeIncidentsCount: number | null;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -47,7 +47,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'my-beat', label: 'My Beat Today', icon: Footprints },
     { id: 'model-room', label: 'Model Room', icon: BarChart3 },
     { id: 'map', label: 'Map', icon: Map },
-    { id: 'incidents', label: 'Incidents', icon: ShieldAlert, count: activeIncidentsCount },
+    { id: 'incidents', label: 'Incidents', icon: ShieldAlert, count: activeIncidentsCount ?? undefined },
     { id: 'dispatch', label: 'Dispatch', icon: Truck },
     { id: 'patrols', label: 'Patrols', icon: Route },
     { id: 'water-tankers', label: 'Water Tankers', icon: Droplets },

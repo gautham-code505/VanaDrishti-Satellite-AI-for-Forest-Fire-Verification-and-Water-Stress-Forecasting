@@ -38,7 +38,7 @@ const AppShell: React.FC = () => {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [activeTab, setActiveTabState] = useState<TabType>('reserve-today');
   const [dispatchIncident, setDispatchIncident] = useState<EmergencyIncident | null>(null);
-  const [activeCount, setActiveCount] = useState<number>(0);
+  const [activeCount, setActiveCount] = useState<number | null>(null);
   const [incidentsVersion, setIncidentsVersion] = useState<number>(0);
   const [showWaterLayer, setShowWaterLayer] = useState<boolean>(true);
   const [highlightedCellId, setHighlightedCellId] = useState<string | null>(null);
@@ -55,7 +55,11 @@ const AppShell: React.FC = () => {
 
   // Land each role on its default home tab on sign-in or role switch.
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setActiveCount(null);
+      return;
+    }
+    setActiveCount(null);
     setActiveTabState(ROLE_HOME_TAB[user.role]);
     setHighlightedCellId(null);
     setHeaderSelectedAlert(null);
@@ -84,7 +88,7 @@ const AppShell: React.FC = () => {
 
   const refreshActiveIncidentsCount = useCallback(() => {
     if (!user) {
-      setActiveCount(0);
+      setActiveCount(null);
       return;
     }
     fetchIncidents()

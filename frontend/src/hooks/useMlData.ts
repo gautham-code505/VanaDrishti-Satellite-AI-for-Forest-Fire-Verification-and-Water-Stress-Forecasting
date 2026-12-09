@@ -70,6 +70,7 @@ export function useMlData(authKey: string | null): MlDataState {
   const [alertLabel, setAlertLabel] = useState<AlertLabelFilter>('all');
   const [seasonAlerts, setSeasonAlerts] = useState<VerifiedAlert[]>([]);
   const [alertsLoading, setAlertsLoading] = useState<boolean>(false);
+  const [alertsLoadedAuthKey, setAlertsLoadedAuthKey] = useState<string | null>(null);
   const [alertsError, setAlertsError] = useState<string | null>(null);
   const [alertsNonce, setAlertsNonce] = useState<number>(0);
 
@@ -122,6 +123,8 @@ export function useMlData(authKey: string | null): MlDataState {
     if (!enabled) {
       setSeasonAlerts([]);
       setAlertsError(null);
+      setAlertsLoadedAuthKey(null);
+      setAlertsLoading(false);
       return;
     }
     let cancelled = false;
@@ -135,11 +138,13 @@ export function useMlData(authKey: string | null): MlDataState {
       .then((data) => {
         if (cancelled) return;
         setSeasonAlerts(data);
+        setAlertsLoadedAuthKey(authKey);
         setAlertsLoading(false);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
         setAlertsError(err instanceof Error ? err.message : 'Unable to load verified alerts.');
+        setAlertsLoadedAuthKey(authKey);
         setAlertsLoading(false);
       });
 
@@ -230,6 +235,8 @@ export function useMlData(authKey: string | null): MlDataState {
     return first ?? null;
   }, [status, waterGrid]);
 
+  const effectiveAlertsLoading = enabled && (alertsLoading || alertsLoadedAuthKey !== authKey);
+
   return {
     status,
     statusLoading,
@@ -240,7 +247,7 @@ export function useMlData(authKey: string | null): MlDataState {
     reloadStatus,
     seasonAlerts,
     alerts,
-    alertsLoading,
+    alertsLoading: effectiveAlertsLoading,
     alertsError,
     alertYear,
     setAlertYear,
