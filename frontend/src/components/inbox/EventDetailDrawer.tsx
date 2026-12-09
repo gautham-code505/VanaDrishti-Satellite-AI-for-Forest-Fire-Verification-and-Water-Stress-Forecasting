@@ -27,6 +27,7 @@ import { ApiError } from '../../services/apiClient';
 import { useAuth } from '../../contexts/AuthContext';
 import { StatusDot, StatusTone } from '../ui/StatusDot';
 import { SkeletonCard } from '../ui/Skeleton';
+import { EventProvenanceChips } from './EventProvenanceChips';
 import {
   formatCiDays,
   formatDaysToDry,
@@ -383,6 +384,13 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                     +{detail.mergedCount} merged
                   </span>
                 )}
+                <EventProvenanceChips
+                  sourceId={detail.sourceId}
+                  modelVersion={detail.modelVersion}
+                  confidence={detail.confidence}
+                  confidenceLow={detail.confidenceLow}
+                  confidenceHigh={detail.confidenceHigh}
+                />
               </div>
               <h3
                 style={{

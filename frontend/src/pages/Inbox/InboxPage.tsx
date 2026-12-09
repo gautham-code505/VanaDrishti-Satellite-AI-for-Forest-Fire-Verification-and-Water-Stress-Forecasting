@@ -21,6 +21,7 @@ import { StatusDot, StatusTone } from '../../components/ui/StatusDot';
 import { SkeletonCard, SkeletonTable } from '../../components/ui/Skeleton';
 import { EventDetailDrawer } from '../../components/inbox/EventDetailDrawer';
 import { DataSourcesPanel } from '../../components/inbox/DataSourcesPanel';
+import { EventProvenanceChips } from '../../components/inbox/EventProvenanceChips';
 import { RESERVES } from '../../utils/mlFormatting';
 
 const InboxMap = lazy(() =>
@@ -72,7 +73,11 @@ function useIsMobileViewport(): boolean {
   return isMobile;
 }
 
-export const InboxPage: React.FC = () => {
+interface InboxPageProps {
+  initialEventId?: string | null;
+}
+
+export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) => {
   const { user } = useAuth();
   const isMobile = useIsMobileViewport();
   const hideReserveFilter = Boolean(user?.reserve);
@@ -88,9 +93,15 @@ export const InboxPage: React.FC = () => {
   const [total, setTotal] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(initialEventId);
   const [mobileShowMap, setMobileShowMap] = useState<boolean>(false);
   const [refreshSeq, setRefreshSeq] = useState<number>(0);
+
+  useEffect(() => {
+    if (initialEventId) {
+      setSelectedEventId(initialEventId);
+    }
+  }, [initialEventId]);
 
   const loadEvents = useCallback(async () => {
     setLoading(true);
@@ -484,6 +495,13 @@ export const InboxPage: React.FC = () => {
                             +{ev.mergedCount} merged
                           </span>
                         )}
+                        <EventProvenanceChips
+                          sourceId={ev.sourceId}
+                          modelVersion={ev.modelVersion}
+                          confidence={ev.confidence}
+                          confidenceLow={ev.confidenceLow}
+                          confidenceHigh={ev.confidenceHigh}
+                        />
                       </div>
                     </button>
                   </li>

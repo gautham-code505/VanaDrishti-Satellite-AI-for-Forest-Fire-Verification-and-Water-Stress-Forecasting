@@ -11,6 +11,7 @@ import {
   GeoUnit,
   InboxEvent,
   InboxEventDetail,
+  IngestRun,
 } from '../types/events';
 
 export interface EventsQueryParams {
@@ -160,6 +161,18 @@ export async function fetchDataSources(): Promise<DataSource[]> {
     if (err instanceof NetworkOfflineError) {
       const mod = await import('@mocks/mock_sources.json');
       return (mod.default ?? mod) as DataSource[];
+    }
+    throw err;
+  }
+}
+
+export async function fetchIngestRuns(limit = 20): Promise<IngestRun[]> {
+  const qs = buildQuery({ limit });
+  try {
+    return await apiRequest<IngestRun[]>(`/api/ingest-runs${qs}`);
+  } catch (err) {
+    if (err instanceof NetworkOfflineError) {
+      return [];
     }
     throw err;
   }

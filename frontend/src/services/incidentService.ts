@@ -166,6 +166,7 @@ export interface IncidentCreatePayload {
   location: LocationCoordinates;
   weather: WeatherTelemetry;
   affectedAreaHectares: number;
+  alertId?: string;
 }
 
 export async function createIncident(payload: IncidentCreatePayload): Promise<EmergencyIncident> {

@@ -5,9 +5,12 @@ import { StatusDot } from '../../components/ui/StatusDot';
 import { MetricCard } from '../../components/cards/MetricCard';
 import { SkeletonTable } from '../../components/ui/Skeleton';
 import { AIReportItem, fetchReports } from '../../services/incidentService';
+import { fetchEvents } from '../../services/eventsService';
 
 export const ReportsPage: React.FC = () => {
   const [reports, setReports] = useState<AIReportItem[]>([]);
+  const [openEventsCount, setOpenEventsCount] = useState<number>(0);
+  const [seasonEventsCount, setSeasonEventsCount] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [nonce, setNonce] = useState<number>(0);
@@ -16,10 +19,20 @@ export const ReportsPage: React.FC = () => {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    fetchReports()
-      .then((data) => {
+    Promise.all([
+      fetchReports(),
+      fetchEvents({ state: 'open', limit: 500 }).catch(() => ({ items: [], total: 0 })),
+      fetchEvents({ limit: 500 }).catch(() => ({ items: [], total: 0 })),
+    ])
+      .then(([data, openRes, allRes]) => {
         if (cancelled) return;
         setReports(data);
+        setOpenEventsCount(openRes.total);
+        const totalWithMerged = allRes.items.reduce(
+          (sum, ev) => sum + 1 + (ev.mergedCount || 0),
+          0
+        );
+        setSeasonEventsCount(totalWithMerged || allRes.total);
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -66,7 +79,7 @@ export const ReportsPage: React.FC = () => {
         <MetricCard
           title="Resolved Incident Reports"
           value={loading ? '…' : reports.length}
-          subtitle="Archived post-incident logs"
+          subtitle={`${openEventsCount} open events · ${seasonEventsCount} season alerts`}
           accentColor="var(--emerald-primary)"
         />
       </div>

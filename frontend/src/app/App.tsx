@@ -162,6 +162,7 @@ const AppShell: React.FC = () => {
   const [highlightedCellId, setHighlightedCellId] = useState<string | null>(null);
   const [headerSelectedAlert, setHeaderSelectedAlert] = useState<VerifiedAlert | null>(null);
   const [fieldReportAlertFilter, setFieldReportAlertFilter] = useState<string | null>(null);
+  const [inboxEventId, setInboxEventId] = useState<string | null>(null);
   const [dispatchErrorToast, setDispatchErrorToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -356,7 +357,7 @@ const AppShell: React.FC = () => {
         <main className="vd-main">
           <div key={safeActiveTab} className="vd-page-enter">
           <Suspense fallback={<PageFallback />}>
-          {safeActiveTab === 'inbox' && <InboxPage />}
+          {safeActiveTab === 'inbox' && <InboxPage initialEventId={inboxEventId} />}
           {safeActiveTab === 'reserve-today' && (
             <ReserveTodayPage
               mlData={mlData}
@@ -426,6 +427,10 @@ const AppShell: React.FC = () => {
               mlData={mlData}
               filterAlertId={fieldReportAlertFilter}
               onClearFilterAlert={() => setFieldReportAlertFilter(null)}
+              onOpenEventInInbox={(eventId) => {
+                setInboxEventId(eventId);
+                setActiveTab('inbox');
+              }}
             />
           )}
 
