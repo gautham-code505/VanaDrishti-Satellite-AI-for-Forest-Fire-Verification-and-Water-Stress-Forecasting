@@ -273,3 +273,110 @@ class AuditEntrySchema(BaseModel):
     detail: str = ""
 
     model_config = {"from_attributes": True}
+
+
+# --- Forest OS events (ml/CONTRACT.md, "Events") -----------------------------------------------
+
+EventState = Literal["NEW", "ASSIGNED", "VERIFYING", "RESOLVED", "FALSE_ALARM", "MERGED", "EXPIRED"]
+Priority = Literal["P1", "P2", "P3", "P4"]
+
+
+class EventSchema(BaseModel):
+    id: str
+    type: str
+    family: str
+    title: str
+    state: EventState
+    priority: Priority
+    priorityScore: float
+    priorityReason: str = ""
+    observedAt: str
+    createdAt: str
+    updatedAt: str
+    lat: float
+    lng: float
+    cellId: Optional[str] = None
+    reserve: Optional[str] = None
+    rangeName: Optional[str] = None
+    beatId: Optional[str] = None
+    confidence: Optional[float] = None
+    confidenceLow: Optional[float] = None
+    confidenceHigh: Optional[float] = None
+    confidenceMethod: Optional[str] = None
+    label: Optional[str] = None
+    sourceId: str
+    sources: List[str] = []
+    modelVersion: Optional[str] = None
+    assigneeId: Optional[str] = None
+    assigneeName: Optional[str] = None
+    mergedCount: int = 0
+    details: Dict[str, Any] = {}
+
+
+class EventPageSchema(BaseModel):
+    items: List[EventSchema]
+    total: int
+
+
+class VerdictSchema(BaseModel):
+    id: str
+    eventId: str
+    verdict: str
+    note: str = ""
+    username: str
+    role: str
+    at: str
+    offlineCreatedAt: Optional[str] = None
+    modelVersion: Optional[str] = None
+    confidenceAtTime: Optional[float] = None
+
+    model_config = {"from_attributes": True}
+
+
+class EventHistorySchema(BaseModel):
+    at: str
+    username: str
+    action: str
+    detail: str = ""
+
+
+class EventDetailSchema(EventSchema):
+    verdicts: List[VerdictSchema] = []
+    history: List[EventHistorySchema] = []
+
+
+class EventUpdateSchema(BaseModel):
+    assigneeId: Optional[str] = None
+    priority: Optional[Priority] = None
+    priorityReason: Optional[str] = Field(None, max_length=200)
+    state: Optional[Literal["VERIFYING"]] = None
+
+    model_config = {"extra": "forbid"}
+
+
+class VerdictCreateSchema(BaseModel):
+    verdict: Literal["FIRE", "NO_FIRE", "CANNOT_REACH", "OK", "LOW", "DRY"]
+    note: str = Field("", max_length=500)
+    clientId: Optional[str] = Field(None, max_length=64)
+    offlineCreatedAt: Optional[str] = None
+
+
+class GeoUnitSchema(BaseModel):
+    id: str
+    kind: Literal["RESERVE", "RANGE", "BEAT"]
+    name: str
+    parentId: Optional[str] = None
+    reserve: str
+    bbox: Optional[List[float]] = None
+    geometry: Optional[Dict[str, Any]] = None
+
+
+class SourceSchema(BaseModel):
+    id: str
+    kind: str
+    name: str
+    version: Optional[str] = None
+    lastSuccessAt: Optional[str] = None
+    expectedEveryMinutes: Optional[int] = None
+    stale: bool = False
+    lagMinutes: Optional[int] = None

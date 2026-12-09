@@ -136,3 +136,79 @@ ML endpoints are limited to the user's reserve (asking for another reserve → 4
 | `rfo.bhavanisagar` | RANGE_OFFICER | Sathyamangalam / Bhavanisagar Range |
 | `analyst` | ANALYST | all |
 | `viewer` | VIEWER | all |
+
+## Events: the forest OS inbox (docs/SYSTEM_DESIGN.md)
+
+Every alert, forecast and report becomes one **event**. All endpoints need a token and are limited to the
+caller's area; Analyst and Viewer see all reserves read-only.
+
+### Event
+```json
+{
+  "id": "EVT-3f2a9c1b7d",
+  "type": "fire_hotspot",
+  "family": "FIRE",
+  "title": "Fire alert, verified (98%)",
+  "state": "NEW",
+  "priority": "P1",
+  "priorityScore": 0.98,
+  "priorityReason": "Verified fire, probability 0.98",
+  "observedAt": "2025-02-18",
+  "createdAt": "ISO time", "updatedAt": "ISO time",
+  "lat": 11.606, "lng": 76.717, "cellId": null,
+  "reserve": "Mudumalai", "rangeName": null, "beatId": null,
+  "confidence": 0.98, "confidenceLow": 0.98, "confidenceHigh": 0.99, "confidenceMethod": "venn_abers",
+  "label": "verified",
+  "sourceId": "fire-verifier", "sources": ["fire-verifier"], "modelVersion": "fire-verifier@2025",
+  "assigneeId": null, "assigneeName": null,
+  "mergedCount": 0,
+  "details": { "alertId": "FIRMS_20250218_0031", "satellite": "VIIRS_NOAA20_SP", "reasons": ["Hot thermal signal", "..."] }
+}
+```
+- `type` → `family`: `fire_hotspot` → FIRE; `water_dryup_risk` → WATER (more types later, same shape).
+- `state`: `NEW` | `ASSIGNED` | `VERIFYING` | `RESOLVED` | `FALSE_ALARM` | `MERGED` | `EXPIRED`.
+- `priority`: `P1` (score ≥ 0.7) | `P2` (≥ 0.4) | `P3` (≥ 0.2) | `P4`; `priorityReason` says why in words.
+- `label`: `verified` | `uncertain` | `likely_false` for fire; `null` otherwise.
+- `confidenceMethod`: `venn_abers` (fire), `split_conformal` (water), `null` for manual events.
+- **Water events are 1 km cells**: `lat`/`lng` is the cell centre, `cellId` is set; never a water-source point.
+- `rangeName` / `beatId` are null until beat boundaries exist; `reserve` comes from the reserve boundary.
+- Water `details`: `{ "cellId", "daysToDry", "ciDays": [lo, hi], "stress": 0.72, "week": "2025-W14" }`.
+- `mergedCount`: how many duplicate signals were folded into this event (1 km, 24 h, same family).
+
+### Who sees which events
+| Role | Sees |
+|---|---|
+| FIELD_DIRECTOR | own reserve |
+| RANGE_OFFICER | own range, plus own-reserve events with no range yet (so nothing is lost) |
+| FIELD_STAFF | own beat, plus events assigned to them |
+| ANALYST, VIEWER | all, read-only |
+
+### Endpoints
+- `GET /api/events?type=&family=&state=&priority=&reserve=&since=YYYY-MM-DD&bbox=w,s,e,n&limit=50&offset=0`
+  → `{ "items": Event[], "total": 154 }`, sorted by priority score (highest first), then newest.
+  Default excludes `MERGED`; pass `state=` explicitly to see them.
+- `GET /api/events/{id}` → `Event` plus `"verdicts": Verdict[]` and `"history": [{ "at", "username", "action", "detail" }]`
+- `PATCH /api/events/{id}` (RANGE_OFFICER, FIELD_DIRECTOR)
+  - `{ "assigneeId": "USR-GUARD-MASINAGUDI" }` → state `ASSIGNED` (the assignee must be field staff or an RFO in the area);
+    `{ "assigneeId": null }` → back to `NEW`
+  - `{ "priority": "P1", "priorityReason": "Near village" }` → manual override (reason required, ≤ 200 chars)
+- `PATCH /api/events/{id}` `{ "state": "VERIFYING" }` (FIELD_STAFF on their events, RFO, FD): "on my way"
+- `POST /api/events/{id}/verdicts` (FIELD_STAFF on their events, RFO, FD)
+  `{ "verdict": "FIRE", "note": "", "clientId": "uuid from the phone", "offlineCreatedAt": "ISO time or null" }` → `Verdict` (201)
+  - FIRE family: `FIRE` → `RESOLVED`, `NO_FIRE` → `FALSE_ALARM`, `CANNOT_REACH` → `VERIFYING`
+  - WATER family: `DRY` or `LOW` → `RESOLVED`, `OK` → `FALSE_ALARM`
+  - Same `clientId` twice → the first verdict is returned (200), nothing duplicated (offline retries are safe)
+  - Water notes with coordinate-like numbers → 422 (1 km cells only)
+  - `Verdict`: `{ "id", "eventId", "verdict", "note", "username", "role", "at", "offlineCreatedAt", "modelVersion", "confidenceAtTime" }`
+- `GET /api/geo-units?kind=RESERVE|RANGE|BEAT&geometry=false` → `[{ "id": "RES-MUDUMALAI", "kind", "name", "parentId", "reserve", "bbox": [w,s,e,n], "geometry": GeoJSON or null }]`
+  (reserve outlines from OpenStreetMap; ranges and beats have no geometry yet)
+- `GET /api/sources` → `[{ "id": "fire-verifier", "kind": "MODEL", "name", "version", "lastSuccessAt", "expectedEveryMinutes", "stale": false, "lagMinutes": null }]`
+  (`stale` is true when `lastSuccessAt` is older than `expectedEveryMinutes`; null schedule = run by hand, never stale)
+- Audit actions added: `EVENT_ASSIGN`, `EVENT_PRIORITY`, `EVENT_STATE`, `EVENT_VERDICT`.
+- Mock responses for frontend work: `ml/outputs/mock_events.json`, `mock_event_detail.json`, `mock_geo_units.json`, `mock_sources.json`.
+
+### Shared feature table (ML, planned)
+One table per run: `ml/data/features/cells_8day/<reserve>/<year>.parquet`, rows = 1 km cell × 8-day period,
+float32 columns (`cell_id`, `period_start`, `water_frac`, `vv_db`, `ndmi`, `ndmi_anom`, `rain_mm`, `rain_deficit`,
+`lst_c`, `lst_anom`, `fire_count`, ...). Water, dry-season stress and conflict models read it; Earth Engine
+exports only new periods. Not committed (`ml/data/` is ignored).

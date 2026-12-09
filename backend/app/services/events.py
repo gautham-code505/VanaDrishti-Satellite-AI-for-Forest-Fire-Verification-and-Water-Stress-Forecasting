@@ -1,0 +1,357 @@
+"""Forest OS core: turn signals into events (ml/CONTRACT.md, "Events"; docs/SYSTEM_DESIGN.md, 3.3).
+
+`upsert_events` is the single way events are written: it routes each record to its reserve, skips records
+already received (same source + external id), folds nearby duplicates of the same fire into one event and
+scores priority. The startup seed and the future /api/ingest both call it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
+from pathlib import Path
+
+from sqlalchemy.orm import Session
+
+from ai.src.evaluation import ml_outputs
+from backend.app.models import models
+
+REPO_DIR = Path(__file__).resolve().parents[3]
+BOUNDARIES = REPO_DIR / "ml" / "common" / "reserve_boundaries.geojson"
+
+FAMILY = {"fire_hotspot": "FIRE", "water_dryup_risk": "WATER"}
+CLOSED = ("RESOLVED", "FALSE_ALARM", "MERGED", "EXPIRED")
+DEDUPE_KM = 1.0
+DEDUPE_DAYS = 1
+WATER_HORIZON_DAYS = 32  # same horizon as stress_0_1
+WATER_URGENT_DAYS = 14
+
+SOURCES = [
+    # id, kind, name, expected minutes between runs (None = run by hand)
+    ("fire-verifier", "MODEL", "Fire alert verifier (LightGBM + Venn-Abers)", None),
+    ("water-dryup", "MODEL", "Water dry-up forecast (discrete-time hazard)", None),
+    ("firms", "CONNECTOR", "NASA FIRMS VIIRS active fire", None),
+    ("field", "PERSON", "Field verdicts", None),
+    ("manual", "PERSON", "Manual reports", None),
+]
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def slug(text: str) -> str:
+    return re.sub(r"[^A-Z0-9]+", "-", text.upper()).strip("-")
+
+
+def event_id(source_id: str, external_id: str) -> str:
+    return "EVT-" + hashlib.sha1(f"{source_id}:{external_id}".encode()).hexdigest()[:10]
+
+
+# --- Geography --------------------------------------------------------------------------------
+
+
+def _polys(geometry: dict) -> list:
+    return [geometry["coordinates"]] if geometry["type"] == "Polygon" else geometry["coordinates"]
+
+
+def _in_ring(lng: float, lat: float, ring) -> bool:
+    inside = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+        if (y1 > lat) != (y2 > lat) and lng < x1 + (lat - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+    return inside
+
+
+def _bbox(geometry: dict) -> list[float]:
+    xs = [p[0] for poly in _polys(geometry) for p in poly[0]]
+    ys = [p[1] for poly in _polys(geometry) for p in poly[0]]
+    return [min(xs), min(ys), max(xs), max(ys)]
+
+
+@lru_cache(maxsize=1)
+def reserve_outlines() -> tuple[tuple[str, tuple, dict], ...]:
+    if not BOUNDARIES.exists():
+        return ()
+    feats = json.loads(BOUNDARIES.read_text(encoding="utf-8"))["features"]
+    return tuple((f["properties"]["reserve"], tuple(_bbox(f["geometry"])), f["geometry"]) for f in feats)
+
+
+def reserve_at(lat: float, lng: float) -> str | None:
+    for name, (w, s, e, n), geom in reserve_outlines():
+        if w <= lng <= e and s <= lat <= n and any(
+            _in_ring(lng, lat, poly[0]) and not any(_in_ring(lng, lat, h) for h in poly[1:]) for poly in _polys(geom)
+        ):
+            return name
+    return None
+
+
+SIMPLIFY_DEG = 0.001  # ~100 m: outlines sent to the map, not used for routing
+
+
+def _simplify_ring(ring: list, tol: float = SIMPLIFY_DEG) -> list:
+    """Douglas-Peucker on one closed ring (keeps at least 4 points)."""
+    def rdp(pts):
+        if len(pts) < 3:
+            return pts
+        (x1, y1), (x2, y2) = pts[0], pts[-1]
+        dx, dy = x2 - x1, y2 - y1
+        norm = math.hypot(dx, dy) or 1e-12
+        dists = [abs(dy * x - dx * y + x2 * y1 - y2 * x1) / norm for x, y in pts[1:-1]]
+        i = max(range(len(dists)), key=dists.__getitem__)
+        if dists[i] <= tol:
+            return [pts[0], pts[-1]]
+        return rdp(pts[: i + 2])[:-1] + rdp(pts[i + 1:])
+
+    half = len(ring) // 2
+    out = rdp(ring[: half + 1])[:-1] + rdp(ring[half:])
+    return out if len(out) >= 4 else ring
+
+
+def simplify_geometry(geometry: dict, tol: float = SIMPLIFY_DEG) -> dict:
+    polys = [[[[round(x, 5), round(y, 5)] for x, y in _simplify_ring(r, tol)] for r in poly] for poly in _polys(geometry)]
+    return {"type": geometry["type"], "coordinates": polys[0] if geometry["type"] == "Polygon" else polys}
+
+
+def km_between(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    return ml_outputs.km_between(lat1, lng1, lat2, lng2)
+
+
+# --- Priority ---------------------------------------------------------------------------------
+
+
+def band(score: float) -> str:
+    return "P1" if score >= 0.7 else "P2" if score >= 0.4 else "P3" if score >= 0.2 else "P4"
+
+
+def score_record(rec: dict) -> tuple[float, str]:
+    """Priority score 0-1 and the reason in words. Weights are deliberately simple and shown to users."""
+    conf = float(rec.get("confidence") or 0.0)
+    if rec["type"] == "fire_hotspot":
+        label = rec.get("label")
+        factor = {"verified": 1.0, "uncertain": 0.6, "likely_false": 0.2}.get(label, 0.5)
+        words = {"verified": "Verified fire", "uncertain": "Uncertain fire alert",
+                 "likely_false": "Likely false fire alert"}.get(label, "Fire alert")
+        return round(conf * factor, 4), f"{words}, probability {conf:.2f}"
+    if rec["type"] == "water_dryup_risk":
+        days = (rec.get("details") or {}).get("daysToDry")
+        urgency = 1.0 if days is not None and days <= WATER_URGENT_DAYS else 0.75
+        return round(0.85 * conf * urgency, 4), f"Water may halve in {days} days (stress {conf:.2f})"
+    return round(conf * 0.5, 4), "Reported"
+
+
+# --- Upsert -----------------------------------------------------------------------------------
+
+
+def _day(iso: str) -> date:
+    return date.fromisoformat(iso[:10])
+
+
+def _open_fire_events(db: Session, records: list[dict]) -> list[models.Event]:
+    """Open fire events dated within a day of the batch: the only possible duplicates (one query per batch)."""
+    days = [_day(r["observedAt"]) for r in records if FAMILY[r["type"]] == "FIRE"]
+    if not days:
+        return []
+    lo = (min(days) - timedelta(days=DEDUPE_DAYS)).isoformat()
+    hi = (max(days) + timedelta(days=DEDUPE_DAYS)).isoformat() + "~"
+    return db.query(models.Event).filter(models.Event.family == "FIRE", models.Event.state.notin_(CLOSED),
+                                         models.Event.observedAt >= lo, models.Event.observedAt <= hi).all()
+
+
+def _find_duplicate(candidates: list[models.Event], rec: dict, family: str) -> models.Event | None:
+    """An open event of the same family within 1 km and 1 day (fire only; water cells are distinct places)."""
+    if family != "FIRE":
+        return None
+    day = _day(rec["observedAt"])
+    for ev in candidates:
+        if abs((_day(ev.observedAt) - day).days) <= DEDUPE_DAYS and km_between(ev.lat, ev.lng, rec["lat"], rec["lng"]) <= DEDUPE_KM:
+            return ev
+    return None
+
+
+def upsert_events(db: Session, source_id: str, records: list[dict], now: str | None = None) -> dict:
+    """Write records as events. Each record: externalId, type, observedAt, lat, lng and optional cellId,
+    reserve, rangeName, beatId, title, confidence, confidenceLow, confidenceHigh, confidenceMethod, label,
+    modelVersion, details. Returns counts {created, merged, updated, skipped}. Caller commits."""
+    now = now or utc_now()
+    counts = {"created": 0, "merged": 0, "updated": 0, "skipped": 0}
+    known = {row.externalId: row.eventId for row in
+             db.query(models.EventSource).filter(models.EventSource.sourceId == source_id).all()}
+    candidates = _open_fire_events(db, records)
+    batch: dict[str, models.Event] = {}  # events created in this call (not flushed yet)
+    for rec in records:
+        family = FAMILY[rec["type"]]
+        score, reason = score_record(rec)
+        ext = str(rec["externalId"])
+        if ext in known:
+            ev = batch.get(known[ext]) or db.get(models.Event, known[ext])
+            if ev is not None and ev.state == "NEW" and (ev.confidence, ev.label) != (rec.get("confidence"), rec.get("label")):
+                ev.confidence, ev.label = rec.get("confidence"), rec.get("label")
+                ev.confidenceLow, ev.confidenceHigh = rec.get("confidenceLow"), rec.get("confidenceHigh")
+                ev.priorityScore, ev.priority, ev.priorityReason = score, band(score), reason
+                ev.modelVersion, ev.updatedAt = rec.get("modelVersion"), now
+                counts["updated"] += 1
+            else:
+                counts["skipped"] += 1
+            continue
+        reserve = rec.get("reserve") or reserve_at(rec["lat"], rec["lng"])
+        dup = _find_duplicate(candidates, rec, family)
+        if dup is not None:
+            dup.mergedCount = (dup.mergedCount or 0) + 1
+            if score > dup.priorityScore:
+                dup.priorityScore, dup.priority, dup.priorityReason = score, band(score), reason
+                dup.confidence, dup.label = rec.get("confidence"), rec.get("label")
+                dup.confidenceLow, dup.confidenceHigh = rec.get("confidenceLow"), rec.get("confidenceHigh")
+                dup.title = rec.get("title") or dup.title
+            dup.updatedAt = now
+            db.add(models.EventSource(eventId=dup.id, sourceId=source_id, externalId=ext, receivedAt=now))
+            known[ext] = dup.id
+            counts["merged"] += 1
+            continue
+        ev = models.Event(
+            id=event_id(source_id, ext), type=rec["type"], family=family,
+            title=rec.get("title") or rec["type"], state="NEW", priority=band(score), priorityScore=score,
+            priorityReason=reason, observedAt=rec["observedAt"], createdAt=now, updatedAt=now,
+            lat=rec["lat"], lng=rec["lng"], cellId=rec.get("cellId"), reserve=reserve,
+            rangeName=rec.get("rangeName"), beatId=rec.get("beatId"), confidence=rec.get("confidence"),
+            confidenceLow=rec.get("confidenceLow"), confidenceHigh=rec.get("confidenceHigh"),
+            confidenceMethod=rec.get("confidenceMethod"), label=rec.get("label"), sourceId=source_id,
+            modelVersion=rec.get("modelVersion"), mergedCount=0, details=rec.get("details") or {},
+        )
+        db.add(ev)
+        db.add(models.EventSource(eventId=ev.id, sourceId=source_id, externalId=ext, receivedAt=now))
+        if family == "FIRE":
+            candidates.append(ev)  # later records in this batch can merge into it
+        known[ext] = ev.id
+        batch[ev.id] = ev
+        counts["created"] += 1
+    db.flush()  # one round trip for the whole batch
+    return counts
+
+
+# --- Records from the ML output files ---------------------------------------------------------
+
+
+def _file_key(name: str) -> tuple[str, str] | None:
+    path, kind = ml_outputs.resolve(name)
+    if path is None:
+        return None
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12], kind
+
+
+def fire_records(alerts: list[dict], version: str) -> list[dict]:
+    """The latest fire season's verified-alert file rows as fire_hotspot records."""
+    if not alerts:
+        return []
+    season = max(a["date"][:4] for a in alerts)
+    out = []
+    for a in alerts:
+        if not a["date"].startswith(season):
+            continue
+        words = {"verified": "verified", "uncertain": "uncertain", "likely_false": "likely false"}[a["label"]]
+        out.append({
+            "externalId": a["id"], "type": "fire_hotspot", "observedAt": a["date"],
+            "lat": a["lat"], "lng": a["lng"], "reserve": a["reserve"],
+            "title": f"Fire alert, {words} ({round(a['p_fire'] * 100)}%)",
+            "confidence": a["p_fire"], "confidenceLow": a["ci_low"], "confidenceHigh": a["ci_high"],
+            "confidenceMethod": "venn_abers", "label": a["label"], "modelVersion": version,
+            "details": {"alertId": a["id"], "satellite": a.get("source"), "reasons": a.get("top_reasons", [])},
+        })
+    return out
+
+
+def water_records(grid: dict, version: str) -> list[dict]:
+    """1 km cells whose water may halve within the 32-day horizon. Location = cell centre, never a source."""
+    out = []
+    for f in grid.get("features", []):
+        p = f["properties"]
+        days = p.get("days_to_dry")
+        if days is None or not 0 < days <= WATER_HORIZON_DAYS:
+            continue
+        ring = f["geometry"]["coordinates"][0][:-1]
+        lat = round(sum(pt[1] for pt in ring) / len(ring), 4)
+        lng = round(sum(pt[0] for pt in ring) / len(ring), 4)
+        out.append({
+            "externalId": f"{p['cell_id']}:{p['week']}", "type": "water_dryup_risk", "observedAt": _week_start(p["week"]),
+            "lat": lat, "lng": lng, "cellId": p["cell_id"], "reserve": p["reserve"],
+            "title": f"Water may halve in {days} days ({p['cell_id']})",
+            "confidence": p["stress_0_1"], "confidenceMethod": "split_conformal", "modelVersion": version,
+            "details": {"cellId": p["cell_id"], "daysToDry": days, "ciDays": p.get("ci_days"),
+                        "stress": p["stress_0_1"], "week": p["week"]},
+        })
+    return out
+
+
+def _week_start(week: str) -> str:
+    y, w = week.split("-W")
+    return date.fromisocalendar(int(y), int(w), 1).isoformat()
+
+
+def seed_sources(db: Session) -> None:
+    have = {s.id for s in db.query(models.Source).all()}
+    for sid, kind, name, every in SOURCES:
+        if sid not in have:
+            db.add(models.Source(id=sid, kind=kind, name=name, expectedEveryMinutes=every))
+    db.flush()
+
+
+def seed_geo_units(db: Session) -> None:
+    """Reserves with outlines; ranges and beats (no outline yet) from the beats table and role accounts."""
+    from backend.app.core.auth import parse_sector
+    from backend.app.main import DEMO_USERS
+
+    have = {u.id for u in db.query(models.GeoUnit.id).all()}
+
+    def add(**kw):
+        if kw["id"] not in have:
+            db.add(models.GeoUnit(**kw))
+            have.add(kw["id"])
+
+    for name, bbox, geom in reserve_outlines():
+        add(id=f"RES-{slug(name)}", kind="RESERVE", name=name, parentId=None, reserve=name, bbox=list(bbox),
+            geometry=simplify_geometry(geom), source="OpenStreetMap (ODbL), simplified to ~100 m")
+    ranges = {(r[3], r[4]) for r in DEMO_USERS if r[3] and r[4]}
+    beats = []
+    for b in db.query(models.Beat).all():
+        reserve, range_name = parse_sector(b.sector)
+        if reserve and range_name:
+            ranges.add((reserve, range_name))
+            beats.append((b, reserve, range_name))
+    for reserve, range_name in sorted(ranges):
+        add(id=f"RNG-{slug(reserve)}-{slug(range_name)}", kind="RANGE", name=range_name,
+            parentId=f"RES-{slug(reserve)}", reserve=reserve, rangeName=range_name, source="sector names")
+    for b, reserve, range_name in beats:
+        add(id=b.id, kind="BEAT", name=b.name, parentId=f"RNG-{slug(reserve)}-{slug(range_name)}",
+            reserve=reserve, rangeName=range_name, source="beats table")
+    db.flush()
+
+
+def load_ml_events(db: Session) -> dict:
+    """Load the fire and water output files as events; skipped when the file hasn't changed since last time."""
+    seed_sources(db)
+    result = {}
+    jobs = [
+        ("fire-verifier", "alerts_verified.json", lambda data, v: fire_records(data, v)),
+        ("water-dryup", "water_grid.geojson", lambda data, v: water_records(data, v)),
+    ]
+    for source_id, name, to_records in jobs:
+        key = _file_key(name)
+        src = db.get(models.Source, source_id)
+        if key is None or src.dataKey == key[0]:
+            continue
+        version = f"{source_id}@{key[0][:8]}" + ("-mock" if key[1] == "mock" else "")
+        result[source_id] = upsert_events(db, source_id, to_records(ml_outputs.load(name), version))
+        src.version, src.dataKey, src.lastSuccessAt, src.lastError = version, key[0], utc_now(), None
+    db.flush()
+    return result
+
+
+def seed_events(db: Session) -> dict:
+    seed_geo_units(db)
+    result = load_ml_events(db)
+    db.commit()
+    return result
