@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Clock, UserCheck, AlertTriangle, RefreshCw } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
+import { SkeletonCard } from '../../components/ui/Skeleton';
 import { DispatchUnit } from '../../types/incident';
 import { fetchUnits } from '../../services/incidentService';
 
@@ -52,9 +53,10 @@ export const MissionsPage: React.FC<MissionsPageProps> = ({ refreshTrigger = 0 }
       />
 
       {loading && (
-        <div className="vd-surface" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '12px', color: 'var(--text-muted)' }}>
-          <progress aria-label="Loading dispatch units" />
-          <span>Loading dispatch units...</span>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
+          <SkeletonCard lines={3} minHeight={132} />
+          <SkeletonCard lines={3} minHeight={132} />
+          <SkeletonCard lines={3} minHeight={132} />
         </div>
       )}
 

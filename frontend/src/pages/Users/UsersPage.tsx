@@ -2,6 +2,7 @@ import React, { FormEvent, useEffect, useState } from 'react';
 import { AlertTriangle, UserPlus } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
+import { SkeletonTable } from '../../components/ui/Skeleton';
 import { useAuth } from '../../contexts/AuthContext';
 import { listBeats } from '../../services/patrolService';
 import { createUser, listUsers, updateUser } from '../../services/usersService';
@@ -16,6 +17,7 @@ export const UsersPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [creating, setCreating] = useState<boolean>(false);
+  const [recentUserId, setRecentUserId] = useState<string | null>(null);
 
   const [roleChoice, setRoleChoice] = useState<'RANGE_OFFICER' | 'FIELD_STAFF' | 'VIEWER'>('RANGE_OFFICER');
 
@@ -45,7 +47,7 @@ export const UsersPage: React.FC = () => {
     setCreating(true);
     setFormError(null);
     try {
-      await createUser({
+      const created = await createUser({
         username: String(fd.get('username')).trim().toLowerCase(),
         displayName: String(fd.get('displayName')).trim(),
         password: String(fd.get('password')),
@@ -53,6 +55,8 @@ export const UsersPage: React.FC = () => {
         rangeName: roleChoice === 'VIEWER' ? undefined : String(fd.get('rangeName') || '').trim(),
         beatId: roleChoice === 'FIELD_STAFF' ? String(fd.get('beatId') || '').trim() : undefined,
       });
+      setRecentUserId(created.id);
+      window.setTimeout(() => setRecentUserId(null), 1100);
       formEl.reset();
       refresh();
     } catch (err) {
@@ -157,7 +161,7 @@ export const UsersPage: React.FC = () => {
         <section className="vd-surface" style={{ padding: '20px' }}>
           <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: '0 0 12px' }}>Accounts ({users.length})</h3>
           {loading ? (
-            <progress aria-label="Loading users" />
+            <SkeletonTable rows={4} cols={5} label="Loading users" />
           ) : users.length === 0 ? (
             <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)', margin: 0 }}>
               No reserve accounts listed yet. Create a Range Officer, Field Staff, or Viewer account using the form.
@@ -178,7 +182,7 @@ export const UsersPage: React.FC = () => {
                   {users.map((u) => {
                     const isSelf = u.id === currentUser?.id;
                     return (
-                      <tr key={u.id}>
+                      <tr key={u.id} className={recentUserId === u.id ? 'vd-row-new' : undefined}>
                         <td data-label="User">
                           <div style={{ fontWeight: 600 }}>{u.displayName}</div>
                           <div className="vd-mono" style={{ fontSize: '0.75rem', color: 'var(--text-dim)' }}>{u.username}</div>

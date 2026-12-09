@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { X, Truck, Check, AlertTriangle, Clock } from 'lucide-react';
+import { X, Truck, Check, AlertTriangle, Clock, Shield } from 'lucide-react';
+import { SkeletonCard } from '../ui/Skeleton';
 import { useAuth } from '../../contexts/AuthContext';
 import { EmergencyIncident, DispatchUnit } from '../../types/incident';
 import { fetchUnits } from '../../services/incidentService';
@@ -99,7 +100,7 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        zIndex: 100,
+        zIndex: 1200,
         padding: '20px',
       }}
     >
@@ -171,9 +172,9 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
             </label>
 
             {unitsLoading && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 0', color: 'var(--text-muted)' }}>
-                <progress aria-label="Loading dispatch units" />
-                <span style={{ fontSize: '0.8rem' }}>Loading units...</span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <SkeletonCard lines={2} minHeight={58} />
+                <SkeletonCard lines={2} minHeight={58} />
               </div>
             )}
 
@@ -200,12 +201,21 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
                   const needsDirector = unit.type === 'AERIAL_TANKER' && !isDirector;
                   const disabled = isDeployed || needsDirector;
                   const isSelected = !disabled && selectedUnitId === unit.id;
+                  const isAerialAuthority = unit.type === 'AERIAL_TANKER' && isDirector && !isDeployed;
                   return (
                     <button
                       key={unit.id}
                       type="button"
                       disabled={disabled}
-                      title={needsDirector ? 'Needs Field Director' : undefined}
+                      title={
+                        isDeployed
+                          ? `Unit deployed on ${unit.assignedIncidentId ?? 'another incident'}`
+                          : needsDirector
+                            ? 'Needs Field Director'
+                            : isAerialAuthority
+                              ? 'Director authority required — aerial tanker unlocked'
+                              : undefined
+                      }
                       onClick={() => {
                         if (!disabled) setSelectedUnitId(unit.id);
                       }}
@@ -215,11 +225,15 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
                         padding: '12px',
                         borderRadius: 'var(--radius-sm)',
                         background: isSelected
-                          ? 'var(--emerald-glow)'
+                          ? 'var(--emerald-tint)'
                           : disabled
                             ? 'var(--bg-subtle)'
                             : 'var(--bg-card)',
-                        border: `1px solid ${isSelected ? 'var(--emerald-primary)' : 'var(--border-glass)'}`,
+                        border: isSelected
+                          ? '2px solid var(--emerald-primary)'
+                          : isAerialAuthority
+                            ? '1.5px solid var(--emerald-primary)'
+                            : '1px solid var(--border-glass)',
                         cursor: disabled ? 'not-allowed' : 'pointer',
                         opacity: disabled ? 0.6 : 1,
                         display: 'flex',
@@ -230,8 +244,29 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
                       }}
                     >
                       <div>
-                        <div style={{ fontWeight: 700, color: isSelected ? 'var(--emerald-primary)' : 'var(--text-main)' }}>
-                          {unit.name}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 700, color: isSelected || isAerialAuthority ? 'var(--emerald-primary)' : 'var(--text-main)' }}>
+                            {unit.name}
+                          </span>
+                          {isAerialAuthority && (
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                fontSize: '0.7rem',
+                                fontWeight: 600,
+                                color: 'var(--emerald-primary)',
+                                padding: '1px 6px',
+                                borderRadius: '4px',
+                                border: '1px solid var(--emerald-primary)',
+                                background: 'var(--emerald-tint)',
+                              }}
+                            >
+                              <Shield size={12} strokeWidth={1.75} aria-hidden="true" />
+                              Director authority
+                            </span>
+                          )}
                         </div>
                         <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                           {unit.type} • {unit.personnelCount} Personnel
@@ -243,8 +278,8 @@ export const DispatchModal: React.FC<DispatchModalProps> = ({
                         </div>
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', color: 'var(--text-muted)', flexShrink: 0 }}>
-                        <Clock size={14} color="var(--amber-warning)" />
-                        ETA {unit.etaMinutes} mins
+                        <Clock size={14} strokeWidth={1.75} color="var(--amber-warning)" aria-hidden="true" />
+                        ETA {unit.etaMinutes} min
                       </div>
                     </button>
                   );

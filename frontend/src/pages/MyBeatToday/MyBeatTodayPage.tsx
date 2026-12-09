@@ -15,6 +15,14 @@ import { Patrol } from '../../types/patrol';
 import { formatDaysToDry, toPercent } from '../../utils/mlFormatting';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
+import { AnimatedCheck } from '../../components/ui/AnimatedCheck';
+import { SkeletonCard } from '../../components/ui/Skeleton';
+
+function formatElapsed(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
 interface MyBeatTodayPageProps {
   mlData: MlDataState;
@@ -35,6 +43,15 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
   const [waterSubmitting, setWaterSubmitting] = useState<boolean>(false);
   const [waterSuccess, setWaterSuccess] = useState<string | null>(null);
   const [waterError, setWaterError] = useState<string | null>(null);
+  const [activeStartedAt, setActiveStartedAt] = useState<Record<string, number>>({});
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  const hasActivePatrol = patrols.some((p) => p.status === 'ACTIVE');
+  useEffect(() => {
+    if (!hasActivePatrol) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasActivePatrol]);
 
   const loadMyPatrols = () => {
     setPatrolsLoading(true);
@@ -81,6 +98,9 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
     try {
       const updated = await updatePatrol(patrolId, { status });
       setPatrols((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+      if (status === 'ACTIVE') {
+        setActiveStartedAt((prev) => ({ ...prev, [patrolId]: Date.now() }));
+      }
     } catch (err) {
       setPatrolError(err instanceof Error ? err.message : 'Unable to update patrol status.');
     } finally {
@@ -142,61 +162,80 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
         )}
 
         {patrolsLoading ? (
-          <progress aria-label="Loading my patrols" />
+          <SkeletonCard lines={3} minHeight={116} />
         ) : patrols.length === 0 ? (
           <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)', margin: 0 }}>
             No patrols assigned to your beat today. Check back with your Range Officer if an assignment is pending.
           </p>
         ) : (
-          patrols.map((patrol) => (
-            <div
-              key={patrol.id}
-              style={{
-                padding: '14px',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-glass)',
-                background: 'var(--bg-card)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '10px',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <strong style={{ fontSize: '0.96rem' }}>{patrol.name}</strong>
-                <StatusDot
-                  label={patrol.status}
-                  tone={patrol.status === 'COMPLETED' ? 'forest' : patrol.status === 'ACTIVE' ? 'water' : 'warning'}
-                />
+          patrols.map((patrol) => {
+            const startedMs =
+              activeStartedAt[patrol.id] ??
+              (patrol.updatedAt ? Date.parse(patrol.updatedAt) : nowMs);
+            const elapsedSec = Math.max(0, Math.floor((nowMs - startedMs) / 1000));
+            return (
+              <div
+                key={patrol.id}
+                style={{
+                  padding: '14px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--border-glass)',
+                  background: 'var(--bg-card)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <strong style={{ fontSize: '0.96rem' }}>{patrol.name}</strong>
+                  <StatusDot
+                    label={patrol.status}
+                    tone={patrol.status === 'COMPLETED' ? 'forest' : patrol.status === 'ACTIVE' ? 'water' : 'warning'}
+                  />
+                </div>
+                {patrol.status === 'ACTIVE' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: 'var(--cyan-ai)', fontWeight: 600 }}>
+                      <span>Patrol in progress</span>
+                      <span className="vd-mono" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                        {formatElapsed(elapsedSec)}
+                      </span>
+                    </div>
+                    <div style={{ height: '4px', borderRadius: '2px', background: 'var(--bg-subtle)', overflow: 'hidden' }}>
+                      <div className="vd-skeleton" style={{ height: '100%', width: '100%' }} />
+                    </div>
+                  </div>
+                )}
+                {patrol.notes && (
+                  <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0 }}>{patrol.notes}</p>
+                )}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <button
+                    type="button"
+                    disabled={patrol.status === 'ACTIVE' || updatingPatrolId === patrol.id}
+                    title={patrol.status === 'ACTIVE' ? 'Patrol already active' : undefined}
+                    onClick={() => handlePatrolStatus(patrol.id, 'ACTIVE')}
+                    className="vd-btn vd-btn-primary"
+                    style={{ minHeight: '44px' }}
+                  >
+                    <Play size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Start</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={patrol.status === 'COMPLETED' || updatingPatrolId === patrol.id}
+                    title={patrol.status === 'COMPLETED' ? 'Patrol already completed' : undefined}
+                    onClick={() => handlePatrolStatus(patrol.id, 'COMPLETED')}
+                    className="vd-btn vd-btn-secondary"
+                    style={{ minHeight: '44px' }}
+                  >
+                    <Check size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Done</span>
+                  </button>
+                </div>
               </div>
-              {patrol.notes && (
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0 }}>{patrol.notes}</p>
-              )}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-                <button
-                  type="button"
-                  disabled={patrol.status === 'ACTIVE' || updatingPatrolId === patrol.id}
-                  title={patrol.status === 'ACTIVE' ? 'Patrol already active' : undefined}
-                  onClick={() => handlePatrolStatus(patrol.id, 'ACTIVE')}
-                  className="vd-btn vd-btn-primary"
-                  style={{ minHeight: '44px' }}
-                >
-                  <Play size={16} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Start</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={patrol.status === 'COMPLETED' || updatingPatrolId === patrol.id}
-                  title={patrol.status === 'COMPLETED' ? 'Patrol already completed' : undefined}
-                  onClick={() => handlePatrolStatus(patrol.id, 'COMPLETED')}
-                  className="vd-btn vd-btn-secondary"
-                  style={{ minHeight: '44px' }}
-                >
-                  <Check size={16} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Done</span>
-                </button>
-              </div>
-            </div>
-          ))
+            );
+          })
         )}
       </section>
 
@@ -213,7 +252,10 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
         )}
 
         {mlData.alertsLoading ? (
-          <progress aria-label="Loading nearby alerts" />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <SkeletonCard lines={2} minHeight={94} />
+            <SkeletonCard lines={2} minHeight={94} />
+          </div>
         ) : nearbyAlerts.length === 0 ? (
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
             No fire alerts in your reserve for this season. Switch seasons on the Map tab to inspect prior years.
@@ -242,7 +284,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                 </div>
 
                 {submitted ? (
-                  <StatusDot label={`Logged: ${submitted}`} tone="forest" />
+                  <AnimatedCheck label={`Report sent · ${submitted}`} />
                 ) : (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                     <button
@@ -341,12 +383,18 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
           </div>
         )}
 
-        {waterSuccess && (
-          <div role="status" style={{ padding: '10px', borderRadius: 'var(--radius-sm)', background: 'var(--emerald-tint)', border: '1px solid var(--emerald-primary)', fontSize: '0.84rem', fontWeight: 600, color: 'var(--emerald-primary)' }}>
-            {waterSuccess}
+        {waterSuccess ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+            <AnimatedCheck label={`Report sent · ${waterSuccess}`} />
+            <button
+              type="button"
+              onClick={() => setWaterSuccess(null)}
+              className="vd-btn vd-btn-secondary"
+            >
+              Report another cell
+            </button>
           </div>
-        )}
-
+        ) : (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           <button
             type="button"
@@ -379,6 +427,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
             Dry
           </button>
         </div>
+        )}
       </section>
     </div>
   );

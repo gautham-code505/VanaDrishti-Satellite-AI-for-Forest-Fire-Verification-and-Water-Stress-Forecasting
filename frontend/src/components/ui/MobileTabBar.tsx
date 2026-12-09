@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   ClipboardCheck,
@@ -75,6 +75,42 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
   const overflowTabs = allTabs.slice(4);
   const isMoreActive = overflowTabs.includes(activeTab);
 
+  const navRef = useRef<HTMLElement | null>(null);
+  const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [indicator, setIndicator] = useState<{ left: number; width: number; visible: boolean }>({
+    left: 0,
+    width: 0,
+    visible: false,
+  });
+
+  const activeKey = isMoreActive || sheetOpen ? '__more__' : activeTab;
+
+  const measure = useCallback(() => {
+    const el = itemRefs.current[activeKey];
+    const nav = navRef.current;
+    if (!el || !nav) {
+      setIndicator((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    const navRect = nav.getBoundingClientRect();
+    const elRect = el.getBoundingClientRect();
+    setIndicator({
+      left: elRect.left - navRect.left,
+      width: elRect.width,
+      visible: elRect.width > 0,
+    });
+  }, [activeKey]);
+
+  useLayoutEffect(() => {
+    measure();
+    const id = requestAnimationFrame(measure);
+    window.addEventListener('resize', measure);
+    return () => {
+      cancelAnimationFrame(id);
+      window.removeEventListener('resize', measure);
+    };
+  }, [measure, role, primaryTabs.length]);
+
   const getTabLabel = (tab: TabType): string => {
     const meta = TAB_META[tab];
     return role === 'FIELD_STAFF' && meta.staffLabel ? meta.staffLabel : meta.label;
@@ -82,13 +118,27 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
 
   return (
     <>
-      <nav className="vd-mobile-tabbar" aria-label="Mobile navigation">
+      <nav ref={navRef} className="vd-mobile-tabbar" aria-label="Mobile navigation">
+        {indicator.visible && (
+          <span
+            aria-hidden="true"
+            className="vd-mobile-active-bar"
+            style={{
+              transform: `translateX(${indicator.left}px)`,
+              width: `${indicator.width}px`,
+            }}
+          />
+        )}
+
         {primaryTabs.map((tab) => {
           const Icon = TAB_ICON[tab];
-          const isActive = activeTab === tab;
+          const isActive = activeTab === tab && !sheetOpen;
           return (
             <button
               key={tab}
+              ref={(el) => {
+                itemRefs.current[tab] = el;
+              }}
               type="button"
               aria-current={isActive ? 'page' : undefined}
               onClick={() => {
@@ -105,6 +155,9 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
 
         {overflowTabs.length > 0 && (
           <button
+            ref={(el) => {
+              itemRefs.current.__more__ = el;
+            }}
             type="button"
             aria-expanded={sheetOpen}
             aria-label="More navigation links"

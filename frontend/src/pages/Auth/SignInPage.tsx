@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   Footprints,
+  Loader2,
   LogIn,
   LucideIcon,
   Map,
@@ -15,8 +16,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { ROLE_DISPLAY, formatUserArea } from '../../config/roles';
-import { fetchRoleAccounts } from '../../services/authService';
+import { fetchRoleAccounts, loginWithPassword } from '../../services/authService';
+import { usePrefersReducedMotion } from '../../hooks/useMotion';
 import { Role, User } from '../../types/auth';
+import { WesternGhatsBackdrop } from '../../components/auth/WesternGhatsBackdrop';
+import { SkeletonCard } from '../../components/ui/Skeleton';
 
 const ROLE_ICON: Record<Role, LucideIcon> = {
   FIELD_DIRECTOR: Shield,
@@ -36,27 +40,33 @@ export const SignInPage: React.FC<SignInPageProps> = ({
   onToggleTheme,
 }) => {
   const {
-    signInWithPassword,
+    completeSession,
     authBanner,
     clearBanner,
     preselectedUsername,
     shouldFocusPassword,
     clearFocusPassword,
   } = useAuth();
+  const reducedMotion = usePrefersReducedMotion();
 
   const [accounts, setAccounts] = useState<User[]>([]);
   const [loadingAccounts, setLoadingAccounts] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const [exiting, setExiting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [selectedUsername, setSelectedUsername] = useState<string>(preselectedUsername ?? '');
+  const [displayedUsername, setDisplayedUsername] = useState<string>(preselectedUsername ?? '');
   const [manualUsername, setManualUsername] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [nonce, setNonce] = useState<number>(0);
 
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
+  const passwordWrapRef = useRef<HTMLDivElement | null>(null);
+  const crossfadeRef = useRef<HTMLDivElement | null>(null);
+  const crossfadeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -71,9 +81,11 @@ export const SignInPage: React.FC<SignInPageProps> = ({
             preselectedUsername && list.some((a) => a.username === preselectedUsername)
               ? preselectedUsername
               : list[0].username;
-          setSelectedUsername((prev) =>
-            prev && list.some((a) => a.username === prev) ? prev : preferred
-          );
+          setSelectedUsername((prev) => {
+            const next = prev && list.some((a) => a.username === prev) ? prev : preferred;
+            setDisplayedUsername(next);
+            return next;
+          });
         }
         setLoadingAccounts(false);
       })
@@ -94,6 +106,7 @@ export const SignInPage: React.FC<SignInPageProps> = ({
     if (!loadingAccounts && shouldFocusPassword) {
       if (preselectedUsername && accounts.some((a) => a.username === preselectedUsername)) {
         setSelectedUsername(preselectedUsername);
+        setDisplayedUsername(preselectedUsername);
       }
       const id = requestAnimationFrame(() => {
         passwordInputRef.current?.focus();
@@ -103,18 +116,88 @@ export const SignInPage: React.FC<SignInPageProps> = ({
     }
   }, [loadingAccounts, shouldFocusPassword, preselectedUsername, accounts, clearFocusPassword]);
 
+  useEffect(() => {
+    return () => {
+      if (crossfadeTimerRef.current) {
+        window.clearTimeout(crossfadeTimerRef.current);
+      }
+    };
+  }, []);
+
   const selectedAccount = useMemo(
     () => accounts.find((a) => a.username === selectedUsername) ?? accounts[0] ?? null,
     [accounts, selectedUsername]
   );
 
+  const displayedAccount = useMemo(
+    () => accounts.find((a) => a.username === displayedUsername) ?? selectedAccount,
+    [accounts, displayedUsername, selectedAccount]
+  );
+
   const handleChooseRole = (accountUsername: string) => {
-    setSelectedUsername(accountUsername);
     setSubmitError(null);
     clearBanner();
-    requestAnimationFrame(() => {
+
+    if (accountUsername === selectedUsername) {
       passwordInputRef.current?.focus();
-    });
+      return;
+    }
+
+    setSelectedUsername(accountUsername);
+
+    const el = crossfadeRef.current;
+    if (!el || reducedMotion || typeof el.animate !== 'function') {
+      setDisplayedUsername(accountUsername);
+      requestAnimationFrame(() => passwordInputRef.current?.focus());
+      return;
+    }
+
+    if (crossfadeTimerRef.current) {
+      window.clearTimeout(crossfadeTimerRef.current);
+    }
+
+    // Old out 120ms, then new in 180ms with 6px slide
+    el.animate(
+      [
+        { opacity: 1, transform: 'translateX(0)' },
+        { opacity: 0, transform: 'translateX(-6px)' },
+      ],
+      { duration: 120, easing: 'ease-out', fill: 'forwards' }
+    );
+
+    crossfadeTimerRef.current = window.setTimeout(() => {
+      setDisplayedUsername(accountUsername);
+      requestAnimationFrame(() => {
+        const target = crossfadeRef.current;
+        if (target && typeof target.animate === 'function') {
+          target.animate(
+            [
+              { opacity: 0, transform: 'translateX(6px)' },
+              { opacity: 1, transform: 'translateX(0)' },
+            ],
+            { duration: 180, easing: 'ease-out', fill: 'forwards' }
+          );
+        }
+        passwordInputRef.current?.focus();
+      });
+    }, 120);
+  };
+
+  const triggerPasswordShake = () => {
+    const el = passwordWrapRef.current;
+    if (!el || reducedMotion || typeof el.animate !== 'function') return;
+    el.animate(
+      [
+        { transform: 'translateX(0)' },
+        { transform: 'translateX(-6px)' },
+        { transform: 'translateX(6px)' },
+        { transform: 'translateX(-6px)' },
+        { transform: 'translateX(6px)' },
+        { transform: 'translateX(-4px)' },
+        { transform: 'translateX(0)' },
+      ],
+      { duration: 300, easing: 'ease-out' }
+    );
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -128,10 +211,24 @@ export const SignInPage: React.FC<SignInPageProps> = ({
     setSubmitError(null);
     clearBanner();
     try {
-      await signInWithPassword(loginUser, password);
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Wrong username or password');
+      const tokenResponse = await loginWithPassword(loginUser, password);
+      if (reducedMotion) {
+        completeSession(tokenResponse);
+      } else {
+        setExiting(true);
+        window.setTimeout(() => {
+          completeSession(tokenResponse);
+        }, 180);
+      }
+    } catch {
+      setSubmitError(
+        accounts.length > 0
+          ? 'Wrong password for this role.'
+          : 'Wrong username or password.'
+      );
       setSubmitting(false);
+      triggerPasswordShake();
+      requestAnimationFrame(() => passwordInputRef.current?.focus());
     }
   };
 
@@ -141,18 +238,24 @@ export const SignInPage: React.FC<SignInPageProps> = ({
     <div
       style={{
         minHeight: '100vh',
-        background: 'var(--bg-dark)',
+        position: 'relative',
         color: 'var(--text-main)',
         display: 'flex',
         flexDirection: 'column',
       }}
     >
+      <WesternGhatsBackdrop theme={theme} />
+
       {/* Top Bar */}
       <header
         style={{
+          position: 'relative',
+          zIndex: 2,
           height: '56px',
           padding: '0 24px',
-          background: 'var(--bg-header)',
+          background: 'var(--signin-glass-bg)',
+          backdropFilter: 'blur(6px)',
+          WebkitBackdropFilter: 'blur(6px)',
           borderBottom: '1px solid var(--border-glass)',
           display: 'flex',
           alignItems: 'center',
@@ -188,22 +291,10 @@ export const SignInPage: React.FC<SignInPageProps> = ({
         {onToggleTheme && (
           <button
             type="button"
+            className="vd-icon-btn"
             aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
             title={theme === 'light' ? 'Dark theme' : 'Light theme'}
             onClick={onToggleTheme}
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '6px',
-              border: '1px solid var(--border-glass)',
-              background: 'var(--bg-surface)',
-              color: 'var(--text-main)',
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
           >
             {theme === 'light' ? (
               <Moon size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -216,7 +307,10 @@ export const SignInPage: React.FC<SignInPageProps> = ({
 
       {/* Main Container */}
       <main
+        className={exiting ? 'vd-signin-exiting' : undefined}
         style={{
+          position: 'relative',
+          zIndex: 2,
           flex: 1,
           width: '100%',
           maxWidth: '960px',
@@ -228,7 +322,7 @@ export const SignInPage: React.FC<SignInPageProps> = ({
           justifyContent: 'center',
         }}
       >
-        <div>
+        <div className="vd-signin-heading-enter">
           <h1
             style={{
               fontFamily: 'var(--font-serif)',
@@ -247,8 +341,8 @@ export const SignInPage: React.FC<SignInPageProps> = ({
           </p>
         </div>
 
-        {authBanner && (
-          isQuietSignedOut ? (
+        {authBanner &&
+          (isQuietSignedOut ? (
             <p
               role="status"
               style={{
@@ -263,12 +357,10 @@ export const SignInPage: React.FC<SignInPageProps> = ({
           ) : (
             <div
               role="alert"
+              className="vd-signin-card"
               style={{
                 padding: '10px 14px',
-                borderRadius: '6px',
-                border: '1px solid var(--amber-warning)',
-                background: 'var(--bg-surface)',
-                color: 'var(--text-main)',
+                borderColor: 'var(--amber-warning)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '8px',
@@ -279,18 +371,15 @@ export const SignInPage: React.FC<SignInPageProps> = ({
               <AlertTriangle size={16} strokeWidth={1.75} color="var(--amber-warning)" aria-hidden="true" />
               <span>{authBanner}</span>
             </div>
-          )
-        )}
+          ))}
 
-        {(submitError || loadError) && (
+        {loadError && (
           <div
             role="alert"
+            className="vd-signin-card"
             style={{
               padding: '10px 14px',
-              borderRadius: '6px',
-              border: '1px solid var(--rose-danger)',
-              background: 'var(--bg-surface)',
-              color: 'var(--text-main)',
+              borderColor: 'var(--rose-danger)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -302,50 +391,33 @@ export const SignInPage: React.FC<SignInPageProps> = ({
           >
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
               <AlertTriangle size={16} strokeWidth={1.75} color="var(--rose-danger)" aria-hidden="true" />
-              {submitError || loadError}
+              {loadError}
             </span>
-            {loadError && (
-              <button
-                type="button"
-                onClick={() => setNonce((n) => n + 1)}
-                style={{
-                  minHeight: '36px',
-                  padding: '0 12px',
-                  borderRadius: '6px',
-                  border: '1px solid var(--border-glass)',
-                  background: 'var(--bg-surface)',
-                  color: 'var(--text-main)',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                }}
-              >
-                <RefreshCw size={15} strokeWidth={1.75} aria-hidden="true" />
-                <span>Retry</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setNonce((n) => n + 1)}
+              className="vd-btn vd-btn-secondary"
+            >
+              <RefreshCw size={15} strokeWidth={1.75} aria-hidden="true" />
+              <span>Retry</span>
+            </button>
           </div>
         )}
 
         {loadingAccounts ? (
           <div
             style={{
-              padding: '24px',
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-glass)',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+              gap: '24px',
             }}
           >
-            <progress aria-label="Loading role accounts" />
-            <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-              Loading role accounts...
-            </span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <SkeletonCard lines={2} minHeight={64} />
+              <SkeletonCard lines={2} minHeight={64} />
+              <SkeletonCard lines={2} minHeight={64} />
+            </div>
+            <SkeletonCard lines={4} minHeight={260} />
           </div>
         ) : accounts.length > 0 ? (
           <div
@@ -356,22 +428,13 @@ export const SignInPage: React.FC<SignInPageProps> = ({
               alignItems: 'start',
             }}
           >
-            {/* Left: Role Chooser List */}
+            {/* Left: Role Chooser Cards */}
             <section aria-label="Available roles" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div
-                style={{
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  letterSpacing: '0.06em',
-                  textTransform: 'uppercase',
-                  color: 'var(--text-muted)',
-                  marginBottom: '4px',
-                }}
-              >
+              <div className="vd-small-caps" style={{ marginBottom: '4px' }}>
                 1. Choose Role
               </div>
 
-              {accounts.map((account) => {
+              {accounts.map((account, idx) => {
                 const Icon = ROLE_ICON[account.role] ?? Shield;
                 const roleMeta = ROLE_DISPLAY[account.role];
                 const isSelected = selectedAccount?.username === account.username;
@@ -381,17 +444,16 @@ export const SignInPage: React.FC<SignInPageProps> = ({
                     key={account.id}
                     type="button"
                     aria-pressed={isSelected}
-                    disabled={submitting}
+                    disabled={submitting || exiting}
                     onClick={() => handleChooseRole(account.username)}
+                    className={`vd-signin-card vd-role-card${isSelected ? ' is-selected' : ''}`}
                     style={{
+                      ['--stagger-index' as string]: idx,
                       width: '100%',
                       textAlign: 'left',
-                      padding: '12px 14px',
-                      borderRadius: '6px',
-                      background: isSelected ? 'var(--bg-surface)' : 'var(--bg-card)',
-                      border: `1px solid ${isSelected ? 'var(--emerald-primary)' : 'var(--border-glass)'}`,
-                      borderLeftWidth: isSelected ? '3px' : '1px',
-                      borderLeftColor: isSelected ? 'var(--emerald-primary)' : 'var(--border-glass)',
+                      padding: '12px 14px 12px 16px',
+                      background: isSelected ? 'var(--emerald-tint)' : 'var(--signin-glass-bg)',
+                      borderColor: isSelected ? 'var(--emerald-primary)' : 'var(--border-glass)',
                       cursor: submitting ? 'wait' : 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
@@ -399,9 +461,16 @@ export const SignInPage: React.FC<SignInPageProps> = ({
                       color: 'var(--text-main)',
                     }}
                   >
+                    <span className="vd-role-bar" aria-hidden="true" />
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontWeight: 700, fontSize: '0.92rem' }}>
-                        <Icon size={16} strokeWidth={1.75} color="var(--emerald-primary)" aria-hidden="true" />
+                        <Icon
+                          size={16}
+                          strokeWidth={1.75}
+                          className="vd-role-icon"
+                          color={isSelected ? 'var(--emerald-primary)' : 'var(--text-muted)'}
+                          aria-hidden="true"
+                        />
                         <span>{account.displayName}</span>
                       </span>
                       <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>
@@ -409,11 +478,20 @@ export const SignInPage: React.FC<SignInPageProps> = ({
                       </span>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', paddingLeft: '24px' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        flexWrap: 'wrap',
+                        paddingLeft: '24px',
+                      }}
+                    >
                       <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                         {formatUserArea(account)}
                       </span>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.74rem', color: 'var(--text-dim)' }}>
+                      <span className="vd-mono" style={{ fontSize: '0.74rem', color: 'var(--text-dim)' }}>
                         {account.username}
                       </span>
                     </div>
@@ -422,33 +500,21 @@ export const SignInPage: React.FC<SignInPageProps> = ({
               })}
             </section>
 
-            {/* Right: Password Sign-In Form */}
+            {/* Right: Password Sign-In Panel */}
             <form
               onSubmit={handleSubmit}
+              className="vd-signin-card vd-signin-panel-enter"
               style={{
                 padding: '24px',
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border-glass)',
-                borderRadius: '8px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '16px',
               }}
             >
               <div>
-                <div
-                  style={{
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    letterSpacing: '0.06em',
-                    textTransform: 'uppercase',
-                    color: 'var(--text-muted)',
-                  }}
-                >
-                  2. Enter Password
-                </div>
-                {selectedAccount && (
-                  <div style={{ marginTop: '8px' }}>
+                <div className="vd-small-caps">2. Enter Password</div>
+                {displayedAccount && (
+                  <div ref={crossfadeRef} style={{ marginTop: '8px' }}>
                     <div
                       style={{
                         fontFamily: 'var(--font-serif)',
@@ -457,24 +523,31 @@ export const SignInPage: React.FC<SignInPageProps> = ({
                         color: 'var(--text-main)',
                       }}
                     >
-                      {selectedAccount.displayName}
+                      {displayedAccount.displayName}
                     </div>
                     <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      {ROLE_DISPLAY[selectedAccount.role]?.label ?? selectedAccount.role} ·{' '}
-                      {formatUserArea(selectedAccount)}
+                      {ROLE_DISPLAY[displayedAccount.role]?.label ?? displayedAccount.role} ·{' '}
+                      {formatUserArea(displayedAccount)}
                     </div>
                     <div
+                      className="vd-mono"
                       style={{
-                        fontFamily: 'var(--font-mono)',
                         fontSize: '0.78rem',
                         color: 'var(--text-dim)',
                         marginTop: '4px',
                       }}
                     >
-                      {selectedAccount.username}
+                      {displayedAccount.username}
                     </div>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '8px 0 0', lineHeight: 1.45 }}>
-                      {ROLE_DISPLAY[selectedAccount.role]?.summary ?? ''}
+                    <p
+                      style={{
+                        fontSize: '0.8rem',
+                        color: 'var(--text-muted)',
+                        margin: '8px 0 0',
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      {ROLE_DISPLAY[displayedAccount.role]?.summary ?? ''}
                     </p>
                   </div>
                 )}
@@ -484,7 +557,7 @@ export const SignInPage: React.FC<SignInPageProps> = ({
                 <label htmlFor="signin-password" style={{ fontSize: '0.82rem', fontWeight: 600 }}>
                   Password
                 </label>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <div ref={passwordWrapRef} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                   <input
                     ref={passwordInputRef}
                     id="signin-password"
@@ -492,36 +565,30 @@ export const SignInPage: React.FC<SignInPageProps> = ({
                     type={showPassword ? 'text' : 'password'}
                     required
                     autoComplete="current-password"
+                    aria-invalid={Boolean(submitError)}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (submitError) setSubmitError(null);
+                    }}
                     placeholder="Enter password"
                     style={{
                       flex: 1,
                       minHeight: '40px',
                       padding: '8px 12px',
                       fontSize: '0.9rem',
-                      background: 'var(--bg-card)',
-                      border: '1px solid var(--border-glass)',
+                      background: 'var(--bg-surface)',
+                      border: `1px solid ${submitError ? 'var(--rose-danger)' : 'var(--border-glass)'}`,
                       borderRadius: '6px',
                       color: 'var(--text-main)',
                     }}
                   />
                   <button
                     type="button"
+                    className="vd-icon-btn"
+                    style={{ width: '40px', height: '40px' }}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
                     onClick={() => setShowPassword((prev) => !prev)}
-                    style={{
-                      minWidth: '40px',
-                      height: '40px',
-                      borderRadius: '6px',
-                      border: '1px solid var(--border-glass)',
-                      background: 'var(--bg-surface)',
-                      color: 'var(--text-muted)',
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
                   >
                     {showPassword ? (
                       <EyeOff size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -530,43 +597,65 @@ export const SignInPage: React.FC<SignInPageProps> = ({
                     )}
                   </button>
                 </div>
+
+                {submitError && (
+                  <p
+                    role="alert"
+                    style={{
+                      margin: '2px 0 0',
+                      fontSize: '0.8rem',
+                      fontWeight: 600,
+                      color: 'var(--rose-danger)',
+                    }}
+                  >
+                    {submitError}
+                  </p>
+                )}
               </div>
 
               <button
                 type="submit"
-                disabled={submitting || !selectedAccount}
+                disabled={submitting || exiting || !selectedAccount}
+                className="vd-btn vd-btn-primary"
+                style={{ minHeight: '40px', fontSize: '0.9rem' }}
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 size={16} strokeWidth={1.75} className="vd-spin" aria-hidden="true" />
+                    <span>Signing in...</span>
+                  </>
+                ) : (
+                  <>
+                    <LogIn size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <span>Sign in</span>
+                  </>
+                )}
+              </button>
+
+              <div
                 style={{
-                  minHeight: '40px',
-                  padding: '0 16px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  background: 'var(--btn-primary-bg)',
-                  color: '#FFFFFF',
-                  fontSize: '0.9rem',
-                  fontWeight: 600,
-                  cursor: submitting ? 'wait' : 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
+                  padding: '8px 10px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid var(--border-glass)',
+                  background: 'var(--bg-card)',
+                  fontSize: '0.76rem',
+                  color: 'var(--text-muted)',
+                  textAlign: 'center',
                 }}
               >
-                <LogIn size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span>{submitting ? 'Signing in...' : 'Sign in'}</span>
-              </button>
+                Demo access · password <span className="vd-mono">1234</span>
+              </div>
             </form>
           </div>
         ) : (
           /* Fallback username/password form when ROLE_PICKER=0 */
           <form
             onSubmit={handleSubmit}
+            className="vd-signin-card vd-signin-panel-enter"
             style={{
               maxWidth: '420px',
               width: '100%',
               padding: '24px',
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-glass)',
-              borderRadius: '8px',
               display: 'flex',
               flexDirection: 'column',
               gap: '16px',
@@ -596,40 +685,47 @@ export const SignInPage: React.FC<SignInPageProps> = ({
               <label htmlFor="login-password" style={{ fontSize: '0.82rem', fontWeight: 600 }}>
                 Password
               </label>
-              <input
-                ref={passwordInputRef}
-                id="login-password"
-                name="password"
-                type={showPassword ? 'text' : 'password'}
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                style={{ minHeight: '40px', fontSize: '0.9rem' }}
-              />
+              <div ref={passwordWrapRef}>
+                <input
+                  ref={passwordInputRef}
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  aria-invalid={Boolean(submitError)}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (submitError) setSubmitError(null);
+                  }}
+                  style={{ width: '100%', minHeight: '40px', fontSize: '0.9rem' }}
+                />
+              </div>
+              {submitError && (
+                <p role="alert" style={{ margin: '2px 0 0', fontSize: '0.8rem', fontWeight: 600, color: 'var(--rose-danger)' }}>
+                  {submitError}
+                </p>
+              )}
             </div>
 
             <button
               type="submit"
-              disabled={submitting}
-              style={{
-                minHeight: '40px',
-                padding: '0 16px',
-                borderRadius: '6px',
-                border: 'none',
-                background: 'var(--btn-primary-bg)',
-                color: '#FFFFFF',
-                fontSize: '0.9rem',
-                fontWeight: 600,
-                cursor: submitting ? 'wait' : 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-              }}
+              disabled={submitting || exiting}
+              className="vd-btn vd-btn-primary"
+              style={{ minHeight: '40px', fontSize: '0.9rem' }}
             >
-              <LogIn size={16} strokeWidth={1.75} aria-hidden="true" />
-              <span>{submitting ? 'Signing in...' : 'Sign in'}</span>
+              {submitting ? (
+                <>
+                  <Loader2 size={16} strokeWidth={1.75} className="vd-spin" aria-hidden="true" />
+                  <span>Signing in...</span>
+                </>
+              ) : (
+                <>
+                  <LogIn size={16} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Sign in</span>
+                </>
+              )}
             </button>
           </form>
         )}

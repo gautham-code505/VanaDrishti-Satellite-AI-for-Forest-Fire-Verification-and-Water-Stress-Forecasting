@@ -3,6 +3,7 @@ import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
 import { MetricCard } from '../../components/cards/MetricCard';
+import { SkeletonTable } from '../../components/ui/Skeleton';
 import { AIReportItem, fetchReports } from '../../services/incidentService';
 
 export const ReportsPage: React.FC = () => {
@@ -77,10 +78,7 @@ export const ReportsPage: React.FC = () => {
         </h3>
 
         {loading && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 0', color: 'var(--text-muted)' }}>
-            <progress aria-label="Loading reports" />
-            <span>Loading post-incident reports...</span>
-          </div>
+          <SkeletonTable rows={4} cols={6} label="Loading reports" />
         )}
 
         {!loading && error && (

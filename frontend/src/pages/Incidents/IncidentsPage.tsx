@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
+import { SkeletonCard } from '../../components/ui/Skeleton';
 import { fetchIncidents, resolveIncident, triggerEvaluateIncident } from '../../services/incidentService';
 import { EmergencyIncident } from '../../types/incident';
 import { formatLat, formatLng } from '../../utils/mlFormatting';
@@ -177,9 +178,12 @@ export const IncidentsPage: React.FC<IncidentsPageProps> = ({
       />
 
       {loading && (
-        <div className="glass-panel" style={{ padding: '24px', display: 'flex', alignItems: 'center', gap: '12px', color: 'var(--text-muted)' }}>
-          <progress aria-label="Loading incidents" />
-          <span>Loading incidents...</span>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <SkeletonCard lines={3} minHeight={116} />
+            <SkeletonCard lines={3} minHeight={116} />
+          </div>
+          <SkeletonCard lines={6} minHeight={260} />
         </div>
       )}
 

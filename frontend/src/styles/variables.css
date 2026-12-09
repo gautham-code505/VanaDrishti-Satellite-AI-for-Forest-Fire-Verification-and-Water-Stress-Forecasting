@@ -10,6 +10,9 @@
   --bg-subtle: #EAE2D3;
   --border-glass: #D6CCB9;
   --border-strong: #B9AC95;
+  --signin-glass-bg: rgba(252, 251, 248, 0.92);
+  --skeleton-base: #EAE2D3;
+  --skeleton-highlight: #F5EFE4;
 
   /* Brand & Semantic Accents (WCAG AA compliant on light surfaces) */
   --emerald-primary: #1F4D3A;
@@ -70,6 +73,9 @@ html[data-theme='dark'] {
   --bg-subtle: #202924;
   --border-glass: #2D3831;
   --border-strong: #415147;
+  --signin-glass-bg: rgba(24, 31, 27, 0.92);
+  --skeleton-base: #1E2722;
+  --skeleton-highlight: #29352E;
 
   /* Accents adjusted for >= 4.5:1 AA contrast on dark surfaces */
   --emerald-primary: #63C79A;

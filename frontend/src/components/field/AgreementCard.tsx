@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { StatusDot } from '../ui/StatusDot';
+import { SkeletonTable } from '../ui/Skeleton';
 import { AgreementSummary } from '../../types/auth';
 import { fetchFieldAgreement } from '../../services/fieldService';
 
@@ -61,10 +62,7 @@ export const AgreementCard: React.FC<AgreementCardProps> = ({
       </div>
 
       {loading && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--text-muted)' }}>
-          <progress aria-label="Loading field agreement" />
-          <span style={{ fontSize: '0.84rem' }}>Loading agreement matrix...</span>
-        </div>
+        <SkeletonTable rows={3} cols={3} label="Loading field agreement" />
       )}
 
       {!loading && error && (

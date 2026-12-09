@@ -148,27 +148,33 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
       >
         <MetricCard
           title="Verified Fires This Season"
-          value={mlData.alertsLoading ? '…' : verifiedSeasonCount}
+          value={verifiedSeasonCount}
+          loading={mlData.alertsLoading}
           subtitle={`Season ${mlData.alertYear === 'all' ? '2019–2025' : mlData.alertYear}`}
           trend="Conformal verified"
           trendType="negative"
           accentColor="var(--fire-dot)"
+          staggerIndex={0}
         />
         <MetricCard
           title="Likely-False Filtered Out"
-          value={mlData.alertsLoading ? '…' : likelyFalseCount}
+          value={likelyFalseCount}
+          loading={mlData.alertsLoading}
           subtitle="Agricultural / non-forest"
           trend="Saved patrol hours"
           trendType="positive"
           accentColor="var(--neutral-grey)"
+          staggerIndex={1}
         />
         <MetricCard
           title="Water Cells (≤ 14 Days)"
-          value={mlData.waterLoading ? '…' : urgentWaterCellsCount}
+          value={urgentWaterCellsCount}
+          loading={mlData.waterLoading}
           subtitle={mlData.waterWeek ? `Forecast ${mlData.waterWeek}` : '1 km grid cells'}
           trend="Tanker priority"
           trendType="negative"
           accentColor="var(--water-dot)"
+          staggerIndex={2}
         />
         <MetricCard
           title="Units Deployed"
@@ -177,6 +183,7 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
           trend="Reserve readiness"
           trendType="positive"
           accentColor="var(--emerald-primary)"
+          staggerIndex={3}
         />
       </div>
 
@@ -250,12 +257,68 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
       >
         {/* Active Incidents Card */}
         <section className="vd-surface" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
             <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>
               Active Incidents ({activeIncidents.length})
             </h3>
-            {isViewer && <StatusDot label="Read-only" tone="neutral" />}
+            {isViewer ? (
+              <StatusDot label="Read-only" tone="neutral" />
+            ) : (
+              role === 'FIELD_DIRECTOR' && (
+                <StatusDot label="Aerial dispatch authority" tone="forest" />
+              )
+            )}
           </div>
+
+          {/* Horizontal timeline of today's audit actions (Field Director) */}
+          {!isViewer && auditEntries.length > 0 && (
+            <div
+              aria-label="Today's audit timeline"
+              style={{
+                padding: '10px 12px',
+                borderRadius: 'var(--radius-sm)',
+                background: 'var(--bg-card)',
+                border: '1px solid var(--border-glass)',
+                overflowX: 'auto',
+              }}
+            >
+              <div className="vd-small-caps" style={{ fontSize: '0.68rem', marginBottom: '8px' }}>
+                Today&apos;s Audit Timeline
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 'max-content' }}>
+                {auditEntries.slice(0, 6).map((entry, idx) => (
+                  <div
+                    key={entry.id}
+                    className="vd-timeline-step"
+                    style={{
+                      ['--stagger-index' as string]: idx,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        padding: '4px 8px',
+                        borderRadius: '4px',
+                        border: '1px solid var(--border-glass)',
+                        background: 'var(--bg-surface)',
+                        fontSize: '0.72rem',
+                      }}
+                    >
+                      <span style={{ fontWeight: 600 }}>{entry.action}</span>{' '}
+                      <span className="vd-mono" style={{ color: 'var(--text-dim)' }}>
+                        {entry.at.slice(11, 16)}
+                      </span>
+                    </div>
+                    {idx < Math.min(5, auditEntries.length - 1) && (
+                      <span aria-hidden="true" style={{ width: '14px', height: '1px', background: 'var(--border-strong)' }} />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {activeIncidents.length === 0 ? (
             <p style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
@@ -290,15 +353,34 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
                       {inc.location.sector} · Risk {inc.aiRisk.riskScorePercent}%
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    disabled={isViewer}
-                    title={isViewer ? 'View only' : 'Dispatch a unit'}
-                    onClick={() => !isViewer && onOpenDispatch(inc)}
-                    className="vd-btn vd-btn-primary"
-                  >
-                    Dispatch
-                  </button>
+                  {isViewer ? (
+                    <span className="vd-tooltip-wrap">
+                      <button
+                        type="button"
+                        disabled
+                        title="View only"
+                        aria-label="Dispatch (View only)"
+                        className="vd-btn vd-btn-secondary"
+                      >
+                        Dispatch
+                      </button>
+                      <span className="vd-tooltip" aria-hidden="true">
+                        View only
+                      </span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onOpenDispatch(inc)}
+                      title="Director authority includes aerial tanker dispatch"
+                      className="vd-btn vd-btn-primary"
+                      style={{
+                        border: '1.5px solid var(--emerald-primary)',
+                      }}
+                    >
+                      Dispatch
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

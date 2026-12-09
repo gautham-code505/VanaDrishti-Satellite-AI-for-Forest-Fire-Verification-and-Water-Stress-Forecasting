@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { AlertYearFilter } from '../../hooks/useMlData';
+import { usePrefersReducedMotion } from '../../hooks/useMotion';
 import { EmergencyIncident } from '../../types/incident';
 import {
   AlertLabel,
@@ -76,6 +77,7 @@ const MapFocusController: React.FC<MapFocusControllerProps> = ({
   highlightedFeature,
 }) => {
   const map = useMap();
+  const reducedMotion = usePrefersReducedMotion();
 
   useEffect(() => {
     if (highlightedFeature) {
@@ -84,17 +86,18 @@ const MapFocusController: React.FC<MapFocusControllerProps> = ({
         const bounds = L.latLngBounds(
           ring.map(([lng, lat]) => [lat, lng] as [number, number])
         );
-        map.fitBounds(bounds.pad(1.5), { maxZoom: 13, animate: true });
+        map.fitBounds(bounds.pad(1.5), { maxZoom: 13, animate: !reducedMotion });
       }
       return;
     }
 
     if (selectedAlert) {
       map.flyTo([selectedAlert.lat, selectedAlert.lng], Math.max(map.getZoom(), 11), {
-        duration: 0.6,
+        animate: !reducedMotion,
+        duration: reducedMotion ? 0 : 0.6,
       });
     }
-  }, [highlightedFeature, selectedAlert, map]);
+  }, [highlightedFeature, selectedAlert, map, reducedMotion]);
 
   return null;
 };
@@ -160,7 +163,7 @@ const AlertClusterLayer: React.FC<AlertClusterLayerProps> = ({
       const marker = L.marker([alert.lat, alert.lng], {
         icon: L.divIcon({
           className: 'vd-alert-dot-wrap',
-          html: `<span class="vd-alert-dot${isSelected ? ' is-selected' : ''}" style="background:${meta.color};"></span>`,
+          html: `${alert.label === 'verified' ? '<span class="vd-alert-pulse"></span>' : ''}<span class="vd-alert-dot${isSelected ? ' is-selected' : ''}" style="background:${meta.color};"></span>`,
           iconSize: [size, size],
           iconAnchor: [size / 2, size / 2],
         }),
@@ -344,10 +347,14 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     return () => obs.disconnect();
   }, [propTheme]);
   const mapTheme = propTheme ?? observedTheme;
-  const tileUrl =
+  const tileBaseUrl =
     mapTheme === 'dark'
-      ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-      : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+      ? 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
+      : 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+  const tileLabelsUrl =
+    mapTheme === 'dark'
+      ? 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'
+      : 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}';
 
   const [showAlerts, setShowAlerts] = useState<boolean>(true);
   const [internalShowWater, setInternalShowWater] = useState<boolean>(true);
@@ -660,9 +667,15 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           scrollWheelZoom
         >
           <TileLayer
-            key={mapTheme}
-            attribution="&copy; OpenStreetMap contributors &copy; CARTO"
-            url={tileUrl}
+            key={`base-${mapTheme}`}
+            maxZoom={16}
+            attribution="Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors"
+            url={tileBaseUrl}
+          />
+          <TileLayer
+            key={`ref-${mapTheme}`}
+            maxZoom={16}
+            url={tileLabelsUrl}
           />
 
           <MapFocusController
