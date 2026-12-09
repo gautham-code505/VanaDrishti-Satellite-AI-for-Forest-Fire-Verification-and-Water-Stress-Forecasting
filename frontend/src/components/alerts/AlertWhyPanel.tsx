@@ -43,8 +43,9 @@ export const AlertWhyPanel: React.FC<AlertWhyPanelProps> = ({ alert, onClose }) 
 
   return (
     <aside
+      key={alert.id}
       aria-label={`Why panel for alert ${alert.id}`}
-      className="vd-surface"
+      className="vd-surface vd-why-panel-enter"
       style={{
         padding: '20px',
         display: 'flex',

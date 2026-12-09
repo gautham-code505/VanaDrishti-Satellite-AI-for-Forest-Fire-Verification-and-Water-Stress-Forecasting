@@ -83,7 +83,7 @@ export const Header: React.FC<HeaderProps> = ({
   const freshnessText = freshnessParts.join(' · ') || 'Loading telemetry…';
 
   return (
-    <header className="vd-header">
+    <header className="vd-header vd-app-header-enter">
       {/* Left: Brand Wordmark + Breadcrumb */}
       <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', minWidth: 0 }}>
         <h1

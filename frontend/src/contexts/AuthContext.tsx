@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { Role, User } from '../types/auth';
+import { Role, TokenResponse, User } from '../types/auth';
 import {
   getStoredToken,
   registerAuthHandlers,
@@ -63,6 +63,7 @@ interface AuthContextValue {
   preselectedUsername: string | null;
   shouldFocusPassword: boolean;
   signInWithPassword: (username: string, password: string) => Promise<User>;
+  completeSession: (res: TokenResponse) => User;
   switchRole: () => void;
   signOut: (bannerMessage?: string) => void;
   clearBanner: () => void;
@@ -131,8 +132,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [accessToken]);
 
-  const signInWithPassword = useCallback(async (username: string, password: string): Promise<User> => {
-    const res = await loginWithPassword(username, password);
+  const completeSession = useCallback((res: TokenResponse): User => {
     setStoredToken(res.accessToken);
     writeStoredUser(res.user);
     writeLastUsername(res.user.username);
@@ -144,6 +144,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setForbiddenToast(null);
     return res.user;
   }, []);
+
+  const signInWithPassword = useCallback(
+    async (username: string, password: string): Promise<User> => {
+      const res = await loginWithPassword(username, password);
+      return completeSession(res);
+    },
+    [completeSession]
+  );
 
   const clearBanner = useCallback(() => setAuthBanner(null), []);
   const clearFocusPassword = useCallback(() => setShouldFocusPassword(false), []);
@@ -160,6 +168,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         preselectedUsername,
         shouldFocusPassword,
         signInWithPassword,
+        completeSession,
         switchRole,
         signOut,
         clearBanner,

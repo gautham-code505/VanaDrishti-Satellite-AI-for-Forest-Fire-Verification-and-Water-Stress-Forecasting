@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { RefreshCw, AlertTriangle } from 'lucide-react';
 import { StatusDot } from '../ui/StatusDot';
+import { SkeletonCard } from '../ui/Skeleton';
 import { AlertYearFilter, AlertLabelFilter } from '../../hooks/useMlData';
 import { VerifiedAlert } from '../../types/ml';
 import { ALERT_LABEL_META, toPercent } from '../../utils/mlFormatting';
@@ -122,9 +123,10 @@ export const VerifiedAlertsList: React.FC<VerifiedAlertsListProps> = ({
       </div>
 
       {loading && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '16px 0', color: 'var(--text-muted)' }}>
-          <progress aria-label="Loading verified fire alerts" />
-          <span style={{ fontSize: '0.85rem' }}>Loading verified fire alerts...</span>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '8px 0' }}>
+          <SkeletonCard lines={2} minHeight={64} />
+          <SkeletonCard lines={2} minHeight={64} />
+          <SkeletonCard lines={2} minHeight={64} />
         </div>
       )}
 

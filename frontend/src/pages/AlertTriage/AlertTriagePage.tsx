@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -9,8 +9,10 @@ import {
 } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
+import { SkeletonCard } from '../../components/ui/Skeleton';
 import { useAuth } from '../../contexts/AuthContext';
 import { MlDataState } from '../../hooks/useMlData';
+import { usePrefersReducedMotion } from '../../hooks/useMotion';
 import { createIncident, fetchIncidents } from '../../services/incidentService';
 import { EmergencyIncident } from '../../types/incident';
 import { VerifiedAlert } from '../../types/ml';
@@ -30,6 +32,12 @@ const LABEL_RANK: Record<VerifiedAlert['label'], number> = {
   likely_false: 2,
 };
 
+function boardColFor(status: EmergencyIncident['status']): 'ACTIVE' | 'DISPATCHED' | 'CONTAINED' {
+  if (status === 'ACTIVE') return 'ACTIVE';
+  if (status === 'DISPATCHED') return 'DISPATCHED';
+  return 'CONTAINED';
+}
+
 export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
   mlData,
   incidentsVersion,
@@ -38,15 +46,44 @@ export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
   onAskFieldStaff,
 }) => {
   const { user } = useAuth();
+  const reducedMotion = usePrefersReducedMotion();
+
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => new Set());
   const [creatingId, setCreatingId] = useState<string | null>(null);
   const [createdNotice, setCreatedNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [incidents, setIncidents] = useState<EmergencyIncident[]>([]);
+  const [highlightedIncidents, setHighlightedIncidents] = useState<Set<string>>(() => new Set());
+
+  const cardRefs = useRef<Record<string, HTMLElement | null>>({});
+  const prevBoardColRef = useRef<Record<string, 'ACTIVE' | 'DISPATCHED' | 'CONTAINED'>>({});
+  const boardInitializedRef = useRef(false);
 
   useEffect(() => {
     fetchIncidents()
-      .then(setIncidents)
+      .then((nextList) => {
+        if (boardInitializedRef.current) {
+          const movedOrNew = new Set<string>();
+          for (const inc of nextList) {
+            const prevCol = prevBoardColRef.current[inc.id];
+            const nextCol = boardColFor(inc.status);
+            if (!prevCol || prevCol !== nextCol) {
+              movedOrNew.add(inc.id);
+            }
+          }
+          if (movedOrNew.size > 0) {
+            setHighlightedIncidents(movedOrNew);
+            window.setTimeout(() => setHighlightedIncidents(new Set()), 1100);
+          }
+        }
+        const nextMap: Record<string, 'ACTIVE' | 'DISPATCHED' | 'CONTAINED'> = {};
+        for (const inc of nextList) {
+          nextMap[inc.id] = boardColFor(inc.status);
+        }
+        prevBoardColRef.current = nextMap;
+        boardInitializedRef.current = true;
+        setIncidents(nextList);
+      })
       .catch(() => undefined);
   }, [incidentsVersion]);
 
@@ -60,6 +97,41 @@ export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
       })
       .slice(0, 30);
   }, [mlData.seasonAlerts, dismissedIds]);
+
+  const animateAlertOut = (alertId: string, onDone: () => void) => {
+    const el = cardRefs.current[alertId];
+    if (!el || reducedMotion || typeof el.animate !== 'function') {
+      onDone();
+      return;
+    }
+    const startHeight = el.getBoundingClientRect().height;
+    el.style.overflow = 'hidden';
+    const anim = el.animate(
+      [
+        { transform: 'translateX(0)', opacity: 1, height: `${startHeight}px` },
+        {
+          transform: 'translateX(-24px)',
+          opacity: 0,
+          height: '0px',
+          paddingTop: '0px',
+          paddingBottom: '0px',
+          marginBottom: '0px',
+        },
+      ],
+      { duration: 250, easing: 'ease-out', fill: 'forwards' }
+    );
+    anim.onfinish = onDone;
+  };
+
+  const handleDismiss = (alertId: string) => {
+    animateAlertOut(alertId, () => {
+      setDismissedIds((prev) => {
+        const next = new Set(prev);
+        next.add(alertId);
+        return next;
+      });
+    });
+  };
 
   const handleCreateIncident = async (alert: VerifiedAlert) => {
     setCreatingId(alert.id);
@@ -88,7 +160,14 @@ export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
         affectedAreaHectares: 15,
       });
       setCreatedNotice(`Created incident ${created.codeName} (${created.id})`);
-      onIncidentCreated();
+      animateAlertOut(alert.id, () => {
+        setDismissedIds((prev) => {
+          const next = new Set(prev);
+          next.add(alert.id);
+          return next;
+        });
+        onIncidentCreated();
+      });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to create incident.');
     } finally {
@@ -135,9 +214,10 @@ export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
           </h3>
 
           {mlData.alertsLoading ? (
-            <div className="vd-surface" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <progress aria-label="Loading alerts" />
-              <span style={{ color: 'var(--text-muted)' }}>Loading alerts...</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <SkeletonCard lines={4} minHeight={132} />
+              <SkeletonCard lines={4} minHeight={132} />
+              <SkeletonCard lines={4} minHeight={132} />
             </div>
           ) : sortedAlerts.length === 0 ? (
             <div className="vd-surface" style={{ padding: '20px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
@@ -155,6 +235,9 @@ export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
               return (
                 <article
                   key={alert.id}
+                  ref={(el) => {
+                    cardRefs.current[alert.id] = el;
+                  }}
                   className="vd-surface"
                   style={{
                     padding: '16px',
@@ -214,13 +297,7 @@ export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
 
                     <button
                       type="button"
-                      onClick={() =>
-                        setDismissedIds((prev) => {
-                          const next = new Set(prev);
-                          next.add(alert.id);
-                          return next;
-                        })
-                      }
+                      onClick={() => handleDismiss(alert.id)}
                       className="vd-btn vd-btn-secondary"
                     >
                       <X size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -268,37 +345,41 @@ export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
                 {col.items.length === 0 ? (
                   <span style={{ fontSize: '0.76rem', color: 'var(--text-dim)' }}>No incidents</span>
                 ) : (
-                  col.items.map((inc) => (
-                    <div
-                      key={inc.id}
-                      style={{
-                        background: 'var(--bg-surface)',
-                        border: '1px solid var(--border-glass)',
-                        borderRadius: 'var(--radius-sm)',
-                        padding: '10px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '6px',
-                        fontSize: '0.78rem',
-                      }}
-                    >
-                      <strong className="vd-mono" style={{ color: 'var(--text-main)' }}>{inc.codeName}</strong>
-                      <span style={{ color: 'var(--text-muted)', fontSize: '0.74rem' }}>
-                        {inc.location.sector}
-                      </span>
-                      {col.canDispatch && (
-                        <button
-                          type="button"
-                          onClick={() => onOpenDispatch(inc)}
-                          className="vd-btn vd-btn-primary"
-                          style={{ minHeight: '32px', fontSize: '0.76rem' }}
-                        >
-                          <Truck size={15} strokeWidth={1.75} aria-hidden="true" />
-                          <span>Dispatch</span>
-                        </button>
-                      )}
-                    </div>
-                  ))
+                  col.items.map((inc) => {
+                    const isHighlighted = highlightedIncidents.has(inc.id);
+                    return (
+                      <div
+                        key={inc.id}
+                        className={isHighlighted ? 'vd-row-new vd-why-panel-enter' : undefined}
+                        style={{
+                          background: 'var(--bg-surface)',
+                          border: `1px solid ${isHighlighted ? 'var(--emerald-primary)' : 'var(--border-glass)'}`,
+                          borderRadius: 'var(--radius-sm)',
+                          padding: '10px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '6px',
+                          fontSize: '0.78rem',
+                        }}
+                      >
+                        <strong className="vd-mono" style={{ color: 'var(--text-main)' }}>{inc.codeName}</strong>
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.74rem' }}>
+                          {inc.location.sector}
+                        </span>
+                        {col.canDispatch && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenDispatch(inc)}
+                            className="vd-btn vd-btn-primary"
+                            style={{ minHeight: '32px', fontSize: '0.76rem' }}
+                          >
+                            <Truck size={15} strokeWidth={1.75} aria-hidden="true" />
+                            <span>Dispatch</span>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })
                 )}
               </div>
             ))}

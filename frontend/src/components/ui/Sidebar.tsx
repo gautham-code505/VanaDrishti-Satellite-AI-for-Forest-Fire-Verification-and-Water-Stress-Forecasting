@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   ClipboardCheck,
@@ -92,12 +92,59 @@ export const Sidebar: React.FC<SidebarProps> = ({
     return { section, items };
   }).filter((g) => g.items.length > 0);
 
+  const buttonRefs = useRef<Partial<Record<TabType, HTMLButtonElement | null>>>({});
+  const [indicator, setIndicator] = useState<{ top: number; height: number; visible: boolean }>({
+    top: 0,
+    height: 36,
+    visible: false,
+  });
+
+  const measureBar = useCallback(() => {
+    const btn = buttonRefs.current[activeTab];
+    if (!btn) {
+      setIndicator((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    const nav = btn.closest('nav');
+    if (!nav) return;
+    const navRect = nav.getBoundingClientRect();
+    const btnRect = btn.getBoundingClientRect();
+    setIndicator({
+      top: btnRect.top - navRect.top,
+      height: btnRect.height,
+      visible: true,
+    });
+  }, [activeTab]);
+
+  useLayoutEffect(() => {
+    measureBar();
+    const id = requestAnimationFrame(measureBar);
+    window.addEventListener('resize', measureBar);
+    return () => {
+      cancelAnimationFrame(id);
+      window.removeEventListener('resize', measureBar);
+    };
+  }, [measureBar, collapsed, role, visibleTabs.length]);
+
   return (
     <aside
-      className={collapsed ? 'vd-sidebar is-collapsed' : 'vd-sidebar'}
+      className={`vd-sidebar vd-app-sidebar-enter${collapsed ? ' is-collapsed' : ''}`}
       aria-label="Operations navigation"
     >
-      <nav aria-label="Primary" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <nav
+        aria-label="Primary"
+        style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '4px' }}
+      >
+        <span
+          aria-hidden="true"
+          className="vd-sidebar-active-bar"
+          style={{
+            transform: `translateY(${indicator.top}px)`,
+            height: `${indicator.height}px`,
+            opacity: indicator.visible ? 1 : 0,
+          }}
+        />
+
         {groupedSections.map((group, groupIdx) => (
           <div key={group.section} style={{ marginTop: groupIdx > 0 ? '8px' : 0 }}>
             {!collapsed ? (
@@ -121,6 +168,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               return (
                 <button
                   key={item.id}
+                  ref={(el) => {
+                    buttonRefs.current[item.id] = el;
+                  }}
                   type="button"
                   aria-current={isActive ? 'page' : undefined}
                   aria-label={collapsed ? item.label : undefined}

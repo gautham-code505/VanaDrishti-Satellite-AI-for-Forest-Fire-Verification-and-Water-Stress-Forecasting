@@ -2,6 +2,7 @@ import React, { FormEvent, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
+import { SkeletonTable } from '../../components/ui/Skeleton';
 import { useAuth } from '../../contexts/AuthContext';
 import { MlDataState } from '../../hooks/useMlData';
 import { createFieldReport, listFieldReports } from '../../services/fieldService';
@@ -36,6 +37,7 @@ export const FieldReportsPage: React.FC<FieldReportsPageProps> = ({
   const [note, setNote] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [recentReportId, setRecentReportId] = useState<string | null>(null);
 
   useEffect(() => {
     if (filterAlertId) {
@@ -91,11 +93,13 @@ export const FieldReportsPage: React.FC<FieldReportsPageProps> = ({
     setSubmitting(true);
     setSubmitError(null);
     try {
-      await createFieldReport(
+      const created = await createFieldReport(
         reportKind === 'FIRE'
           ? { kind: 'FIRE', alertId: targetId, verdict, note }
           : { kind: 'WATER', cellId: targetId, verdict, note }
       );
+      setRecentReportId(created.id);
+      window.setTimeout(() => setRecentReportId(null), 1100);
       setNote('');
       setRefreshNonce((n) => n + 1);
     } catch (err) {
@@ -251,10 +255,7 @@ export const FieldReportsPage: React.FC<FieldReportsPageProps> = ({
           {/* Field Reports Table */}
       <section className="vd-surface" style={{ padding: '16px' }}>
         {loading ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px' }}>
-            <progress aria-label="Loading field reports" />
-            <span style={{ color: 'var(--text-muted)' }}>Loading field reports...</span>
-          </div>
+          <SkeletonTable rows={5} cols={7} label="Loading field reports" />
         ) : error ? (
           <div role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '12px' }}>
             <span>{error}</span>
@@ -290,7 +291,7 @@ export const FieldReportsPage: React.FC<FieldReportsPageProps> = ({
               </thead>
               <tbody>
                 {displayedReports.map((r) => (
-                  <tr key={r.id}>
+                  <tr key={r.id} className={recentReportId === r.id ? 'vd-row-new' : undefined}>
                     <td data-label="Time" className="vd-mono" style={{ fontSize: '0.78rem', whiteSpace: 'nowrap' }}>
                       {r.createdAt.slice(0, 19).replace('T', ' ')}
                     </td>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
+import { SkeletonTable } from '../../components/ui/Skeleton';
 import { fetchAuditLog } from '../../services/usersService';
 import { AuditEntry } from '../../types/auth';
 
@@ -50,10 +51,7 @@ export const AuditLogPage: React.FC = () => {
 
       <section className="vd-surface" style={{ padding: '16px' }}>
         {loading ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '12px' }}>
-            <progress aria-label="Loading audit log" />
-            <span style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>Loading audit log...</span>
-          </div>
+          <SkeletonTable rows={6} cols={6} label="Loading audit log" />
         ) : error ? (
           <div role="alert" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', padding: '12px' }}>
             <span style={{ color: 'var(--rose-danger)', fontWeight: 600 }}>{error}</span>

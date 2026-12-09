@@ -46,6 +46,13 @@ const AppShell: React.FC = () => {
     clearForbiddenToast,
   } = useAuth();
 
+  // Auto-dismiss toasts after 5 seconds cleanly
+  useEffect(() => {
+    if (!forbiddenToast) return;
+    const t = window.setTimeout(() => clearForbiddenToast(), 5000);
+    return () => window.clearTimeout(t);
+  }, [forbiddenToast, clearForbiddenToast]);
+
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
     readSidebarCollapsed()
@@ -59,6 +66,12 @@ const AppShell: React.FC = () => {
   const [headerSelectedAlert, setHeaderSelectedAlert] = useState<VerifiedAlert | null>(null);
   const [fieldReportAlertFilter, setFieldReportAlertFilter] = useState<string | null>(null);
   const [dispatchErrorToast, setDispatchErrorToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!dispatchErrorToast) return;
+    const t = window.setTimeout(() => setDispatchErrorToast(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [dispatchErrorToast]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -230,6 +243,7 @@ const AppShell: React.FC = () => {
         />
 
         <main className="vd-main">
+          <div key={safeActiveTab} className="vd-page-enter">
           {safeActiveTab === 'reserve-today' && (
             <ReserveTodayPage
               mlData={mlData}
@@ -309,6 +323,7 @@ const AppShell: React.FC = () => {
           {safeActiveTab === 'audit-log' && <AuditLogPage />}
 
           {safeActiveTab === 'settings' && <SettingsPage />}
+          </div>
         </main>
       </div>
 
@@ -326,95 +341,122 @@ const AppShell: React.FC = () => {
         />
       )}
 
-      {/* Toast Stack: 403 Permission Toast + Dispatch Error Toast (e.g. 409) */}
+      {/* Toast Stack (top-right): 403 Permission Toast + Dispatch Error Toast (e.g. 409) */}
       {(forbiddenToast || dispatchErrorToast) && (
         <div
           style={{
             position: 'fixed',
-            bottom: '72px',
+            top: 'calc(var(--header-height) + 12px)',
             right: '20px',
-            zIndex: 250,
+            zIndex: 1250,
             display: 'flex',
             flexDirection: 'column',
             gap: '8px',
-            maxWidth: '420px',
+            maxWidth: '400px',
+            width: 'calc(100vw - 32px)',
           }}
         >
           {forbiddenToast && (
             <div
+              key={`forbidden-${forbiddenToast}`}
               role="alert"
+              className="vd-toast-enter"
               style={{
-                padding: '12px 14px',
+                overflow: 'hidden',
                 borderRadius: 'var(--radius-sm)',
                 background: 'var(--bg-surface)',
                 border: '1px solid var(--amber-warning)',
                 borderLeftWidth: '3px',
                 color: 'var(--text-main)',
-                display: 'flex',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                gap: '10px',
-                fontSize: '0.84rem',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                <ShieldAlert
-                  size={16}
-                  strokeWidth={1.75}
-                  color="var(--amber-warning)"
-                  aria-hidden="true"
-                  style={{ flexShrink: 0, marginTop: '2px' }}
-                />
-                <span>{forbiddenToast}</span>
-              </div>
-              <button
-                type="button"
-                aria-label="Dismiss permission alert"
-                onClick={clearForbiddenToast}
-                className="vd-icon-btn"
-                style={{ width: '28px', height: '28px' }}
+              <div
+                style={{
+                  padding: '12px 14px',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  fontSize: '0.84rem',
+                }}
               >
-                <X size={14} strokeWidth={1.75} aria-hidden="true" />
-              </button>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                  <ShieldAlert
+                    size={16}
+                    strokeWidth={1.75}
+                    color="var(--amber-warning)"
+                    aria-hidden="true"
+                    style={{ flexShrink: 0, marginTop: '2px' }}
+                  />
+                  <span>{forbiddenToast}</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Dismiss permission alert"
+                  onClick={clearForbiddenToast}
+                  className="vd-icon-btn"
+                  style={{ width: '28px', height: '28px' }}
+                >
+                  <X size={14} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
+              <div
+                aria-hidden="true"
+                className="vd-toast-progress"
+                style={{ background: 'var(--amber-warning)' }}
+              />
             </div>
           )}
 
           {dispatchErrorToast && (
             <div
+              key={`dispatch-${dispatchErrorToast}`}
               role="alert"
+              className="vd-toast-enter"
               style={{
-                padding: '12px 14px',
+                overflow: 'hidden',
                 borderRadius: 'var(--radius-sm)',
                 background: 'var(--bg-surface)',
                 border: '1px solid var(--rose-danger)',
                 borderLeftWidth: '3px',
                 color: 'var(--text-main)',
-                display: 'flex',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                gap: '10px',
-                fontSize: '0.84rem',
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                <AlertTriangle
-                  size={16}
-                  strokeWidth={1.75}
-                  color="var(--rose-danger)"
-                  aria-hidden="true"
-                  style={{ flexShrink: 0, marginTop: '2px' }}
-                />
-                <span>{dispatchErrorToast}</span>
-              </div>
-              <button
-                type="button"
-                aria-label="Dismiss error toast"
-                onClick={() => setDispatchErrorToast(null)}
-                className="vd-icon-btn"
-                style={{ width: '28px', height: '28px' }}
+              <div
+                style={{
+                  padding: '12px 14px',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  fontSize: '0.84rem',
+                }}
               >
-                <X size={14} strokeWidth={1.75} aria-hidden="true" />
-              </button>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                  <AlertTriangle
+                    size={16}
+                    strokeWidth={1.75}
+                    color="var(--rose-danger)"
+                    aria-hidden="true"
+                    style={{ flexShrink: 0, marginTop: '2px' }}
+                  />
+                  <span>{dispatchErrorToast}</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Dismiss error toast"
+                  onClick={() => setDispatchErrorToast(null)}
+                  className="vd-icon-btn"
+                  style={{ width: '28px', height: '28px' }}
+                >
+                  <X size={14} strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
+              <div
+                aria-hidden="true"
+                className="vd-toast-progress"
+                style={{ background: 'var(--rose-danger)' }}
+              />
             </div>
           )}
         </div>

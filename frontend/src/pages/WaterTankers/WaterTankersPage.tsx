@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
+import { SkeletonCard, SkeletonTable } from '../../components/ui/Skeleton';
 import { useAuth } from '../../contexts/AuthContext';
 import { ReserveName, TankerPriorityItem } from '../../types/ml';
 import {
@@ -112,12 +113,16 @@ export const WaterTankersPage: React.FC<WaterTankersPageProps> = ({
       />
 
       {loading && (
-        <div
-          className="vd-surface"
-          style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '12px', color: 'var(--text-muted)' }}
-        >
-          <progress aria-label="Loading weekly water tanker priority list" />
-          <span>Loading weekly water tanker priority list...</span>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
+            <SkeletonCard lines={3} />
+            <SkeletonCard lines={3} />
+            <SkeletonCard lines={3} />
+            <SkeletonCard lines={3} />
+          </div>
+          <div className="vd-surface" style={{ padding: '16px' }}>
+            <SkeletonTable rows={6} cols={6} label="Loading weekly water tanker priority list" />
+          </div>
         </div>
       )}
 
