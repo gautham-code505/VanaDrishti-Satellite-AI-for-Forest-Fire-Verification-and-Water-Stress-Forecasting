@@ -16,7 +16,7 @@ from backend.app.core import auth
 from backend.app.core.database import get_db
 from backend.app.models import models
 from backend.app.schemas import schemas
-from backend.app.services import ml_data
+from backend.app.services import events as events_service, ml_data
 
 router = APIRouter(prefix="/api/field-reports", tags=["field"])
 
@@ -86,9 +86,25 @@ def create_report(payload: schemas.FieldReportCreateSchema,
     db.add(report)
     target = payload.alertId or payload.incidentId or payload.cellId
     auth.audit(db, user, "FIELD_REPORT", payload.kind.lower(), target, reserve, payload.verdict)
+    # The same check is a verdict on the event it is about (ml/CONTRACT.md, "Field reports become event verdicts").
+    event = events_service.event_for_field_report(db, payload.alertId, payload.cellId)
+    if event is not None and payload.verdict in events_service.VERDICT_STATE[event.family]:
+        events_service.apply_verdict(db, user, event, payload.verdict, payload.note, client_id=f"field-report:{report.id}")
     db.commit()
     db.refresh(report)
-    return report
+    return _with_event(db, [report])[0]
+
+
+def _with_event(db: Session, reports: list[models.FieldReport]) -> list[dict]:
+    """Reports plus the event each one became a verdict on (null when none)."""
+    ids = [f"field-report:{r.id}" for r in reports]
+    links = {v.clientId: v.eventId for v in db.query(models.Verdict).filter(models.Verdict.clientId.in_(ids)).all()} if ids else {}
+    out = []
+    for r in reports:
+        data = schemas.FieldReportSchema.model_validate(r).model_dump()
+        data["eventId"] = links.get(f"field-report:{r.id}")
+        out.append(data)
+    return out
 
 
 def _scoped(db: Session, user: models.User, kind: Optional[str], reserve: Optional[str]):
@@ -104,7 +120,7 @@ def _scoped(db: Session, user: models.User, kind: Optional[str], reserve: Option
 @router.get("", response_model=list[schemas.FieldReportSchema])
 def list_reports(kind: Optional[Literal["FIRE", "WATER"]] = None, reserve: Optional[str] = None,
                  user: models.User = Depends(auth.get_current_user), db: Session = Depends(get_db)):
-    return _scoped(db, user, kind, reserve).order_by(models.FieldReport.createdAt.desc()).all()
+    return _with_event(db, _scoped(db, user, kind, reserve).order_by(models.FieldReport.createdAt.desc()).all())
 
 
 @router.get("/agreement")
