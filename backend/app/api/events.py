@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Literal, Optional, Union
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -19,6 +19,7 @@ from backend.app.services.events import CLOSED, utc_now
 
 router = APIRouter(prefix="/api", tags=["events"])
 
+OPEN_STATES = ("NEW", "ASSIGNED", "VERIFYING")
 VERDICT_STATE = {
     "FIRE": {"FIRE": "RESOLVED", "NO_FIRE": "FALSE_ALARM", "CANNOT_REACH": "VERIFYING"},
     "WATER": {"DRY": "RESOLVED", "LOW": "RESOLVED", "OK": "FALSE_ALARM"},
@@ -107,7 +108,7 @@ def _serialise(db: Session, events: list[models.Event]) -> list[dict]:
 def list_events(
     type: Optional[str] = None,
     family: Optional[str] = None,
-    state: Optional[schemas.EventState] = None,
+    state: Optional[Union[schemas.EventState, Literal["open"]]] = None,
     priority: Optional[schemas.Priority] = None,
     reserve: Optional[str] = None,
     since: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
@@ -123,7 +124,12 @@ def list_events(
         if user.reserve not in (None, reserve):
             raise HTTPException(status_code=403, detail="Outside your assigned area")
         q = q.filter(E.reserve == reserve)
-    q = q.filter(E.state == state) if state else q.filter(E.state != "MERGED")
+    if state == "open":
+        q = q.filter(E.state.in_(OPEN_STATES))
+    elif state:
+        q = q.filter(E.state == state)
+    else:
+        q = q.filter(E.state != "MERGED")
     if type:
         q = q.filter(E.type == type)
     if family:

@@ -185,3 +185,15 @@ def test_assignee_list_matches_what_patch_accepts(client):
     assert {p["username"] for p in people} <= {p["username"] for p in director}
     for who in ("guard.masinagudi", "analyst"):
         assert client.get(f"/api/events/{eid}/assignees", headers=as_user(client, who)).status_code == 403
+
+
+def test_open_state_filter(client):
+    rfo = as_user(client, "rfo.masinagudi")
+    eid = _events(client, "rfo.masinagudi", family="FIRE")["items"][0]["id"]
+    before = _events(client, "rfo.masinagudi", state="open")["total"]
+    res = client.post(f"/api/events/{eid}/verdicts", headers=rfo, json={"verdict": "NO_FIRE"})
+    assert res.status_code == 201, res.text
+    open_now = _events(client, "rfo.masinagudi", state="open")
+    assert open_now["total"] == before - 1 and eid not in [e["id"] for e in open_now["items"]]
+    assert {e["state"] for e in open_now["items"]} <= {"NEW", "ASSIGNED", "VERIFYING"}
+    assert client.get("/api/events", headers=rfo, params={"state": "closed"}).status_code == 422

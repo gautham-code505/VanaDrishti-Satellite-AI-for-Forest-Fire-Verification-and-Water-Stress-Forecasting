@@ -186,7 +186,7 @@ caller's area; Analyst and Viewer see all reserves read-only.
 ### Endpoints
 - `GET /api/events?type=&family=&state=&priority=&reserve=&since=YYYY-MM-DD&bbox=w,s,e,n&limit=50&offset=0`
   → `{ "items": Event[], "total": 154 }`, sorted by priority score (highest first), then newest.
-  Default excludes `MERGED`; pass `state=` explicitly to see them.
+  Default excludes `MERGED`; pass `state=` explicitly to see them. `state=open` = `NEW`, `ASSIGNED` and `VERIFYING` together.
 - `GET /api/events/{id}` → `Event` plus `"verdicts": Verdict[]` and `"history": [{ "at", "username", "action", "detail" }]`
 - `PATCH /api/events/{id}` (RANGE_OFFICER, FIELD_DIRECTOR)
   - `{ "assigneeId": "USR-GUARD-MASINAGUDI" }` → state `ASSIGNED` (the assignee must be field staff or an RFO in the area);
