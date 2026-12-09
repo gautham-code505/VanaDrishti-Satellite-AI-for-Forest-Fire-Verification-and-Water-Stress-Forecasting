@@ -78,7 +78,7 @@ export const InboxPage: React.FC = () => {
   const hideReserveFilter = Boolean(user?.reserve);
 
   const [family, setFamily] = useState<EventFamily | ''>('');
-  const [stateFilter, setStateFilter] = useState<EventState | ''>('');
+  const [stateFilter, setStateFilter] = useState<EventState | 'open' | ''>('open');
   const [priority, setPriority] = useState<EventPriority | ''>('');
   const [reserve, setReserve] = useState<string>('');
   const [since, setSince] = useState<string>('');
@@ -203,6 +203,7 @@ export const InboxPage: React.FC = () => {
           className="vd-input"
           style={{ width: '140px', height: '36px' }}
         >
+          <option value="open">Open</option>
           <option value="">All states</option>
           <option value="NEW">New</option>
           <option value="ASSIGNED">Assigned</option>
@@ -270,14 +271,14 @@ export const InboxPage: React.FC = () => {
           />
         </label>
 
-        {(family || stateFilter || priority || reserve || since) && (
+        {(family || stateFilter !== 'open' || priority || reserve || since) && (
           <button
             type="button"
             className="vd-btn vd-btn-secondary"
             style={{ height: '36px' }}
             onClick={() => {
               setFamily('');
-              setStateFilter('');
+              setStateFilter('open');
               setPriority('');
               setReserve('');
               setSince('');
