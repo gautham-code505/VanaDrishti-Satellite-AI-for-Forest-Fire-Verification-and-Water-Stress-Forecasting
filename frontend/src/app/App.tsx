@@ -28,6 +28,24 @@ import { VerifiedAlert } from '../types/ml';
 import { useMlData } from '../hooks/useMlData';
 
 const SIDEBAR_STORAGE_KEY = 'vd_sidebar_collapsed';
+const THEME_STORAGE_KEY = 'vd-theme';
+
+function readInitialTheme(): 'light' | 'dark' {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  if (
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+  ) {
+    return 'dark';
+  }
+  return 'light';
+}
 
 function readSidebarCollapsed(): boolean {
   try {
@@ -53,7 +71,7 @@ const AppShell: React.FC = () => {
     return () => window.clearTimeout(t);
   }, [forbiddenToast, clearForbiddenToast]);
 
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [theme, setTheme] = useState<'light' | 'dark'>(readInitialTheme);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
     readSidebarCollapsed()
   );
@@ -76,6 +94,18 @@ const AppShell: React.FC = () => {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === 'light' ? 'dark' : 'light';
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   const toggleSidebarCollapse = useCallback(() => {
     setSidebarCollapsed((prev) => {
@@ -215,7 +245,7 @@ const AppShell: React.FC = () => {
     return (
       <SignInPage
         theme={theme}
-        onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+        onToggleTheme={toggleTheme}
       />
     );
   }
@@ -229,7 +259,7 @@ const AppShell: React.FC = () => {
         waterWeek={mlData.waterWeek}
         latestAlertDate={latestAlertDate}
         theme={theme}
-        onToggleTheme={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+        onToggleTheme={toggleTheme}
       />
 
       <div className="vd-workspace">
