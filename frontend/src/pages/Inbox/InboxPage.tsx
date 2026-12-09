@@ -47,15 +47,15 @@ const PRIORITY_STYLE: Record<EventPriority, { bg: string; color: string; border:
 };
 
 function formatObservedAt(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('en-IN', {
-    day: '2-digit',
+  const datePart = iso.slice(0, 10);
+  const parsed = new Date(`${datePart}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
     month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(parsed);
 }
 
 function useIsMobileViewport(): boolean {
@@ -533,7 +533,7 @@ export const InboxPage: React.FC = () => {
         </section>
 
         {/* Right column: Map (and Detail Drawer below it when selected) */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
           {showMapPanel && (
             <Suspense fallback={<SkeletonCard />}>
               <InboxMap

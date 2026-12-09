@@ -94,6 +94,15 @@ export interface EventsPageResponse {
   total: number;
 }
 
+export interface EventAssignee {
+  id: string;
+  username: string;
+  displayName: string;
+  role: Role;
+  rangeName: string | null;
+  beatId: string | null;
+}
+
 export interface GeoUnit {
   id: string;
   kind: 'RESERVE' | 'RANGE' | 'BEAT';
