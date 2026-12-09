@@ -21,6 +21,7 @@ import {
   RefreshCw,
   Shield,
 } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
 import { AlertYearFilter } from '../../hooks/useMlData';
 import { EmergencyIncident } from '../../types/incident';
 import {
@@ -324,9 +325,11 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   onRetryAlerts,
   onRetryWater,
 }) => {
+  const { user } = useAuth();
   const [showAlerts, setShowAlerts] = useState<boolean>(true);
   const [internalShowWater, setInternalShowWater] = useState<boolean>(true);
   const [showIncidents, setShowIncidents] = useState<boolean>(true);
+  const reserveTitle = user?.reserve ?? 'All reserves';
 
   const waterLayerVisible = showWaterLayer ?? internalShowWater;
   const toggleWater = () => {
@@ -399,7 +402,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <Navigation size={18} color="var(--emerald-primary)" aria-hidden="true" />
           <h3 style={{ fontSize: '0.96rem', fontWeight: 700, color: 'var(--text-main)' }}>
-            Western Ghats Map · Mudumalai &amp; Sathyamangalam
+            Western Ghats Map · {reserveTitle}
           </h3>
           {waterWeek && (
             <span className="badge badge-ai" style={{ fontSize: '0.68rem', padding: '2px 8px' }}>

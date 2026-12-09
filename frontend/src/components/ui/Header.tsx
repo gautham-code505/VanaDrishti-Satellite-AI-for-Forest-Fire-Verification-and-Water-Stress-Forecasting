@@ -6,7 +6,7 @@ import { VerifiedAlert } from '../../types/ml';
 import { toPercent } from '../../utils/mlFormatting';
 
 interface HeaderProps {
-  activeIncidentsCount: number;
+  activeIncidentsCount: number | null;
   verifiedAlertsCount?: number | null;
   latestVerifiedAlerts?: VerifiedAlert[];
   onSelectVerifiedAlert?: (alert: VerifiedAlert) => void;
@@ -103,7 +103,9 @@ export const Header: React.FC<HeaderProps> = ({
           ) : (
             <>
               <span style={{ color: 'var(--text-muted)' }}>Active Incidents:</span>
-              <span style={{ color: 'var(--rose-danger)', fontWeight: 700 }}>{activeIncidentsCount}</span>
+              <span style={{ color: 'var(--rose-danger)', fontWeight: 700 }}>
+                {activeIncidentsCount === null ? '…' : activeIncidentsCount}
+              </span>
             </>
           )}
         </div>

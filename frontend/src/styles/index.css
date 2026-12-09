@@ -303,7 +303,7 @@ textarea {
   background: var(--bg-dark);
 }
 
-.vd-app-body {
+.vd-workspace {
   display: flex;
   flex: 1;
 }
@@ -369,7 +369,7 @@ textarea {
 }
 
 @media (max-width: 680px) {
-  .vd-app-body {
+  .vd-workspace {
     flex-direction: column;
   }
 
