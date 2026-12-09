@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ShieldAlert, X } from 'lucide-react';
 import '../styles/index.css';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
@@ -6,26 +6,102 @@ import { ROLE_HOME_TAB, ROLE_TABS, TabType } from '../config/roles';
 import { Header } from '../components/ui/Header';
 import { Sidebar } from '../components/ui/Sidebar';
 import { MobileTabBar } from '../components/ui/MobileTabBar';
-import { DispatchModal } from '../components/dialogs/DispatchModal';
-import { SignInPage } from '../pages/Auth/SignInPage';
-import { ReserveTodayPage } from '../pages/ReserveToday/ReserveTodayPage';
-import { MapPage } from '../pages/Map/MapPage';
-import { AlertTriagePage } from '../pages/AlertTriage/AlertTriagePage';
-import { MyBeatTodayPage } from '../pages/MyBeatToday/MyBeatTodayPage';
-import { ModelRoomPage } from '../pages/ModelRoom/ModelRoomPage';
-import { IncidentsPage } from '../pages/Incidents/IncidentsPage';
-import { MissionsPage } from '../pages/Missions/MissionsPage';
-import { PatrolsPage } from '../pages/Patrols/PatrolsPage';
-import { WaterTankersPage } from '../pages/WaterTankers/WaterTankersPage';
-import { FieldReportsPage } from '../pages/FieldReports/FieldReportsPage';
-import { ReportsPage } from '../pages/Reports/ReportsPage';
-import { UsersPage } from '../pages/Users/UsersPage';
-import { AuditLogPage } from '../pages/AuditLog/AuditLogPage';
-import { SettingsPage } from '../pages/Settings/SettingsPage';
+import { SkeletonCard, SkeletonTable } from '../components/ui/Skeleton';
 import { confirmUnitDispatch, fetchIncidents } from '../services/incidentService';
 import { EmergencyIncident } from '../types/incident';
 import { VerifiedAlert } from '../types/ml';
 import { useMlData } from '../hooks/useMlData';
+
+const SignInPage = lazy(() =>
+  import('../pages/Auth/SignInPage').then((m) => ({ default: m.SignInPage }))
+);
+const ReserveTodayPage = lazy(() =>
+  import('../pages/ReserveToday/ReserveTodayPage').then((m) => ({
+    default: m.ReserveTodayPage,
+  }))
+);
+const MapPage = lazy(() =>
+  import('../pages/Map/MapPage').then((m) => ({ default: m.MapPage }))
+);
+const AlertTriagePage = lazy(() =>
+  import('../pages/AlertTriage/AlertTriagePage').then((m) => ({
+    default: m.AlertTriagePage,
+  }))
+);
+const MyBeatTodayPage = lazy(() =>
+  import('../pages/MyBeatToday/MyBeatTodayPage').then((m) => ({
+    default: m.MyBeatTodayPage,
+  }))
+);
+const ModelRoomPage = lazy(() =>
+  import('../pages/ModelRoom/ModelRoomPage').then((m) => ({
+    default: m.ModelRoomPage,
+  }))
+);
+const IncidentsPage = lazy(() =>
+  import('../pages/Incidents/IncidentsPage').then((m) => ({
+    default: m.IncidentsPage,
+  }))
+);
+const MissionsPage = lazy(() =>
+  import('../pages/Missions/MissionsPage').then((m) => ({
+    default: m.MissionsPage,
+  }))
+);
+const PatrolsPage = lazy(() =>
+  import('../pages/Patrols/PatrolsPage').then((m) => ({
+    default: m.PatrolsPage,
+  }))
+);
+const WaterTankersPage = lazy(() =>
+  import('../pages/WaterTankers/WaterTankersPage').then((m) => ({
+    default: m.WaterTankersPage,
+  }))
+);
+const FieldReportsPage = lazy(() =>
+  import('../pages/FieldReports/FieldReportsPage').then((m) => ({
+    default: m.FieldReportsPage,
+  }))
+);
+const ReportsPage = lazy(() =>
+  import('../pages/Reports/ReportsPage').then((m) => ({
+    default: m.ReportsPage,
+  }))
+);
+const UsersPage = lazy(() =>
+  import('../pages/Users/UsersPage').then((m) => ({
+    default: m.UsersPage,
+  }))
+);
+const AuditLogPage = lazy(() =>
+  import('../pages/AuditLog/AuditLogPage').then((m) => ({
+    default: m.AuditLogPage,
+  }))
+);
+const SettingsPage = lazy(() =>
+  import('../pages/Settings/SettingsPage').then((m) => ({
+    default: m.SettingsPage,
+  }))
+);
+const DispatchModal = lazy(() =>
+  import('../components/dialogs/DispatchModal').then((m) => ({
+    default: m.DispatchModal,
+  }))
+);
+
+const PageFallback: React.FC = () => (
+  <div className="vd-page" style={{ padding: '24px' }}>
+    <SkeletonCard lines={2} minHeight={72} />
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
+      <SkeletonCard lines={3} />
+      <SkeletonCard lines={3} />
+      <SkeletonCard lines={3} />
+    </div>
+    <div className="vd-surface" style={{ padding: '16px' }}>
+      <SkeletonTable rows={4} cols={4} label="Loading page" />
+    </div>
+  </div>
+);
 
 const SIDEBAR_STORAGE_KEY = 'vd_sidebar_collapsed';
 const THEME_STORAGE_KEY = 'vd-theme';
@@ -243,10 +319,12 @@ const AppShell: React.FC = () => {
 
   if (!user || !role) {
     return (
-      <SignInPage
-        theme={theme}
-        onToggleTheme={toggleTheme}
-      />
+      <Suspense fallback={<PageFallback />}>
+        <SignInPage
+          theme={theme}
+          onToggleTheme={toggleTheme}
+        />
+      </Suspense>
     );
   }
 
@@ -274,6 +352,7 @@ const AppShell: React.FC = () => {
 
         <main className="vd-main">
           <div key={safeActiveTab} className="vd-page-enter">
+          <Suspense fallback={<PageFallback />}>
           {safeActiveTab === 'reserve-today' && (
             <ReserveTodayPage
               mlData={mlData}
@@ -353,6 +432,7 @@ const AppShell: React.FC = () => {
           {safeActiveTab === 'audit-log' && <AuditLogPage />}
 
           {safeActiveTab === 'settings' && <SettingsPage />}
+          </Suspense>
           </div>
         </main>
       </div>
@@ -364,11 +444,13 @@ const AppShell: React.FC = () => {
       />
 
       {dispatchIncident && (
-        <DispatchModal
-          incident={dispatchIncident}
-          onClose={() => setDispatchIncident(null)}
-          onConfirmDispatch={handleConfirmDispatch}
-        />
+        <Suspense fallback={null}>
+          <DispatchModal
+            incident={dispatchIncident}
+            onClose={() => setDispatchIncident(null)}
+            onConfirmDispatch={handleConfirmDispatch}
+          />
+        </Suspense>
       )}
 
       {/* Toast Stack (top-right): 403 Permission Toast + Dispatch Error Toast (e.g. 409) */}
