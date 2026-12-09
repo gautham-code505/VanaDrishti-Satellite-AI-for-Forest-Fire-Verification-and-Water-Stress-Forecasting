@@ -198,3 +198,22 @@ def test_open_state_filter(client):
     assert open_now["total"] == before - 1 and eid not in [e["id"] for e in open_now["items"]]
     assert {e["state"] for e in open_now["items"]} <= {"NEW", "ASSIGNED", "VERIFYING"}
     assert client.get("/api/events", headers=rfo, params={"state": "closed"}).status_code == 422
+
+
+def test_label_counts_keep_every_merged_alerts_label(client, tmp_path):
+    """Season 'verified' totals must match the alert file even when alerts are merged into one event."""
+    alerts = json.loads((tmp_path / "mock_alerts_verified.json").read_text())
+    season = max(a["date"][:4] for a in alerts)
+    want = sum(a["label"] == "verified" for a in alerts if a["date"].startswith(season))
+    items = _events(client, "analyst", family="FIRE", limit=500)["items"]
+    got = sum(e["details"]["labelCounts"].get("verified", 0) for e in items)
+    assert got == want
+    assert all(sum(e["details"]["labelCounts"].values()) == 1 + e["mergedCount"] for e in items)
+    db, gen = _session(client)
+    ev = db.query(models.Event).filter(models.Event.family == "FIRE").first()
+    ev.details = {k: v for k, v in ev.details.items() if k != "labelCounts"}  # as loaded before M2
+    db.commit()
+    assert ev_service.backfill_label_counts(db) == 1
+    assert sum(db.get(models.Event, ev.id).details["labelCounts"].values()) == 1 + ev.mergedCount
+    db.rollback()
+    gen.close()

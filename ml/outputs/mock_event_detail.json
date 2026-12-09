@@ -8,8 +8,8 @@
  "priorityScore": 0.98,
  "priorityReason": "Verified fire, probability 0.98",
  "observedAt": "2025-02-17",
- "createdAt": "2026-12-09T16:56:53.391781+00:00",
- "updatedAt": "2026-12-09T16:56:54.601771+00:00",
+ "createdAt": "2026-12-09T17:14:44.789065+00:00",
+ "updatedAt": "2026-12-09T17:14:48.104947+00:00",
  "lat": 11.604,
  "lng": 76.715,
  "cellId": null,
@@ -36,17 +36,21 @@
    "Hot thermal signal",
    "Land cover: grassland (burnable)",
    "Warm background"
-  ]
+  ],
+  "labelCounts": {
+   "verified": 4,
+   "uncertain": 1
+  }
  },
  "verdicts": [
   {
-   "id": "VRD-015E057AA4",
+   "id": "VRD-41BCA06622",
    "eventId": "EVT-3888632a27",
    "verdict": "FIRE",
    "note": "Ground fire along the road, about 2 ha",
    "username": "guard.masinagudi",
    "role": "FIELD_STAFF",
-   "at": "2026-12-09T16:56:54.601771+00:00",
+   "at": "2026-12-09T17:14:48.104947+00:00",
    "offlineCreatedAt": null,
    "modelVersion": "fire-verifier@dca54967",
    "confidenceAtTime": 0.98
@@ -54,19 +58,19 @@
  ],
  "history": [
   {
-   "at": "2026-12-09T16:56:54.522750+00:00",
+   "at": "2026-12-09T17:14:47.973103+00:00",
    "username": "rfo.masinagudi",
    "action": "EVENT_ASSIGN",
    "detail": "to guard.masinagudi"
   },
   {
-   "at": "2026-12-09T16:56:54.560000+00:00",
+   "at": "2026-12-09T17:14:48.057178+00:00",
    "username": "guard.masinagudi",
    "action": "EVENT_STATE",
    "detail": "VERIFYING"
   },
   {
-   "at": "2026-12-09T16:56:54.602027+00:00",
+   "at": "2026-12-09T17:14:48.105302+00:00",
    "username": "guard.masinagudi",
    "action": "EVENT_VERDICT",
    "detail": "FIRE → RESOLVED"

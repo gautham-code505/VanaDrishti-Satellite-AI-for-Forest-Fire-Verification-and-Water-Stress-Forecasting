@@ -174,6 +174,9 @@ caller's area; Analyst and Viewer see all reserves read-only.
 - `rangeName` / `beatId` are null until beat boundaries exist; `reserve` comes from the reserve boundary.
 - Water `details`: `{ "cellId", "daysToDry", "ciDays": [lo, hi], "stress": 0.72, "week": "2025-W14" }`.
 - `mergedCount`: how many duplicate signals were folded into this event (1 km, 24 h, same family).
+- Fire `details.labelCounts`: how many of the event's alerts had each verifier label, e.g. `{ "verified": 1, "uncertain": 3 }`
+  (sums to `1 + mergedCount` for model alerts). The event's own `label` is its strongest alert's, so count
+  "verified alerts" with `labelCounts.verified`, not `label × (1 + mergedCount)`.
 
 ### Who sees which events
 | Role | Sees |
