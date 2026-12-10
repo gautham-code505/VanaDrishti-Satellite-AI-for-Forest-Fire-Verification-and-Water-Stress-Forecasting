@@ -17,6 +17,8 @@ interface HeaderProps {
   latestAlertDate?: string | null;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
+  outboxCount?: number;
+  onFlushOutbox?: () => void;
 }
 
 function formatFreshnessDate(isoDate: string | null | undefined): string | null {
@@ -39,6 +41,8 @@ export const Header: React.FC<HeaderProps> = ({
   latestAlertDate = null,
   theme,
   onToggleTheme,
+  outboxCount = 0,
+  onFlushOutbox,
 }) => {
   const { user, switchRole, signOut } = useAuth();
   const [alertsOpen, setAlertsOpen] = useState<boolean>(false);
@@ -272,6 +276,28 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           )}
         </div>
+
+        {outboxCount > 0 && (
+          <button
+            type="button"
+            onClick={onFlushOutbox}
+            title="Pending offline actions — click to retry now"
+            style={{
+              height: '30px',
+              padding: '0 10px',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--amber-warning)',
+              background: 'var(--amber-tint)',
+              color: 'var(--amber-warning)',
+              fontSize: '0.74rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {outboxCount} waiting to send
+          </button>
+        )}
 
         {/* Light / Dark Theme Toggle */}
         <button

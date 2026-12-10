@@ -23,11 +23,18 @@ import {
   patchEvent,
   postEventVerdict,
 } from '../../services/eventsService';
-import { ApiError } from '../../services/apiClient';
+import { ApiError, NetworkOfflineError } from '../../services/apiClient';
+import {
+  enqueueVerdict,
+  enqueueVerifying,
+} from '../../services/offlineOutbox';
 import { useAuth } from '../../contexts/AuthContext';
+import { useFieldI18n } from '../../i18n/useFieldI18n';
 import { StatusDot, StatusTone } from '../ui/StatusDot';
 import { SkeletonCard } from '../ui/Skeleton';
 import { EventProvenanceChips } from './EventProvenanceChips';
+import { FieldAttachmentCapture } from './FieldAttachmentCapture';
+import { EventAttachmentsList } from './EventAttachmentsList';
 import {
   formatCiDays,
   formatDaysToDry,
@@ -99,6 +106,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
   onEventUpdated,
 }) => {
   const { user, role } = useAuth();
+  const { t } = useFieldI18n();
   const [detail, setDetail] = useState<InboxEventDetail | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -114,6 +122,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
 
   // Field staff verdict state
   const [verdictNote, setVerdictNote] = useState<string>('');
+  const [lastVerdictClientId, setLastVerdictClientId] = useState<string | null>(null);
   const pendingVerdictRef = useRef<{
     verdict: EventVerdictValue;
     clientId: string;
@@ -250,12 +259,22 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
     setActionError(null);
     setActionSuccess(null);
     try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        await enqueueVerifying(detail.id);
+        setActionSuccess(t('queuedOffline'));
+        return;
+      }
       await patchEvent(detail.id, { state: 'VERIFYING' });
-      setActionSuccess('Marked as verifying.');
+      setActionSuccess(t('verifying'));
       await loadDetail(detail.id);
       onEventUpdated();
     } catch (err) {
-      setActionError(extractError(err, 'Unable to update state.'));
+      if (err instanceof NetworkOfflineError) {
+        await enqueueVerifying(detail.id);
+        setActionSuccess(t('queuedOffline'));
+      } else {
+        setActionError(extractError(err, 'Unable to update state.'));
+      }
     } finally {
       setBusyAction(null);
     }
@@ -275,6 +294,14 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
     pendingVerdictRef.current = { verdict, clientId };
 
     try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        await enqueueVerdict(detail.id, verdict, verdictNote.trim(), clientId);
+        pendingVerdictRef.current = null;
+        setLastVerdictClientId(clientId);
+        setVerdictNote('');
+        setActionSuccess(t('queuedOffline'));
+        return;
+      }
       await postEventVerdict(detail.id, {
         verdict,
         note: verdictNote.trim(),
@@ -282,12 +309,21 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
         offlineCreatedAt: null,
       });
       pendingVerdictRef.current = null;
+      setLastVerdictClientId(clientId);
       setVerdictNote('');
-      setActionSuccess(`Verdict recorded (${verdict}).`);
+      setActionSuccess(`${t('reportSent')} (${verdict})`);
       await loadDetail(detail.id);
       onEventUpdated();
     } catch (err) {
-      setActionError(extractError(err, 'Unable to submit verdict. You can retry safely.'));
+      if (err instanceof NetworkOfflineError) {
+        await enqueueVerdict(detail.id, verdict, verdictNote.trim(), clientId);
+        pendingVerdictRef.current = null;
+        setLastVerdictClientId(clientId);
+        setVerdictNote('');
+        setActionSuccess(t('queuedOffline'));
+      } else {
+        setActionError(extractError(err, 'Unable to submit verdict. You can retry safely.'));
+      }
     } finally {
       setBusyAction(null);
     }
@@ -869,23 +905,23 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                 >
                   <Navigation size={15} strokeWidth={1.75} />
                   {detail.state === 'VERIFYING'
-                    ? 'Verifying'
+                    ? t('verifying')
                     : busyAction === 'verifying'
                     ? 'Updating…'
-                    : 'On my way'}
+                    : t('onMyWay')}
                 </button>
               </div>
 
               {detail.family === 'WATER' && (
                 <p style={{ margin: 0, fontSize: '0.76rem', color: 'var(--amber-warning)' }}>
-                  1 km cell only — never type exact water locations or coordinates.
+                  {t('waterPrivacyNotice')}
                 </p>
               )}
 
               <input
                 type="text"
                 aria-label="Field verification note"
-                placeholder="Short field note (optional, max 300 chars)"
+                placeholder={t('notePlaceholder')}
                 value={verdictNote}
                 maxLength={300}
                 onChange={(e) => setVerdictNote(e.target.value)}
@@ -902,7 +938,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       disabled={busyAction !== null}
                       onClick={() => void handleSubmitVerdict('FIRE')}
                     >
-                      Fire
+                      {t('fire')}
                     </button>
                     <button
                       type="button"
@@ -910,7 +946,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       disabled={busyAction !== null}
                       onClick={() => void handleSubmitVerdict('NO_FIRE')}
                     >
-                      No fire
+                      {t('noFire')}
                     </button>
                     <button
                       type="button"
@@ -918,7 +954,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       disabled={busyAction !== null}
                       onClick={() => void handleSubmitVerdict('CANNOT_REACH')}
                     >
-                      Can&apos;t reach
+                      {t('cantReach')}
                     </button>
                   </>
                 ) : (
@@ -929,7 +965,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       disabled={busyAction !== null}
                       onClick={() => void handleSubmitVerdict('DRY')}
                     >
-                      Dry
+                      {t('dry')}
                     </button>
                     <button
                       type="button"
@@ -937,7 +973,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       disabled={busyAction !== null}
                       onClick={() => void handleSubmitVerdict('LOW')}
                     >
-                      Low
+                      {t('low')}
                     </button>
                     <button
                       type="button"
@@ -945,13 +981,32 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       disabled={busyAction !== null}
                       onClick={() => void handleSubmitVerdict('OK')}
                     >
-                      OK
+                      {t('ok')}
                     </button>
                   </>
                 )}
               </div>
+
+              <div style={{ borderTop: '1px solid var(--border-glass)', paddingTop: '10px' }}>
+                <FieldAttachmentCapture
+                  eventId={detail.id}
+                  verdictClientId={lastVerdictClientId}
+                  onAttachmentDone={(queuedOffline) => {
+                    if (queuedOffline) {
+                      setActionSuccess(t('queuedOffline'));
+                    } else {
+                      setActionSuccess('Attachment uploaded.');
+                      void loadDetail(detail.id);
+                      onEventUpdated();
+                    }
+                  }}
+                />
+              </div>
             </div>
           )}
+
+          {/* Attachments */}
+          <EventAttachmentsList attachments={detail.attachments ?? []} />
 
           {/* Verdicts list */}
           <div>

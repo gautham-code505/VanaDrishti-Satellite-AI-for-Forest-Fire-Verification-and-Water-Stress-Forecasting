@@ -8,6 +8,13 @@ import { Sidebar } from '../components/ui/Sidebar';
 import { MobileTabBar } from '../components/ui/MobileTabBar';
 import { SkeletonCard, SkeletonTable } from '../components/ui/Skeleton';
 import { confirmUnitDispatch, fetchIncidents } from '../services/incidentService';
+import {
+  dismissDroppedNotice,
+  flushOutbox,
+  initOutboxSync,
+  OutboxSnapshot,
+  subscribeOutbox,
+} from '../services/offlineOutbox';
 import { EmergencyIncident } from '../types/incident';
 import { VerifiedAlert } from '../types/ml';
 import { useMlData } from '../hooks/useMlData';
@@ -163,6 +170,16 @@ const AppShell: React.FC = () => {
   const [headerSelectedAlert, setHeaderSelectedAlert] = useState<VerifiedAlert | null>(null);
   const [fieldReportAlertFilter, setFieldReportAlertFilter] = useState<string | null>(null);
   const [inboxEventId, setInboxEventId] = useState<string | null>(null);
+  const [outbox, setOutbox] = useState<OutboxSnapshot>({ items: [], dropped: [], flushing: false });
+
+  useEffect(() => {
+    const stopSync = initOutboxSync();
+    const unsub = subscribeOutbox(setOutbox);
+    return () => {
+      unsub();
+      stopSync();
+    };
+  }, []);
   const [dispatchErrorToast, setDispatchErrorToast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -201,6 +218,17 @@ const AppShell: React.FC = () => {
 
   const authKey = user ? `${user.id}:${accessToken ?? ''}` : null;
   const mlData = useMlData(authKey);
+
+  useEffect(() => {
+    if (user?.id) {
+      void flushOutbox();
+    }
+  }, [user?.id]);
+
+  const myOutboxCount = useMemo(
+    () => (user?.id ? outbox.items.filter((i) => i.userId === user.id).length : 0),
+    [outbox.items, user?.id]
+  );
 
   // Land each role on its default home tab on sign-in or role switch.
   useEffect(() => {
@@ -342,7 +370,42 @@ const AppShell: React.FC = () => {
         latestAlertDate={latestAlertDate}
         theme={theme}
         onToggleTheme={toggleTheme}
+        outboxCount={myOutboxCount}
+        onFlushOutbox={() => void flushOutbox()}
       />
+
+      {outbox.dropped.length > 0 && (
+        <div
+          role="alert"
+          style={{
+            background: 'var(--rose-tint)',
+            borderBottom: '1px solid var(--rose-danger)',
+            color: 'var(--rose-danger)',
+            padding: '8px 20px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '4px',
+            fontSize: '0.82rem',
+            fontWeight: 600,
+          }}
+        >
+          {outbox.dropped.map((d) => (
+            <div key={d.clientId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <span>
+                Not sent ({d.eventId} · {d.kind}): {d.reason}
+              </span>
+              <button
+                type="button"
+                aria-label="Dismiss outbox error"
+                onClick={() => void dismissDroppedNotice(d.clientId)}
+                style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', display: 'inline-flex' }}
+              >
+                <X size={14} strokeWidth={1.75} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="vd-workspace">
         <Sidebar
