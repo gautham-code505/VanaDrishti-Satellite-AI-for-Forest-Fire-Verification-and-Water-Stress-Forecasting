@@ -298,7 +298,7 @@ def ee_sampler(project: str):
 def send(api_url: str, key: str, run_id: str, version: str | None, records: list[dict]) -> list[dict]:
     """POST in batches of 1000; returns the server's IngestRun for each batch."""
     runs = []
-    for n, i in enumerate(range(0, len(records), MAX_RECORDS)):
+    for n, i in enumerate(range(0, max(len(records), 1), MAX_RECORDS)):
         body = json.dumps({"sourceId": "firms", "runId": f"{run_id}-{n}", "version": version,
                            "records": records[i:i + MAX_RECORDS]}).encode()
         req = urllib.request.Request(api_url.rstrip("/") + "/api/ingest", data=body, method="POST",
@@ -339,17 +339,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     texts = {src: fetch_nrt(key, src) for src in NRT_SOURCES}
     alerts = near_reserves(detections(texts))
     print(f"{len(alerts)} detections near the reserves in the last {FETCH_DAYS} days")
-    sampler = ee_sampler(a.project) if alerts and a.project else None
-    if alerts and sampler is None:
+    # Sign in to Earth Engine every run (even with nothing to score) so a broken sign-in shows up at once.
+    sampler = ee_sampler(a.project) if a.project else None
+    if sampler is None:
         print("EE_PROJECT not set: sending unscored detections", file=sys.stderr)
     records = build_records(alerts, bundle, sampler)
-    if a.no_send or not records:
+    if a.no_send:
         print(json.dumps(records[:5], indent=1))
         return 0
     api, ingest_key = os.environ.get("VD_API_URL"), os.environ.get("VD_INGEST_KEY_FIRMS")
     if not api or not ingest_key:
         raise SystemExit("Set VD_API_URL and VD_INGEST_KEY_FIRMS to send.")
     run_id = "firms-" + datetime.now(timezone.utc).strftime("%Y-%m-%dT%H")
+    # An empty batch is still sent: it records the run and keeps the source's lastSuccessAt fresh in quiet months.
     for run in send(api, ingest_key, run_id, bundle.version, records):
         print(json.dumps({k: run[k] for k in ("status", "received", "created", "merged", "updated", "skipped",
                                                "rejected")}))

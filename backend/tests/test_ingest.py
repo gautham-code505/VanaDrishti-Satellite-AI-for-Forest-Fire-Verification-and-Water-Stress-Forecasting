@@ -128,3 +128,11 @@ def test_live_fire_job_records_are_accepted_and_scoring_later_updates_them(clien
     assert ev["label"] == "verified" and ev["priority"] == "P1" and ev["title"].startswith("Fire alert, verified")
     assert ev["details"]["scored"] is True and ev["details"]["weatherLagDays"] == 3
     assert ev["details"]["labelCounts"] == {"verified": 1} and ev["confidenceMethod"] == "venn_abers"
+
+
+def test_empty_batch_is_a_heartbeat(client, monkeypatch):
+    monkeypatch.setenv("VD_INGEST_KEY_FIRMS", KEY)
+    run = _post(client, {"sourceId": "firms", "runId": "quiet-1", "version": "fire-verifier@abc", "records": []}).json()
+    assert (run["status"], run["received"], run["created"]) == ("ok", 0, 0)
+    src = {s["id"]: s for s in client.get("/api/sources", headers=as_user(client, "viewer")).json()}
+    assert src["firms"]["lastSuccessAt"] and src["firms"]["version"] == "fire-verifier@abc"
