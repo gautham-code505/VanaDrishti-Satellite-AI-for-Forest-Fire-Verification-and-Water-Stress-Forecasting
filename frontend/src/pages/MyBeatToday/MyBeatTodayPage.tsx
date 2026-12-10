@@ -329,6 +329,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                     confidence={ev.confidence}
                     confidenceLow={ev.confidenceLow}
                     confidenceHigh={ev.confidenceHigh}
+                    scored={ev.family === 'FIRE' ? ev.details?.scored : undefined}
                   />
                 </div>
 

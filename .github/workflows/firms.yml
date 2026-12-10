@@ -1,0 +1,36 @@
+name: Live fire feed
+on:
+  schedule:
+    - cron: "15 */3 * * *"
+  workflow_dispatch:
+concurrency:
+  group: firms
+  cancel-in-progress: false
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  firms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: ml/requirements.txt
+      - name: Install
+        run: pip install -r ml/requirements.txt
+      - name: Fetch, score and send new fire detections
+        working-directory: ml
+        env:
+          FIRMS_MAP_KEY: ${{ secrets.FIRMS_MAP_KEY }}
+          VD_INGEST_KEY_FIRMS: ${{ secrets.VD_INGEST_KEY_FIRMS }}
+          VD_API_URL: ${{ vars.VD_API_URL }}
+          EE_PROJECT: ${{ vars.EE_PROJECT }}
+        run: python -m fire_verifier.live

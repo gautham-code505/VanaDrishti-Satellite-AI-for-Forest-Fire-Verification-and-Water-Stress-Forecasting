@@ -501,6 +501,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
                           confidence={ev.confidence}
                           confidenceLow={ev.confidenceLow}
                           confidenceHigh={ev.confidenceHigh}
+                          scored={ev.family === 'FIRE' ? ev.details?.scored : undefined}
                         />
                       </div>
                     </button>

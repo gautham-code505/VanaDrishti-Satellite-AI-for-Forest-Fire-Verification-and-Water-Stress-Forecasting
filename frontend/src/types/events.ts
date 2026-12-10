@@ -23,6 +23,8 @@ export interface FireEventDetails {
   satellite?: string;
   reasons?: string[];
   labelCounts?: Record<string, number>;
+  scored?: boolean;
+  weatherLagDays?: number;
 }
 
 export interface WaterEventDetails {
