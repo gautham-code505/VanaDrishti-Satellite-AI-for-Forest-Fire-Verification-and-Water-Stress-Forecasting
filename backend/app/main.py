@@ -11,6 +11,7 @@ import secrets
 
 from backend.app.api import auth as auth_api, events, field, incidents, ingest, ml, patrols
 from backend.app.api import models as models_api
+from backend.app.api import modules as modules_api
 from backend.app.services import events as events_service
 from backend.app.services import learning as learning_service
 from backend.app.core.security import hash_password, verify_password
@@ -280,6 +281,7 @@ app.include_router(field.router)
 app.include_router(events.router)
 app.include_router(ingest.router)
 app.include_router(models_api.router)
+app.include_router(modules_api.router)
 app.include_router(incidents.router)
 app.include_router(patrols.router)
 app.include_router(ml.router)  # contract paths: /alerts/verified, /water/stress, /water/tankers

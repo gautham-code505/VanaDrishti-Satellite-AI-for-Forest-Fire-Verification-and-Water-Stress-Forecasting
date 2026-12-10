@@ -400,7 +400,7 @@ class SourceSchema(BaseModel):
 
 class IngestRecordSchema(BaseModel):
     externalId: str = Field(..., min_length=1, max_length=128)
-    type: Literal["fire_hotspot", "water_dryup_risk"]
+    type: Literal["fire_hotspot", "water_dryup_risk", "dry_season_stress"]
     observedAt: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
     lat: float = Field(..., ge=-90, le=90)
     lng: float = Field(..., ge=-180, le=180)

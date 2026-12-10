@@ -6,7 +6,7 @@
   "outputDirectory": "frontend/dist",
   "functions": {
     "api/index.py": {
-      "includeFiles": "{backend/**,ai/**,ml/models/fire_verifier/meta.json,ml/outputs/alerts_verified.json,ml/outputs/water_grid.geojson,ml/outputs/tanker_list.json,ml/outputs/mock_*,ml/common/reserve_boundaries.geojson}",
+      "includeFiles": "{backend/**,ai/**,ml/models/fire_verifier/meta.json,ml/outputs/alerts_verified.json,ml/outputs/water_grid.geojson,ml/outputs/stress_grid.geojson,ml/outputs/tanker_list.json,ml/outputs/mock_*,ml/common/reserve_boundaries.geojson}",
       "excludeFiles": "{**/tests/**,**/__pycache__/**,frontend/**,ml/data/**,ml/notebooks/**}",
       "maxDuration": 30
     }

@@ -1,0 +1,9 @@
+{
+  "_note": "Known dry-season stress events used to check the index. Each needs a source before it goes in the paper: confirmed=false until Gautham adds one.",
+  "events": [
+    {"id": "moyar-2026", "name": "Moyar river very low", "reserves": ["Mudumalai", "Sathyamangalam"],
+     "date": "2026-03-15", "source": null, "confirmed": false},
+    {"id": "kabini-2024", "name": "Kabini reservoir and backwaters very low (2024 Karnataka drought)",
+     "reserves": ["Nagarhole", "Bandipur"], "date": "2024-04-15", "source": null, "confirmed": false}
+  ]
+}

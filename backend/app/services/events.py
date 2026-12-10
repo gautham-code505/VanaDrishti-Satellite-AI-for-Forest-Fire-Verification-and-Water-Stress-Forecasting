@@ -24,7 +24,9 @@ from backend.app.models import models
 REPO_DIR = Path(__file__).resolve().parents[3]
 BOUNDARIES = REPO_DIR / "ml" / "common" / "reserve_boundaries.geojson"
 
-FAMILY = {"fire_hotspot": "FIRE", "water_dryup_risk": "WATER"}
+FAMILY = {"fire_hotspot": "FIRE", "water_dryup_risk": "WATER", "dry_season_stress": "WATER"}
+CELL_TYPES = ("water_dryup_risk", "dry_season_stress")  # located by 1 km cell id only
+STRESS_MAX_PER_RESERVE = 20
 CLOSED = ("RESOLVED", "FALSE_ALARM", "MERGED", "EXPIRED")
 DEDUPE_KM = 1.0
 DEDUPE_DAYS = 1
@@ -35,6 +37,7 @@ SOURCES = [
     # id, kind, name, expected minutes between runs (None = run by hand)
     ("fire-verifier", "MODEL", "Fire alert verifier (LightGBM + Venn-Abers)", None),
     ("water-dryup", "MODEL", "Water dry-up forecast (discrete-time hazard)", None),
+    ("stress", "MODEL", "Dry-season stress index (MODIS NDMI, CHIRPS, MODIS LST, open water)", None),
     ("firms", "CONNECTOR", "NASA FIRMS VIIRS active fire", None),
     ("field", "PERSON", "Field verdicts", None),
     ("manual", "PERSON", "Manual reports", None),
@@ -186,6 +189,10 @@ def score_record(rec: dict) -> tuple[float, str]:
         days = (rec.get("details") or {}).get("daysToDry")
         urgency = 1.0 if days is not None and days <= WATER_URGENT_DAYS else 0.75
         return round(0.85 * conf * urgency, 4), f"Water may halve in {days} days (stress {conf:.2f})"
+    if rec["type"] == "dry_season_stress":
+        top = (rec.get("details") or {}).get("topComponent")
+        words = {"ndmi": "dry vegetation", "rain": "rain shortfall", "lst": "heat", "water": "water loss"}.get(top)
+        return round(0.6 * conf, 4), f"Dry-season stress {conf:.2f}" + (f", mostly {words}" if words else "")
     return round(conf * 0.5, 4), "Reported"
 
 
@@ -322,12 +329,12 @@ def _validate(raw: dict, cells: dict | None) -> dict:
         raise ValueError("observedAt: not a real date") from None
     if len(json.dumps(rec["details"])) > MAX_DETAILS_BYTES:
         raise ValueError("details: larger than 4 KB")
-    if rec["type"] == "water_dryup_risk":
+    if rec["type"] in CELL_TYPES:
         if cells is None:
             cells = {}
         cell = cells.get(rec["cellId"] or "")
         if cell is None:
-            raise ValueError("cellId: water records need a 1 km cell id from the water grid")
+            raise ValueError("cellId: water and stress records need a 1 km cell id from the water grid")
         rec["lat"], rec["lng"], rec["reserve"] = cell  # cell centre, never the sent point
         return rec
     reserve, outside = route(rec["lat"], rec["lng"])
@@ -346,7 +353,7 @@ def ingest(db: Session, source_id: str, run_id: str, records: list, version: str
         return prior
     started = utc_now()
     clean, errors = [], []
-    cells = water_cells() if any(isinstance(r, dict) and r.get("type") == "water_dryup_risk" for r in records) else None
+    cells = water_cells() if any(isinstance(r, dict) and r.get("type") in CELL_TYPES for r in records) else None
     for i, raw in enumerate(records):
         try:
             if not isinstance(raw, dict):
@@ -478,6 +485,31 @@ def water_records(grid: dict, version: str) -> list[dict]:
     return out
 
 
+def stress_records(grid: dict, version: str) -> list[dict]:
+    """Severe cells (the most stressed STRESS_MAX_PER_RESERVE per reserve) as dry_season_stress events."""
+    by_res: dict[str, list] = {}
+    for f in grid.get("features", []):
+        p = f["properties"]
+        if p.get("level") == "severe" and p.get("index") is not None:
+            by_res.setdefault(p["reserve"], []).append(f)
+    out = []
+    for feats in by_res.values():
+        for f in sorted(feats, key=lambda f: (-f["properties"]["index"], f["properties"]["cell_id"]))[
+                :STRESS_MAX_PER_RESERVE]:
+            p = f["properties"]
+            comps = {k: v for k, v in (p.get("components") or {}).items() if v is not None}
+            top = max(comps, key=comps.get) if comps else None
+            out.append({
+                "externalId": f"{p['cell_id']}:{grid.get('period')}", "type": "dry_season_stress",
+                "observedAt": grid["issueDate"], "lat": 0.0, "lng": 0.0, "cellId": p["cell_id"],
+                "title": f"Severe dry-season stress ({p['cell_id']})", "confidence": p["index"],
+                "confidenceMethod": "empirical_percentile", "modelVersion": grid.get("modelVersion") or version,
+                "details": {"cellId": p["cell_id"], "period": grid.get("period"), "components": p.get("components"),
+                            "forecast": p.get("forecast"), "topComponent": top},
+            })
+    return out
+
+
 def _week_start(week: str) -> str:
     y, w = week.split("-W")
     return date.fromisocalendar(int(y), int(w), 1).isoformat()
@@ -529,6 +561,7 @@ def load_ml_events(db: Session) -> dict:
     jobs = [
         ("fire-verifier", "alerts_verified.json", lambda data, v: fire_records(data, v)),
         ("water-dryup", "water_grid.geojson", lambda data, v: water_records(data, v)),
+        ("stress", "stress_grid.geojson", lambda data, v: stress_records(data, v)),
     ]
     for source_id, name, to_records in jobs:
         key = _file_key(name)

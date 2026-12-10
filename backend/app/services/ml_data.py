@@ -69,3 +69,33 @@ def status() -> dict:
     except MLDataMissing:
         out["water_week"] = None
     return out
+
+
+# --- Dry-season stress (ml/CONTRACT.md, "Dry-season stress (M6)") -------------------------------
+
+
+def stress_grid(reserve: str | None = None) -> dict:
+    grid = _load("stress_grid.geojson")
+    feats = [f for f in grid["features"] if not reserve or f["properties"]["reserve"] == reserve]
+    return {**{k: v for k, v in grid.items() if k != "features"}, "features": feats}
+
+
+def stress_summary(reserve: str | None = None) -> list[dict]:
+    """One row per reserve (per range once range outlines exist): mean index, severe/high counts, main driver."""
+    acc: dict[str, list[dict]] = {}
+    for f in stress_grid(reserve)["features"]:
+        p = f["properties"]
+        if p.get("index") is not None:
+            acc.setdefault(p["reserve"], []).append(p)
+    out = []
+    for res, ps in sorted(acc.items()):
+        comp_means = {}
+        for c in ("ndmi", "rain", "lst", "water"):
+            vals = [p["components"][c] for p in ps if (p.get("components") or {}).get(c) is not None]
+            if vals:
+                comp_means[c] = sum(vals) / len(vals)
+        out.append({"reserve": res, "rangeName": None, "cells": len(ps),
+                    "index": round(sum(p["index"] for p in ps) / len(ps), 3),
+                    "severe": sum(p["level"] == "severe" for p in ps), "high": sum(p["level"] == "high" for p in ps),
+                    "topComponent": max(comp_means, key=comp_means.get) if comp_means else None})
+    return out

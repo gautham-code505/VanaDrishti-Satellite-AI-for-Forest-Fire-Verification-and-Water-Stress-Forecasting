@@ -73,6 +73,22 @@ def water_tankers(reserve: Optional[Reserve] = None, week: Optional[str] = Query
         raise _missing(err)
 
 
+@router.get("/stress/grid")
+def stress_grid(reserve: Optional[Reserve] = None, user: models.User = Depends(auth.get_current_user)) -> dict:
+    try:
+        return ml_data.stress_grid(auth.ml_reserve(user, reserve))
+    except ml_data.MLDataMissing as err:
+        raise _missing(err)
+
+
+@router.get("/stress/summary")
+def stress_summary(reserve: Optional[Reserve] = None, user: models.User = Depends(auth.get_current_user)) -> list[dict]:
+    try:
+        return ml_data.stress_summary(auth.ml_reserve(user, reserve))
+    except ml_data.MLDataMissing as err:
+        raise _missing(err)
+
+
 @router.get("/ml/status")
 def ml_status(user: models.User = Depends(auth.get_current_user)) -> dict:
     """Whether each file is the real model output or a mock, and the water forecast week."""

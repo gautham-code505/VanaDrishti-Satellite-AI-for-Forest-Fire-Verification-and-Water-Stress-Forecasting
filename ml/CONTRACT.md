@@ -323,3 +323,41 @@ exports only new periods. Not committed (`ml/data/` is ignored).
   live, the old live becomes retired. **Gate, checked by the server (no override):** ≥ 30 held-out field labels with
   ≥ 8 of each class; Brier gain > 0 with its 95% interval above 0; `cvAucDelta ≥ −0.02`. Fails → 409 with the reasons.
   Audit `MODEL_PROMOTE`.
+
+## Dry-season stress (M6)
+
+Same 1 km cells and 16-day dry-season periods (1 Jan – 10 Jun) as the water forecast. Years 2019–2026.
+No water-body locations anywhere: the only geometry is the 1 km cell.
+
+### Components (each a 0–1 score, 1 = more stressed than this cell's normal for that period)
+| id | source | raw value | normal = |
+|---|---|---|---|
+| `ndmi` | MODIS MOD09A1 (500 m, 8-day) | mean NDMI over the period | same cell, same period, other years |
+| `rain` | CHIRPS daily (~5 km) | rain over the previous 60 days | same cell, same period, other years |
+| `lst` | MODIS MOD11A2 (1 km, 8-day) | mean daytime land surface temperature | same cell, same period, other years |
+| `water` | Sentinel-1/2 (water forecast table) | open water now / the cell's January level | same cell, same period, other years |
+Score = share of the other years that were wetter/cooler than this one (an empirical percentile; the year itself
+is left out of its own normal). `water` is null for cells without open water.
+**Index** = mean of the available component scores (0–1); `level`: ≥ 0.8 `severe`, ≥ 0.6 `high`, ≥ 0.4 `moderate`,
+else `normal`.
+
+### stress_grid.geojson — one issue period, every cell
+```json
+{ "type": "FeatureCollection", "issueDate": "2026-04-01", "period": "2026-P05", "modelVersion": "stress@abc12345",
+  "features": [{ "type": "Feature", "geometry": { "type": "Polygon", "coordinates": [...] },
+    "properties": { "cell_id": "MUD_0412", "reserve": "Mudumalai", "index": 0.74, "level": "high",
+      "components": { "ndmi": 0.81, "rain": 0.66, "lst": 0.77, "water": null },
+      "forecast": { "waterLossNext": 0.12, "fireProbNext": 0.31, "skillVsClimatology": 0.18 } } }] }
+```
+`forecast` is null when the forecast does not beat climatology in testing (`stress_metrics.json`): then only the
+index is shown.
+
+### Endpoints
+- `GET /api/stress/grid?reserve=` → stress_grid.geojson (anyone signed in; FD/RFO/field staff limited to their reserve).
+- `GET /api/stress/summary?reserve=` → `[{ "reserve", "rangeName" | null, "cells", "index" (mean), "severe", "high",
+  "topComponent": "ndmi" }]`. Grouped by range once beat/range boundaries exist; until then one row per reserve.
+- Events: type `dry_season_stress`, family `WATER`, source `stress`, one per cell with level `severe`, capped at the
+  20 most stressed cells per reserve; `confidence` = index; `details`: `{ "cellId", "period", "components", "forecast" }`.
+- `GET /api/modules` (anyone signed in) → `[{ "id", "name", "eventTypes": [...], "layers": [{ "id", "kind", "source" }],
+  "widgets": [{ "id", "page", "roles" }] }]`. The frontend shows what is listed; a module that is off is not listed.
+  Modules now: `fire`, `water`, `stress`.
