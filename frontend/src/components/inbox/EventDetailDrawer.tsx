@@ -390,6 +390,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                   confidence={detail.confidence}
                   confidenceLow={detail.confidenceLow}
                   confidenceHigh={detail.confidenceHigh}
+                  scored={detail.family === 'FIRE' ? detail.details?.scored : undefined}
                 />
               </div>
               <h3
@@ -526,18 +527,24 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                   color: 'var(--text-main)',
                 }}
               >
-                {detail.confidence != null ? toPercent(detail.confidence) : '—'}{' '}
-                {detail.confidenceLow != null && detail.confidenceHigh != null && (
-                  <span
-                    style={{
-                      fontSize: '0.78rem',
-                      fontWeight: 500,
-                      color: 'var(--text-muted)',
-                      fontFamily: 'var(--font-mono)',
-                    }}
-                  >
-                    [{toPercent(detail.confidenceLow)}–{toPercent(detail.confidenceHigh)}]
-                  </span>
+                {detail.family === 'FIRE' && detail.details?.scored === false ? (
+                  <span style={{ color: 'var(--amber-warning)' }}>Scoring…</span>
+                ) : (
+                  <>
+                    {detail.confidence != null ? toPercent(detail.confidence) : '—'}{' '}
+                    {detail.confidenceLow != null && detail.confidenceHigh != null && (
+                      <span
+                        style={{
+                          fontSize: '0.78rem',
+                          fontWeight: 500,
+                          color: 'var(--text-muted)',
+                          fontFamily: 'var(--font-mono)',
+                        }}
+                      >
+                        [{toPercent(detail.confidenceLow)}–{toPercent(detail.confidenceHigh)}]
+                      </span>
+                    )}
+                  </>
                 )}
               </div>
               <div
@@ -627,6 +634,11 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                     </span>
                   </span>
                 </div>
+                {typeof detailsObj.weatherLagDays === 'number' && (
+                  <div style={{ fontSize: '0.78rem', color: 'var(--amber-warning)', fontWeight: 500 }}>
+                    Weather data {detailsObj.weatherLagDays} days old
+                  </div>
+                )}
                 {fireReasons.length > 0 && (
                   <ul
                     style={{

@@ -426,6 +426,7 @@ export const AlertTriagePage: React.FC<AlertTriagePageProps> = ({
                       confidence={ev.confidence}
                       confidenceLow={ev.confidenceLow}
                       confidenceHigh={ev.confidenceHigh}
+                      scored={ev.details?.scored}
                     />
                   </div>
 

@@ -7,6 +7,7 @@ interface EventProvenanceChipsProps {
   confidence: number | null;
   confidenceLow: number | null;
   confidenceHigh: number | null;
+  scored?: boolean;
 }
 
 export const EventProvenanceChips: React.FC<EventProvenanceChipsProps> = ({
@@ -15,10 +16,12 @@ export const EventProvenanceChips: React.FC<EventProvenanceChipsProps> = ({
   confidence,
   confidenceLow,
   confidenceHigh,
+  scored,
 }) => {
   const sourceLabel = modelVersion ? modelVersion : sourceId;
+  const isScoring = scored === false;
   const confText =
-    confidence != null
+    !isScoring && confidence != null
       ? confidenceLow != null && confidenceHigh != null
         ? `${toPercent(confidence)} [${Math.round(confidenceLow * 100)}–${Math.round(
             confidenceHigh * 100
@@ -49,21 +52,37 @@ export const EventProvenanceChips: React.FC<EventProvenanceChipsProps> = ({
       >
         {sourceLabel}
       </span>
-      {confText && (
+      {isScoring ? (
         <span
           style={{
             fontFamily: 'var(--font-mono)',
             fontSize: '0.68rem',
             padding: '1px 6px',
             borderRadius: '4px',
-            border: '1px solid var(--border-glass)',
-            background: 'var(--bg-subtle)',
-            color: 'var(--text-main)',
-            fontVariantNumeric: 'tabular-nums',
+            border: '1px solid var(--amber-warning)',
+            background: 'var(--amber-tint)',
+            color: 'var(--amber-warning)',
           }}
         >
-          {confText}
+          Scoring…
         </span>
+      ) : (
+        confText && (
+          <span
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: '0.68rem',
+              padding: '1px 6px',
+              borderRadius: '4px',
+              border: '1px solid var(--border-glass)',
+              background: 'var(--bg-subtle)',
+              color: 'var(--text-main)',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {confText}
+          </span>
+        )
       )}
     </span>
   );
