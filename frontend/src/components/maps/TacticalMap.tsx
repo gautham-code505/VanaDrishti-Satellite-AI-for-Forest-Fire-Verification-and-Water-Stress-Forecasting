@@ -17,8 +17,20 @@ import {
   Flame,
   RefreshCw,
   Shield,
+  Thermometer,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useModules } from '../../contexts/ModulesContext';
+import { fetchStressGrid } from '../../services/eventsService';
+import type {
+  StressCellProperties,
+  StressGridGeoJSON,
+  StressLevel,
+} from '../../types/events';
+import {
+  STRESS_COMPONENT_LABELS,
+  STRESS_LEVEL_COLOR,
+} from '../../utils/stressFormatting';
 import { AlertYearFilter } from '../../hooks/useMlData';
 import { usePrefersReducedMotion } from '../../hooks/useMotion';
 import { EmergencyIncident } from '../../types/incident';
@@ -50,6 +62,61 @@ function escapeHtml(value: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function buildStressPopupHtml(props: StressCellProperties): string {
+  const cellId = escapeHtml(props.cell_id);
+  const reserve = escapeHtml(props.reserve);
+  const level = escapeHtml(props.level);
+  const levelColor = STRESS_LEVEL_COLOR[props.level] ?? '#2B7BB9';
+  const indexVal = Number.isFinite(props.index) ? props.index.toFixed(2) : '—';
+
+  const barRow = (label: string, val: number | null) => {
+    if (val === null || val === undefined) {
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;margin-top:4px;">
+          <span>${escapeHtml(label)}</span>
+          <span style="color:#5E6660;font-style:italic;">no open water</span>
+        </div>`;
+    }
+    const pct = Math.max(0, Math.min(100, Math.round(val * 100)));
+    return `
+      <div style="margin-top:4px;">
+        <div style="display:flex;justify-content:space-between;font-size:11px;">
+          <span>${escapeHtml(label)}</span>
+          <span style="font-family:monospace;font-weight:600;">${pct}%</span>
+        </div>
+        <div style="height:5px;border-radius:3px;background:#EAE2D3;overflow:hidden;margin-top:2px;">
+          <div style="height:100%;width:${pct}%;background:${levelColor};"></div>
+        </div>
+      </div>`;
+  };
+
+  const forecastHtml =
+    props.forecast !== null && props.forecast !== undefined
+      ? `<div style="margin-top:8px;padding-top:6px;border-top:1px solid #D6CCB9;font-size:11px;">
+           <div style="font-weight:700;margin-bottom:2px;">Next period forecast</div>
+           <div>Water loss next period: <strong>${Math.round(props.forecast.waterLossNext * 100)}%</strong></div>
+           <div>Fire chance next period: <strong>${Math.round(props.forecast.fireProbNext * 100)}%</strong></div>
+         </div>`
+      : '';
+
+  return `
+    <div style="min-width:210px;font-family:'Public Sans',sans-serif;color:#1B1F1D;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
+        <strong style="font-family:monospace;font-size:12px;">${cellId}</strong>
+        <span style="padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;text-transform:uppercase;background:${levelColor};color:#FFFFFF;">${level}</span>
+      </div>
+      <div style="font-size:12px;margin-bottom:6px;">
+        ${reserve} · Index: <strong>${indexVal}</strong>
+      </div>
+      ${barRow(STRESS_COMPONENT_LABELS.ndmi, props.components?.ndmi ?? null)}
+      ${barRow(STRESS_COMPONENT_LABELS.rain, props.components?.rain ?? null)}
+      ${barRow(STRESS_COMPONENT_LABELS.lst, props.components?.lst ?? null)}
+      ${barRow(STRESS_COMPONENT_LABELS.water, props.components?.water ?? null)}
+      ${forecastHtml}
+    </div>
+  `;
+}
+
 function buildWaterTooltipHtml(props: WaterCellProperties): string {
   const cellId = escapeHtml(props.cell_id);
   const reserve = escapeHtml(props.reserve);
@@ -66,6 +133,58 @@ function buildWaterTooltipHtml(props: WaterCellProperties): string {
     </div>
   `;
 }
+
+interface StressGridCanvasLayerProps {
+  stressGrid: StressGridGeoJSON | null;
+  visible: boolean;
+}
+
+const StressGridCanvasLayer: React.FC<StressGridCanvasLayerProps> = ({
+  stressGrid,
+  visible,
+}) => {
+  const map = useMap();
+  const layerRef = useRef<L.GeoJSON | null>(null);
+
+  useEffect(() => {
+    if (layerRef.current) {
+      map.removeLayer(layerRef.current);
+      layerRef.current = null;
+    }
+    if (!visible || !stressGrid) return;
+
+    const geoLayer = L.geoJSON(stressGrid as GeoJSON.GeoJsonObject, {
+      style: (feature) => {
+        const props = feature?.properties as StressCellProperties | undefined;
+        const level = (props?.level ?? 'normal') as StressLevel;
+        const fillColor = STRESS_LEVEL_COLOR[level] ?? STRESS_LEVEL_COLOR.normal;
+        return {
+          color: fillColor,
+          weight: 0.9,
+          opacity: 0.75,
+          fillColor,
+          fillOpacity: 0.45,
+        };
+      },
+      onEachFeature: (feature, layer) => {
+        const props = feature.properties as StressCellProperties;
+        layer.bindPopup(() => buildStressPopupHtml(props), { maxWidth: 280 });
+      },
+    });
+
+    geoLayer.addTo(map);
+    layerRef.current = geoLayer;
+
+    return () => {
+      if (layerRef.current) {
+        map.removeLayer(layerRef.current);
+        layerRef.current = null;
+      }
+    };
+  }, [map, stressGrid, visible]);
+
+  return null;
+};
 
 interface MapFocusControllerProps {
   selectedAlert: VerifiedAlert | null;
@@ -356,10 +475,41 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       ? 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'
       : 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}';
 
+  const { hasLayer } = useModules();
+  const fireLayerEnabled = hasLayer('fire-alerts');
+  const waterLayerEnabled = hasLayer('water-stress');
+  const stressLayerEnabled = hasLayer('dry-season-stress');
+
   const [showAlerts, setShowAlerts] = useState<boolean>(true);
   const [internalShowWater, setInternalShowWater] = useState<boolean>(true);
+  const [showStressLayer, setShowStressLayer] = useState<boolean>(false);
+  const [stressGrid, setStressGrid] = useState<StressGridGeoJSON | null>(null);
+  const [stressLoading, setStressLoading] = useState<boolean>(false);
+  const [stressError, setStressError] = useState<string | null>(null);
   const [showIncidents, setShowIncidents] = useState<boolean>(true);
   const reserveTitle = user?.reserve ?? 'All reserves';
+
+  useEffect(() => {
+    if (!showStressLayer || !stressLayerEnabled || stressGrid) return;
+    let cancelled = false;
+    setStressLoading(true);
+    setStressError(null);
+    fetchStressGrid(user?.reserve ?? undefined)
+      .then((grid) => {
+        if (!cancelled) setStressGrid(grid);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setStressError(err instanceof Error ? err.message : 'Unable to load dry-season stress.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setStressLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showStressLayer, stressLayerEnabled, stressGrid, user?.reserve]);
 
   const waterLayerVisible = showWaterLayer ?? internalShowWater;
   const toggleWater = () => {
@@ -398,10 +548,11 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     return `11.5800° N, 76.5500° E · ${reserveTitle.toUpperCase()}`;
   }, [highlightedFeature, highlightedCellId, selectedAlert]);
 
-  const isLoading = alertsLoading || waterLoading;
+  const isLoading = alertsLoading || waterLoading || stressLoading;
   const combinedErrors = [
     alertsError ? { msg: alertsError, retry: onRetryAlerts } : null,
     waterError ? { msg: waterError, retry: onRetryWater } : null,
+    stressError ? { msg: stressError, retry: () => setStressGrid(null) } : null,
   ].filter((x): x is { msg: string; retry: (() => void) | undefined } => x !== null);
 
   return (
@@ -450,41 +601,68 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             flexWrap: 'wrap',
           }}
         >
-          <button
-            type="button"
-            aria-pressed={showAlerts}
-            onClick={() => setShowAlerts((v) => !v)}
-            className="vd-btn vd-btn-secondary"
-            style={{
-              minHeight: '32px',
-              padding: '0 10px',
-              fontSize: '0.78rem',
-              borderColor: showAlerts ? 'var(--fire-dot)' : 'var(--border-glass)',
-              background: showAlerts ? 'var(--rose-tint)' : 'var(--bg-surface)',
-              color: showAlerts ? 'var(--rose-danger)' : 'var(--text-muted)',
-            }}
-          >
-            <Flame size={15} strokeWidth={1.75} aria-hidden="true" />
-            <span>Fire Alerts ({alerts.length})</span>
-          </button>
+          {fireLayerEnabled && (
+            <button
+              type="button"
+              aria-pressed={showAlerts}
+              onClick={() => setShowAlerts((v) => !v)}
+              className="vd-btn vd-btn-secondary"
+              style={{
+                minHeight: '32px',
+                padding: '0 10px',
+                fontSize: '0.78rem',
+                borderColor: showAlerts ? 'var(--fire-dot)' : 'var(--border-glass)',
+                background: showAlerts ? 'var(--rose-tint)' : 'var(--bg-surface)',
+                color: showAlerts ? 'var(--rose-danger)' : 'var(--text-muted)',
+              }}
+            >
+              <Flame size={15} strokeWidth={1.75} aria-hidden="true" />
+              <span>Fire Alerts ({alerts.length})</span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            aria-pressed={waterLayerVisible}
-            onClick={toggleWater}
-            className="vd-btn vd-btn-secondary"
-            style={{
-              minHeight: '32px',
-              padding: '0 10px',
-              fontSize: '0.78rem',
-              borderColor: waterLayerVisible ? 'var(--water-dot)' : 'var(--border-glass)',
-              background: waterLayerVisible ? 'var(--cyan-tint)' : 'var(--bg-surface)',
-              color: waterLayerVisible ? 'var(--cyan-ai)' : 'var(--text-muted)',
-            }}
-          >
-            <Droplets size={15} strokeWidth={1.75} aria-hidden="true" />
-            <span>Water Stress ({waterGrid?.features.length ?? 0})</span>
-          </button>
+          {waterLayerEnabled && (
+            <button
+              type="button"
+              aria-pressed={waterLayerVisible}
+              onClick={toggleWater}
+              className="vd-btn vd-btn-secondary"
+              style={{
+                minHeight: '32px',
+                padding: '0 10px',
+                fontSize: '0.78rem',
+                borderColor: waterLayerVisible ? 'var(--water-dot)' : 'var(--border-glass)',
+                background: waterLayerVisible ? 'var(--cyan-tint)' : 'var(--bg-surface)',
+                color: waterLayerVisible ? 'var(--cyan-ai)' : 'var(--text-muted)',
+              }}
+            >
+              <Droplets size={15} strokeWidth={1.75} aria-hidden="true" />
+              <span>Water Stress ({waterGrid?.features.length ?? 0})</span>
+            </button>
+          )}
+
+          {stressLayerEnabled && (
+            <button
+              type="button"
+              aria-pressed={showStressLayer}
+              onClick={() => setShowStressLayer((v) => !v)}
+              className="vd-btn vd-btn-secondary"
+              style={{
+                minHeight: '32px',
+                padding: '0 10px',
+                fontSize: '0.78rem',
+                borderColor: showStressLayer ? 'var(--amber-warning)' : 'var(--border-glass)',
+                background: showStressLayer ? 'var(--amber-tint)' : 'var(--bg-surface)',
+                color: showStressLayer ? 'var(--amber-warning)' : 'var(--text-muted)',
+              }}
+            >
+              <Thermometer size={15} strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                Dry-season stress
+                {showStressLayer && stressGrid ? ` (${stressGrid.features.length})` : ''}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -685,14 +863,19 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
 
           <WaterGridCanvasLayer
             waterGrid={waterGrid}
-            visible={waterLayerVisible}
+            visible={waterLayerEnabled && waterLayerVisible}
             highlightedCellId={highlightedCellId}
+          />
+
+          <StressGridCanvasLayer
+            stressGrid={stressGrid}
+            visible={stressLayerEnabled && showStressLayer}
           />
 
           <AlertClusterLayer
             alerts={alerts}
             selectedAlertId={selectedAlertId}
-            visible={showAlerts}
+            visible={fireLayerEnabled && showAlerts}
             onSelectAlert={onSelectAlert}
           />
 
@@ -808,6 +991,50 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
               <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                 Forecast cells: chance water halves within 32 days · Other cells: distance to nearest open water (1.0 = 5 km or more)
               </div>
+            </div>
+          )}
+
+          {stressLayerEnabled && showStressLayer && (
+            <div
+              style={{
+                borderTop: '1px solid var(--border-glass)',
+                paddingTop: '6px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 600 }}>Dry-season stress:</span>
+                {(['normal', 'moderate', 'high', 'severe'] as StressLevel[]).map((lvl) => (
+                  <span
+                    key={lvl}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                      fontSize: '0.68rem',
+                      textTransform: 'capitalize',
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        width: '10px',
+                        height: '10px',
+                        borderRadius: '2px',
+                        background: STRESS_LEVEL_COLOR[lvl],
+                      }}
+                    />
+                    {lvl}
+                  </span>
+                ))}
+              </div>
+              {stressGrid && (
+                <div className="vd-mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                  Period {stressGrid.period} · {stressGrid.issueDate}
+                </div>
+              )}
             </div>
           )}
         </div>

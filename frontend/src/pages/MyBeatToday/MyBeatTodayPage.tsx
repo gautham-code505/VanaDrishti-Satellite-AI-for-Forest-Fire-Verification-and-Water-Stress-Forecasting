@@ -7,10 +7,12 @@ import {
   Play,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useModules } from '../../contexts/ModulesContext';
 import { MlDataState } from '../../hooks/useMlData';
 import { createFieldReport } from '../../services/fieldService';
 import {
   fetchEvents,
+  fetchStressSummary,
   getLastCachedEvents,
   postEventVerdict,
 } from '../../services/eventsService';
@@ -19,9 +21,10 @@ import { enqueueVerdict } from '../../services/offlineOutbox';
 import { useFieldI18n } from '../../i18n/useFieldI18n';
 import { listPatrols, updatePatrol } from '../../services/patrolService';
 import { FireVerdict, WaterVerdict } from '../../types/auth';
-import type { InboxEvent } from '../../types/events';
+import type { InboxEvent, StressSummaryRow } from '../../types/events';
 import { Patrol } from '../../types/patrol';
 import { formatDaysToDry } from '../../utils/mlFormatting';
+import { formatStressDriver } from '../../utils/stressFormatting';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
 import { AnimatedCheck } from '../../components/ui/AnimatedCheck';
@@ -41,7 +44,10 @@ interface MyBeatTodayPageProps {
 
 export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
   const { user } = useAuth();
+  const { hasWidget } = useModules();
+  const showStressBeat = hasWidget('stress-beat');
   const { t } = useFieldI18n();
+  const [stressRow, setStressRow] = useState<StressSummaryRow | null>(null);
   const [patrols, setPatrols] = useState<Patrol[]>([]);
   const [patrolsLoading, setPatrolsLoading] = useState<boolean>(true);
   const [patrolError, setPatrolError] = useState<string | null>(null);
@@ -99,7 +105,13 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
       })
       .catch(() => setOpenFireEvents([]))
       .finally(() => setEventsLoading(false));
-  }, [user?.id]);
+
+    if (showStressBeat) {
+      fetchStressSummary(user?.reserve ?? undefined)
+        .then((rows) => setStressRow(rows[0] ?? null))
+        .catch(() => undefined);
+    }
+  }, [user?.id, user?.reserve, showStressBeat]);
 
   const waterCells = useMemo(() => {
     if (!mlData.waterGrid) return [];
@@ -191,6 +203,30 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
         title={t('myBeatTitle')}
         subtitle={`${user?.reserve ?? 'Reserve'} · ${user?.rangeName ?? 'Range'} · ${user?.beatId ?? 'Assigned Beat'}`}
       />
+
+      {showStressBeat && stressRow && (
+        <div
+          className="vd-surface"
+          style={{
+            padding: '10px 14px',
+            fontSize: '0.82rem',
+            color: 'var(--text-main)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '8px',
+            alignItems: 'center',
+          }}
+        >
+          <strong>Dry-season stress ({stressRow.reserve}):</strong>
+          <span className="vd-mono">mean {stressRow.index.toFixed(2)}</span>
+          <span>·</span>
+          <span>
+            {stressRow.severe} severe, {stressRow.high} high cells
+          </span>
+          <span>·</span>
+          <span>Main driver: {formatStressDriver(stressRow.topComponent)}</span>
+        </div>
+      )}
 
       {offlineUpdatedAt && (
         <div

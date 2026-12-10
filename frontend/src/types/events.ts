@@ -224,3 +224,71 @@ export interface ModelsResponse {
   items: ModelVersion[];
   comparison: ModelComparison | null;
 }
+
+export interface ModuleLayerSpec {
+  id: string;
+  kind: string;
+  source: string;
+}
+
+export interface ModuleWidgetSpec {
+  id: string;
+  page: string;
+  roles: Role[];
+}
+
+export interface ModuleInfo {
+  id: string;
+  name: string;
+  eventTypes: string[];
+  layers: ModuleLayerSpec[];
+  widgets: ModuleWidgetSpec[];
+}
+
+export type StressLevel = 'normal' | 'moderate' | 'high' | 'severe';
+
+export interface StressComponents {
+  ndmi: number | null;
+  rain: number | null;
+  lst: number | null;
+  water: number | null;
+}
+
+export interface StressForecast {
+  waterLossNext: number;
+  fireProbNext: number;
+  skillVsClimatology: number;
+}
+
+export interface StressCellProperties {
+  cell_id: string;
+  reserve: string;
+  index: number;
+  level: StressLevel;
+  components: StressComponents;
+  forecast: StressForecast | null;
+}
+
+export interface StressGridFeature {
+  type: 'Feature';
+  geometry: GeoJSON.Polygon | GeoJSON.MultiPolygon;
+  properties: StressCellProperties;
+}
+
+export interface StressGridGeoJSON {
+  type: 'FeatureCollection';
+  issueDate: string;
+  period: string;
+  modelVersion: string;
+  features: StressGridFeature[];
+}
+
+export interface StressSummaryRow {
+  reserve: string;
+  rangeName: string | null;
+  cells: number;
+  index: number;
+  severe: number;
+  high: number;
+  topComponent: keyof StressComponents;
+}

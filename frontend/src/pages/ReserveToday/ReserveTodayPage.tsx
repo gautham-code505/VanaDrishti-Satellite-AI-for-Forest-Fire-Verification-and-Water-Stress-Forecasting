@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { MapPin, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useModules } from '../../contexts/ModulesContext';
 import { MlDataState } from '../../hooks/useMlData';
 import { fetchIncidents, fetchUnits } from '../../services/incidentService';
 import { fetchAuditLog } from '../../services/usersService';
-import { fetchEvents } from '../../services/eventsService';
-import type { InboxEvent } from '../../types/events';
+import { fetchEvents, fetchStressSummary } from '../../services/eventsService';
+import type { InboxEvent, StressSummaryRow } from '../../types/events';
+import { formatStressDriver } from '../../utils/stressFormatting';
 import { AuditEntry } from '../../types/auth';
 import { DispatchUnit, EmergencyIncident } from '../../types/incident';
 import { VerifiedAlert } from '../../types/ml';
@@ -38,6 +40,8 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
   externalSelectedAlert = null,
 }) => {
   const { user, role } = useAuth();
+  const { hasWidget } = useModules();
+  const showStressSummary = hasWidget('stress-summary');
   const isViewer = role === 'VIEWER';
 
   const [incidents, setIncidents] = useState<EmergencyIncident[]>([]);
@@ -48,6 +52,7 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
   const [openEvents, setOpenEvents] = useState<InboxEvent[]>([]);
   const [seasonEvents, setSeasonEvents] = useState<InboxEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState<boolean>(true);
+  const [stressSummary, setStressSummary] = useState<StressSummaryRow[]>([]);
 
   useEffect(() => {
     fetchIncidents()
@@ -81,7 +86,13 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
       })
       .catch(() => undefined)
       .finally(() => setEventsLoading(false));
-  }, [role, incidentsVersion, mlData.alertYear]);
+
+    if (showStressSummary) {
+      fetchStressSummary(user?.reserve ?? undefined)
+        .then(setStressSummary)
+        .catch(() => undefined);
+    }
+  }, [role, incidentsVersion, mlData.alertYear, showStressSummary, user?.reserve]);
 
   useEffect(() => {
     if (externalSelectedAlert) {
@@ -466,6 +477,63 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
           )}
         </section>
       </div>
+
+      {/* Dry-season stress summary widget */}
+      {showStressSummary && (
+        <section className="vd-surface" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>
+              Dry-season stress
+            </h3>
+            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+              1 km cells · empirical percentile vs 2019–2026 normal
+            </span>
+          </div>
+          {stressSummary.length === 0 ? (
+            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+              No dry-season stress summary available yet.
+            </p>
+          ) : (
+            <div className="table-wrapper">
+              <table className="vd-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Reserve</th>
+                    <th scope="col" style={{ textAlign: 'right' }}>Cells</th>
+                    <th scope="col" style={{ textAlign: 'right' }}>Mean index</th>
+                    <th scope="col" style={{ textAlign: 'right' }}>Severe</th>
+                    <th scope="col" style={{ textAlign: 'right' }}>High</th>
+                    <th scope="col">Main driver</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stressSummary.map((row) => (
+                    <tr key={`${row.reserve}-${row.rangeName ?? 'all'}`}>
+                      <td data-label="Reserve" style={{ fontWeight: 600 }}>
+                        {row.reserve}
+                        {row.rangeName ? ` · ${row.rangeName}` : ''}
+                      </td>
+                      <td data-label="Cells" className="vd-mono" style={{ textAlign: 'right' }}>
+                        {row.cells}
+                      </td>
+                      <td data-label="Mean index" className="vd-mono" style={{ textAlign: 'right', fontWeight: 700 }}>
+                        {row.index.toFixed(2)}
+                      </td>
+                      <td data-label="Severe" className="vd-mono" style={{ textAlign: 'right', color: 'var(--rose-danger)', fontWeight: 600 }}>
+                        {row.severe}
+                      </td>
+                      <td data-label="High" className="vd-mono" style={{ textAlign: 'right', color: 'var(--amber-warning)', fontWeight: 600 }}>
+                        {row.high}
+                      </td>
+                      <td data-label="Main driver">{formatStressDriver(row.topComponent)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Verified Alert Stream */}
       <VerifiedAlertsList

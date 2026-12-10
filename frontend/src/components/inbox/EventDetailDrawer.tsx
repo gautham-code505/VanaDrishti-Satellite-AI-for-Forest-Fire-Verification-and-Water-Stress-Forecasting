@@ -42,6 +42,11 @@ import {
   formatLng,
   toPercent,
 } from '../../utils/mlFormatting';
+import {
+  getTopStressDriver,
+  STRESS_COMPONENT_LABELS,
+} from '../../utils/stressFormatting';
+import type { StressComponents, StressForecast } from '../../types/events';
 
 interface EventDetailDrawerProps {
   eventId: string | null;
@@ -403,7 +408,68 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                 >
                   {detail.family === 'FIRE' ? (
                     <Flame size={14} strokeWidth={1.75} />
-                  ) : (
+                  ) : detail.type === 'dry_season_stress' ? (
+              (() => {
+                const comps = (detailsObj.components ?? {}) as Partial<StressComponents>;
+                const forecast = (detailsObj.forecast ?? null) as StressForecast | null;
+                const cellId =
+                  typeof detailsObj.cellId === 'string'
+                    ? detailsObj.cellId
+                    : detail.cellId ?? detail.id;
+                const period =
+                  typeof detailsObj.period === 'string' ? detailsObj.period : '—';
+                const driver = getTopStressDriver(comps);
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>1 km Cell</div>
+                        <div className="vd-mono" style={{ fontWeight: 600 }}>{cellId}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Period</div>
+                        <div className="vd-mono" style={{ fontWeight: 600 }}>{period}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Main driver</div>
+                        <div style={{ fontWeight: 600 }}>{driver}</div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
+                      {(['ndmi', 'rain', 'lst', 'water'] as const).map((key) => {
+                        const val = comps[key] ?? null;
+                        return (
+                          <div key={key}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
+                              <span>{STRESS_COMPONENT_LABELS[key]}</span>
+                              <span className="vd-mono" style={{ color: 'var(--text-muted)' }}>
+                                {val === null || val === undefined
+                                  ? 'no open water'
+                                  : `${Math.round(val * 100)}%`}
+                              </span>
+                            </div>
+                            {val !== null && val !== undefined && (
+                              <div style={{ height: '5px', borderRadius: '3px', background: 'var(--bg-subtle)', overflow: 'hidden', marginTop: '3px' }}>
+                                <div style={{ height: '100%', width: `${Math.round(val * 100)}%`, background: 'var(--amber-warning)' }} />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {forecast !== null && (
+                      <div style={{ paddingTop: '6px', borderTop: '1px solid var(--border-glass)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        Next period forecast: Water loss{' '}
+                        <strong className="vd-mono">{Math.round(forecast.waterLossNext * 100)}%</strong> · Fire chance{' '}
+                        <strong className="vd-mono">{Math.round(forecast.fireProbNext * 100)}%</strong>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
+            ) : (
                     <Droplets size={14} strokeWidth={1.75} />
                   )}
                   {detail.family}
@@ -565,7 +631,68 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
               >
                 {detail.family === 'FIRE' && detail.details?.scored === false ? (
                   <span style={{ color: 'var(--amber-warning)' }}>Scoring…</span>
-                ) : (
+                ) : detail.type === 'dry_season_stress' ? (
+              (() => {
+                const comps = (detailsObj.components ?? {}) as Partial<StressComponents>;
+                const forecast = (detailsObj.forecast ?? null) as StressForecast | null;
+                const cellId =
+                  typeof detailsObj.cellId === 'string'
+                    ? detailsObj.cellId
+                    : detail.cellId ?? detail.id;
+                const period =
+                  typeof detailsObj.period === 'string' ? detailsObj.period : '—';
+                const driver = getTopStressDriver(comps);
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>1 km Cell</div>
+                        <div className="vd-mono" style={{ fontWeight: 600 }}>{cellId}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Period</div>
+                        <div className="vd-mono" style={{ fontWeight: 600 }}>{period}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Main driver</div>
+                        <div style={{ fontWeight: 600 }}>{driver}</div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
+                      {(['ndmi', 'rain', 'lst', 'water'] as const).map((key) => {
+                        const val = comps[key] ?? null;
+                        return (
+                          <div key={key}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
+                              <span>{STRESS_COMPONENT_LABELS[key]}</span>
+                              <span className="vd-mono" style={{ color: 'var(--text-muted)' }}>
+                                {val === null || val === undefined
+                                  ? 'no open water'
+                                  : `${Math.round(val * 100)}%`}
+                              </span>
+                            </div>
+                            {val !== null && val !== undefined && (
+                              <div style={{ height: '5px', borderRadius: '3px', background: 'var(--bg-subtle)', overflow: 'hidden', marginTop: '3px' }}>
+                                <div style={{ height: '100%', width: `${Math.round(val * 100)}%`, background: 'var(--amber-warning)' }} />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {forecast !== null && (
+                      <div style={{ paddingTop: '6px', borderTop: '1px solid var(--border-glass)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        Next period forecast: Water loss{' '}
+                        <strong className="vd-mono">{Math.round(forecast.waterLossNext * 100)}%</strong> · Fire chance{' '}
+                        <strong className="vd-mono">{Math.round(forecast.fireProbNext * 100)}%</strong>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
+            ) : (
                   <>
                     {detail.confidence != null ? toPercent(detail.confidence) : '—'}{' '}
                     {detail.confidenceLow != null && detail.confidenceHigh != null && (
@@ -641,7 +768,11 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                 color: 'var(--text-muted)',
               }}
             >
-              {detail.family === 'FIRE' ? 'Fire signal details' : 'Water cell details (1 km grid)'}
+              {detail.family === 'FIRE'
+                ? 'Fire signal details'
+                : detail.type === 'dry_season_stress'
+                ? 'Dry-season stress cell (1 km grid)'
+                : 'Water cell details (1 km grid)'}
             </h4>
 
             {detail.family === 'FIRE' ? (
@@ -693,6 +824,67 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                   </ul>
                 )}
               </div>
+            ) : detail.type === 'dry_season_stress' ? (
+              (() => {
+                const comps = (detailsObj.components ?? {}) as Partial<StressComponents>;
+                const forecast = (detailsObj.forecast ?? null) as StressForecast | null;
+                const cellId =
+                  typeof detailsObj.cellId === 'string'
+                    ? detailsObj.cellId
+                    : detail.cellId ?? detail.id;
+                const period =
+                  typeof detailsObj.period === 'string' ? detailsObj.period : '—';
+                const driver = getTopStressDriver(comps);
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>1 km Cell</div>
+                        <div className="vd-mono" style={{ fontWeight: 600 }}>{cellId}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Period</div>
+                        <div className="vd-mono" style={{ fontWeight: 600 }}>{period}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Main driver</div>
+                        <div style={{ fontWeight: 600 }}>{driver}</div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
+                      {(['ndmi', 'rain', 'lst', 'water'] as const).map((key) => {
+                        const val = comps[key] ?? null;
+                        return (
+                          <div key={key}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
+                              <span>{STRESS_COMPONENT_LABELS[key]}</span>
+                              <span className="vd-mono" style={{ color: 'var(--text-muted)' }}>
+                                {val === null || val === undefined
+                                  ? 'no open water'
+                                  : `${Math.round(val * 100)}%`}
+                              </span>
+                            </div>
+                            {val !== null && val !== undefined && (
+                              <div style={{ height: '5px', borderRadius: '3px', background: 'var(--bg-subtle)', overflow: 'hidden', marginTop: '3px' }}>
+                                <div style={{ height: '100%', width: `${Math.round(val * 100)}%`, background: 'var(--amber-warning)' }} />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {forecast !== null && (
+                      <div style={{ paddingTop: '6px', borderTop: '1px solid var(--border-glass)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        Next period forecast: Water loss{' '}
+                        <strong className="vd-mono">{Math.round(forecast.waterLossNext * 100)}%</strong> · Fire chance{' '}
+                        <strong className="vd-mono">{Math.round(forecast.fireProbNext * 100)}%</strong>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
             ) : (
               <div
                 style={{
@@ -957,7 +1149,68 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       {t('cantReach')}
                     </button>
                   </>
-                ) : (
+                ) : detail.type === 'dry_season_stress' ? (
+              (() => {
+                const comps = (detailsObj.components ?? {}) as Partial<StressComponents>;
+                const forecast = (detailsObj.forecast ?? null) as StressForecast | null;
+                const cellId =
+                  typeof detailsObj.cellId === 'string'
+                    ? detailsObj.cellId
+                    : detail.cellId ?? detail.id;
+                const period =
+                  typeof detailsObj.period === 'string' ? detailsObj.period : '—';
+                const driver = getTopStressDriver(comps);
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>1 km Cell</div>
+                        <div className="vd-mono" style={{ fontWeight: 600 }}>{cellId}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Period</div>
+                        <div className="vd-mono" style={{ fontWeight: 600 }}>{period}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Main driver</div>
+                        <div style={{ fontWeight: 600 }}>{driver}</div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
+                      {(['ndmi', 'rain', 'lst', 'water'] as const).map((key) => {
+                        const val = comps[key] ?? null;
+                        return (
+                          <div key={key}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
+                              <span>{STRESS_COMPONENT_LABELS[key]}</span>
+                              <span className="vd-mono" style={{ color: 'var(--text-muted)' }}>
+                                {val === null || val === undefined
+                                  ? 'no open water'
+                                  : `${Math.round(val * 100)}%`}
+                              </span>
+                            </div>
+                            {val !== null && val !== undefined && (
+                              <div style={{ height: '5px', borderRadius: '3px', background: 'var(--bg-subtle)', overflow: 'hidden', marginTop: '3px' }}>
+                                <div style={{ height: '100%', width: `${Math.round(val * 100)}%`, background: 'var(--amber-warning)' }} />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {forecast !== null && (
+                      <div style={{ paddingTop: '6px', borderTop: '1px solid var(--border-glass)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        Next period forecast: Water loss{' '}
+                        <strong className="vd-mono">{Math.round(forecast.waterLossNext * 100)}%</strong> · Fire chance{' '}
+                        <strong className="vd-mono">{Math.round(forecast.fireProbNext * 100)}%</strong>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
+            ) : (
                   <>
                     <button
                       type="button"
@@ -1025,6 +1278,67 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
               <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                 No field verdicts submitted yet.
               </p>
+            ) : detail.type === 'dry_season_stress' ? (
+              (() => {
+                const comps = (detailsObj.components ?? {}) as Partial<StressComponents>;
+                const forecast = (detailsObj.forecast ?? null) as StressForecast | null;
+                const cellId =
+                  typeof detailsObj.cellId === 'string'
+                    ? detailsObj.cellId
+                    : detail.cellId ?? detail.id;
+                const period =
+                  typeof detailsObj.period === 'string' ? detailsObj.period : '—';
+                const driver = getTopStressDriver(comps);
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>1 km Cell</div>
+                        <div className="vd-mono" style={{ fontWeight: 600 }}>{cellId}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Period</div>
+                        <div className="vd-mono" style={{ fontWeight: 600 }}>{period}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Main driver</div>
+                        <div style={{ fontWeight: 600 }}>{driver}</div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
+                      {(['ndmi', 'rain', 'lst', 'water'] as const).map((key) => {
+                        const val = comps[key] ?? null;
+                        return (
+                          <div key={key}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
+                              <span>{STRESS_COMPONENT_LABELS[key]}</span>
+                              <span className="vd-mono" style={{ color: 'var(--text-muted)' }}>
+                                {val === null || val === undefined
+                                  ? 'no open water'
+                                  : `${Math.round(val * 100)}%`}
+                              </span>
+                            </div>
+                            {val !== null && val !== undefined && (
+                              <div style={{ height: '5px', borderRadius: '3px', background: 'var(--bg-subtle)', overflow: 'hidden', marginTop: '3px' }}>
+                                <div style={{ height: '100%', width: `${Math.round(val * 100)}%`, background: 'var(--amber-warning)' }} />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {forecast !== null && (
+                      <div style={{ paddingTop: '6px', borderTop: '1px solid var(--border-glass)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        Next period forecast: Water loss{' '}
+                        <strong className="vd-mono">{Math.round(forecast.waterLossNext * 100)}%</strong> · Fire chance{' '}
+                        <strong className="vd-mono">{Math.round(forecast.fireProbNext * 100)}%</strong>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {detail.verdicts.map((v) => (
@@ -1081,6 +1395,67 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
               <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                 No audit history entries.
               </p>
+            ) : detail.type === 'dry_season_stress' ? (
+              (() => {
+                const comps = (detailsObj.components ?? {}) as Partial<StressComponents>;
+                const forecast = (detailsObj.forecast ?? null) as StressForecast | null;
+                const cellId =
+                  typeof detailsObj.cellId === 'string'
+                    ? detailsObj.cellId
+                    : detail.cellId ?? detail.id;
+                const period =
+                  typeof detailsObj.period === 'string' ? detailsObj.period : '—';
+                const driver = getTopStressDriver(comps);
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>1 km Cell</div>
+                        <div className="vd-mono" style={{ fontWeight: 600 }}>{cellId}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Period</div>
+                        <div className="vd-mono" style={{ fontWeight: 600 }}>{period}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Main driver</div>
+                        <div style={{ fontWeight: 600 }}>{driver}</div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
+                      {(['ndmi', 'rain', 'lst', 'water'] as const).map((key) => {
+                        const val = comps[key] ?? null;
+                        return (
+                          <div key={key}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
+                              <span>{STRESS_COMPONENT_LABELS[key]}</span>
+                              <span className="vd-mono" style={{ color: 'var(--text-muted)' }}>
+                                {val === null || val === undefined
+                                  ? 'no open water'
+                                  : `${Math.round(val * 100)}%`}
+                              </span>
+                            </div>
+                            {val !== null && val !== undefined && (
+                              <div style={{ height: '5px', borderRadius: '3px', background: 'var(--bg-subtle)', overflow: 'hidden', marginTop: '3px' }}>
+                                <div style={{ height: '100%', width: `${Math.round(val * 100)}%`, background: 'var(--amber-warning)' }} />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {forecast !== null && (
+                      <div style={{ paddingTop: '6px', borderTop: '1px solid var(--border-glass)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        Next period forecast: Water loss{' '}
+                        <strong className="vd-mono">{Math.round(forecast.waterLossNext * 100)}%</strong> · Fire chance{' '}
+                        <strong className="vd-mono">{Math.round(forecast.fireProbNext * 100)}%</strong>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {detail.history.map((h, idx) => (

@@ -22,6 +22,9 @@ import {
   IngestRun,
   ModelVersion,
   ModelsResponse,
+  ModuleInfo,
+  StressGridGeoJSON,
+  StressSummaryRow,
 } from '../types/events';
 
 export interface EventsQueryParams {
@@ -296,4 +299,40 @@ export function promoteModel(version: string, reason: string): Promise<ModelVers
       body: JSON.stringify({ reason }),
     }
   );
+}
+
+export async function fetchModules(): Promise<ModuleInfo[]> {
+  try {
+    return await apiRequest<ModuleInfo[]>('/api/modules');
+  } catch (err) {
+    if (err instanceof NetworkOfflineError) {
+      return [];
+    }
+    throw err;
+  }
+}
+
+export async function fetchStressGrid(reserve?: string): Promise<StressGridGeoJSON> {
+  const qs = buildQuery({ reserve: reserve || undefined });
+  try {
+    return await apiRequest<StressGridGeoJSON>(`/api/stress/grid${qs}`);
+  } catch (err) {
+    if (err instanceof NetworkOfflineError) {
+      const mod = await import('@mocks/mock_stress_grid.geojson?raw');
+      return JSON.parse(mod.default) as StressGridGeoJSON;
+    }
+    throw err;
+  }
+}
+
+export async function fetchStressSummary(reserve?: string): Promise<StressSummaryRow[]> {
+  const qs = buildQuery({ reserve: reserve || undefined });
+  try {
+    return await apiRequest<StressSummaryRow[]>(`/api/stress/summary${qs}`);
+  } catch (err) {
+    if (err instanceof NetworkOfflineError) {
+      return [];
+    }
+    throw err;
+  }
 }

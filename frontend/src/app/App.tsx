@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from
 import { AlertTriangle, ShieldAlert, X } from 'lucide-react';
 import '../styles/index.css';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
+import { ModulesProvider } from '../contexts/ModulesContext';
 import { ROLE_HOME_TAB, ROLE_TABS, TabType } from '../config/roles';
 import { Header } from '../components/ui/Header';
 import { Sidebar } from '../components/ui/Sidebar';
@@ -651,7 +652,9 @@ const AppShell: React.FC = () => {
 
 export const App: React.FC = () => (
   <AuthProvider>
-    <AppShell />
+    <ModulesProvider>
+      <AppShell />
+    </ModulesProvider>
   </AuthProvider>
 );
 

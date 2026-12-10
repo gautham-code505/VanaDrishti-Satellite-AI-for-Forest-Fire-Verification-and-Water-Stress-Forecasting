@@ -24,6 +24,8 @@ import { EventDetailDrawer } from '../../components/inbox/EventDetailDrawer';
 import { DataSourcesPanel } from '../../components/inbox/DataSourcesPanel';
 import { EventProvenanceChips } from '../../components/inbox/EventProvenanceChips';
 import { RESERVES } from '../../utils/mlFormatting';
+import { getTopStressDriver } from '../../utils/stressFormatting';
+import type { StressComponents } from '../../types/events';
 
 const InboxMap = lazy(() =>
   import('../../components/inbox/InboxMap').then((m) => ({ default: m.InboxMap }))
@@ -508,6 +510,22 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
                         }}
                       >
                         <span>{ev.reserve}</span>
+                        {ev.type === 'dry_season_stress' && (
+                          <>
+                            <span>·</span>
+                            <span className="vd-mono">
+                              {typeof ev.details?.cellId === 'string'
+                                ? ev.details.cellId
+                                : ev.cellId ?? ev.id}
+                            </span>
+                            <span>·</span>
+                            <span>
+                              {getTopStressDriver(
+                                ev.details?.components as Partial<StressComponents> | undefined
+                              )}
+                            </span>
+                          </>
+                        )}
                         <span>·</span>
                         <span>{formatObservedAt(ev.observedAt)}</span>
                         <span>·</span>
