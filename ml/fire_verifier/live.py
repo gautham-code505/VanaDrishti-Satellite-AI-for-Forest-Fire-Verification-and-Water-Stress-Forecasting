@@ -10,7 +10,8 @@ Runs every 3 hours on GitHub Actions (.github/workflows/firms.yml). Each run:
 If Earth Engine fails, the detections are still sent, unscored (`details.scored: false`); the next run re-sends them
 scored and the server updates them.
 
-Environment (GitHub secrets): FIRMS_MAP_KEY, VD_API_URL, VD_INGEST_KEY_FIRMS, EE_PROJECT, EE_SERVICE_ACCOUNT_KEY.
+Environment (GitHub): secrets FIRMS_MAP_KEY, VD_INGEST_KEY_FIRMS; variables VD_API_URL, EE_PROJECT; Earth Engine signs in
+keylessly through Workload Identity Federation (google-github-actions/auth), or EE_SERVICE_ACCOUNT_KEY if keys are allowed.
 
 Usage (run from ml/):
   python -m fire_verifier.live --dry-run       # synthetic detections + synthetic features, prints records, sends nothing

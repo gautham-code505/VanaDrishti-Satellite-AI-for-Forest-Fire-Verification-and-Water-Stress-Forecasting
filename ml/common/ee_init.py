@@ -50,6 +50,14 @@ def service_account_credentials(ee):
 
     raw = os.environ.get("EE_SERVICE_ACCOUNT_KEY", "").strip()
     if not raw:
+        if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
+            # Keyless sign-in: GitHub Actions' google-github-actions/auth (Workload Identity Federation) writes a
+            # short-lived credential file and sets this variable. No key exists anywhere.
+            import google.auth
+
+            creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/earthengine",
+                                                   "https://www.googleapis.com/auth/cloud-platform"])
+            return creds
         return None
     try:
         email = json.loads(raw)["client_email"]
