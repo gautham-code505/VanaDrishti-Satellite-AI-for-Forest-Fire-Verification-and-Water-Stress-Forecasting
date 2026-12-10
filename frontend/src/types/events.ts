@@ -330,3 +330,92 @@ export interface HandCheckProgress {
   mine: number;
   agreement: number | null;
 }
+
+export interface MonthlyReportTotals {
+  events: number;
+  open: number;
+  resolved: number;
+  falseAlarm: number;
+  verified: number;
+  verdicts: number;
+  medianResponseHours: number | null;
+  photos: number;
+  voiceNotes: number;
+}
+
+export interface MonthlyReportByType {
+  type: string;
+  family: string;
+  events: number;
+  open: number;
+  resolved: number;
+  falseAlarm: number;
+  verdicts: number;
+  medianResponseHours: number | null;
+}
+
+export interface MonthlyReportByRange {
+  rangeName: string;
+  events: number;
+  open: number;
+  verdicts: number;
+  medianResponseHours: number | null;
+}
+
+export interface MonthlyReport {
+  reserve: string;
+  rangeName: string | null;
+  month: string;
+  generatedAt: string;
+  generatedBy: string;
+  totals: MonthlyReportTotals;
+  byType: MonthlyReportByType[];
+  byRange: MonthlyReportByRange[];
+  fire: {
+    alerts: number;
+    modelLabels: {
+      verified: number;
+      uncertain: number;
+      likely_false: number;
+    };
+    fieldChecked: number;
+    fieldFire: number;
+    fieldNoFire: number;
+    modelAgreement: number | null;
+  };
+  water: {
+    cellsAtRisk: number;
+    cellsChecked: number;
+    dry: number;
+    low: number;
+    ok: number;
+  };
+  clearing: {
+    alerts: number;
+    areaHa: number;
+    cleared: number;
+    natural: number;
+    unverified: number;
+  };
+  stress: {
+    cells: number;
+    index: number;
+    severe: number;
+    high: number;
+    topComponent: keyof StressComponents;
+  } | null;
+  sources: Array<{
+    id: string;
+    name: string;
+    runs: number;
+    ok: number;
+    failed: number;
+    lastRunAt: string | null;
+  }>;
+  modelChanges: Array<{
+    at: string;
+    action: string;
+    detail: string;
+  }>;
+  notes: string[];
+}

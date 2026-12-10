@@ -1034,3 +1034,70 @@ html[data-theme='dark'] .vd-main::before {
     transform: none !important;
   }
 }
+
+.vd-print-footer {
+  display: none;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 14mm 12mm 18mm 12mm;
+  @bottom-right {
+    content: "page " counter(page);
+    font-size: 9pt;
+    color: #4A514C;
+  }
+}
+
+@media print {
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #1B1F1D !important;
+  }
+
+  .vd-header,
+  .vd-sidebar,
+  .vd-mobile-tabbar,
+  .no-print {
+    display: none !important;
+  }
+
+  .vd-workspace,
+  .vd-main,
+  .vd-page {
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+  }
+
+  .vd-main::before {
+    display: none !important;
+  }
+
+  .vd-surface,
+  .vd-print-block {
+    background: #FFFFFF !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 10px;
+  }
+
+  table,
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .vd-print-footer {
+    display: block !important;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    font-size: 9pt;
+    color: #4A514C;
+  }
+}

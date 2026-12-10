@@ -26,6 +26,7 @@ import {
   ModelVersion,
   ModelsResponse,
   ModuleInfo,
+  MonthlyReport,
   StressGridGeoJSON,
   StressSummaryRow,
 } from '../types/events';
@@ -471,4 +472,48 @@ export function postHandCheckLabel(
       body: JSON.stringify({ label, note }),
     }
   );
+}
+
+export function fetchMonthlyReport(reserve: string, month: string): Promise<MonthlyReport> {
+  const qs = buildQuery({ reserve, month, format: 'json' });
+  return apiRequest<MonthlyReport>(`/api/reports/monthly${qs}`);
+}
+
+export async function downloadMonthlyReportCsv(
+  reserve: string,
+  month: string
+): Promise<string> {
+  const qs = buildQuery({ reserve, month, format: 'csv' });
+  const token = getStoredToken();
+  let res: Response;
+  try {
+    res = await fetch(`/api/reports/monthly${qs}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+  } catch (err) {
+    throw new NetworkOfflineError(err instanceof Error ? err.message : 'Offline');
+  }
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const body = (await res.json()) as { detail?: string };
+      if (body?.detail) detail = body.detail;
+    } catch {
+      // ignore
+    }
+    throw new ApiError(res.status, detail);
+  }
+  const cd = res.headers.get('Content-Disposition') || '';
+  const match = /filename="?([^";]+)"?/i.exec(cd);
+  const filename = match?.[1] || `vanadrishti_${reserve}_${month}.csv`;
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return filename;
 }
