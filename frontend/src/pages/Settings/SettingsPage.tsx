@@ -1,10 +1,22 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Save } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { useAuth } from '../../contexts/AuthContext';
+import { subscribeOutbox } from '../../services/offlineOutbox';
 import { FIELD_LANGUAGES, FieldLang, useFieldI18n } from '../../i18n/useFieldI18n';
 
 export const SettingsPage: React.FC = () => {
+  const { user } = useAuth();
   const { lang, setLang } = useFieldI18n();
+  const [hasOtherUsersWaiting, setHasOtherUsersWaiting] = useState<boolean>(false);
+
+  useEffect(() => {
+    return subscribeOutbox((snap) => {
+      setHasOtherUsersWaiting(
+        snap.items.some((item) => item.userId !== (user?.id ?? ''))
+      );
+    });
+  }, [user?.id]);
   const [telemetryInterval, setTelemetryInterval] = useState<number>(5);
   const [enableSound, setEnableSound] = useState<boolean>(true);
   const [aiConfidenceThreshold, setAiConfidenceThreshold] = useState<number>(85);
@@ -44,6 +56,22 @@ export const SettingsPage: React.FC = () => {
           <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
             Saved in localStorage (&quot;vd-lang&quot;). Non-English translations are machine drafts.
           </span>
+          {hasOtherUsersWaiting && (
+            <div
+              role="status"
+              style={{
+                padding: '8px 12px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--amber-warning)',
+                background: 'var(--amber-tint)',
+                color: 'var(--amber-warning)',
+                fontSize: '0.8rem',
+                fontWeight: 600,
+              }}
+            >
+              Items waiting for another user
+            </div>
+          )}
         </div>
 
         <div className="vd-surface" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>

@@ -9,9 +9,12 @@ import {
   fetchCurrentUser,
   loginWithPassword,
 } from '../services/authService';
+import { clearEventsCaches } from '../services/eventsService';
+import { clearDroppedNotices, flushOutbox } from '../services/offlineOutbox';
 
 const USER_KEY = 'vanadrishti_user';
 const LAST_USERNAME_KEY = 'vanadrishti_last_username';
+const LAST_CACHE_USER_KEY = 'vd_last_cache_user';
 
 function readStoredUser(): User | null {
   try {
@@ -84,6 +87,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [shouldFocusPassword, setShouldFocusPassword] = useState<boolean>(false);
 
   const signOut = useCallback((bannerMessage?: string) => {
+    void clearEventsCaches();
+    void clearDroppedNotices();
     setStoredToken(null);
     writeStoredUser(null);
     setAccessToken(null);
@@ -93,6 +98,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const switchRole = useCallback(() => {
+    void clearEventsCaches();
+    void clearDroppedNotices();
     const currentUsername = user?.username ?? readLastUsername();
     if (currentUsername) {
       writeLastUsername(currentUsername);
@@ -133,6 +140,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [accessToken]);
 
   const completeSession = useCallback((res: TokenResponse): User => {
+    try {
+      const prevCacheUser = localStorage.getItem(LAST_CACHE_USER_KEY);
+      if (prevCacheUser && prevCacheUser !== res.user.id) {
+        void clearEventsCaches();
+      }
+      localStorage.setItem(LAST_CACHE_USER_KEY, res.user.id);
+    } catch {
+      // ignore storage errors
+    }
     setStoredToken(res.accessToken);
     writeStoredUser(res.user);
     writeLastUsername(res.user.username);
@@ -142,6 +158,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthBanner(null);
     setShouldFocusPassword(false);
     setForbiddenToast(null);
+    void flushOutbox();
     return res.user;
   }, []);
 

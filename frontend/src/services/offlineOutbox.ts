@@ -1,7 +1,12 @@
-import { get, set } from 'idb-keyval';
+import { del, get, set } from 'idb-keyval';
 import type { EventVerdictValue } from '../types/events';
 import { ApiError, getStoredToken, NetworkOfflineError } from './apiClient';
-import { patchEvent, postEventAttachment, postEventVerdict } from './eventsService';
+import {
+  getCurrentSessionUserId,
+  patchEvent,
+  postEventAttachment,
+  postEventVerdict,
+} from './eventsService';
 
 const OUTBOX_KEY = 'vd_offline_outbox';
 const DROPPED_KEY = 'vd_offline_dropped';
@@ -10,6 +15,7 @@ export type OutboxItemKind = 'VERIFYING' | 'VERDICT' | 'ATTACHMENT';
 
 export interface OutboxBaseItem {
   clientId: string;
+  userId: string;
   eventId: string;
   offlineCreatedAt: string;
   seq: number;
@@ -119,10 +125,23 @@ export async function dismissDroppedNotice(clientId: string): Promise<void> {
   await saveDropped(cachedDropped.filter((d) => d.clientId !== clientId));
 }
 
+export async function clearDroppedNotices(): Promise<void> {
+  cachedDropped = [];
+  try {
+    await del(DROPPED_KEY);
+  } catch {
+    // ignore storage errors
+  }
+  notify();
+}
+
 export async function enqueueVerifying(eventId: string): Promise<OutboxVerifyingItem> {
+  const userId = getCurrentSessionUserId();
+  if (!userId) throw new Error('Sign in required to queue offline actions.');
   await loadState();
   const item: OutboxVerifyingItem = {
     clientId: crypto.randomUUID(),
+    userId,
     kind: 'VERIFYING',
     eventId,
     offlineCreatedAt: new Date().toISOString(),
@@ -139,15 +158,18 @@ export async function enqueueVerdict(
   note: string,
   clientId?: string
 ): Promise<OutboxVerdictItem> {
+  const userId = getCurrentSessionUserId();
+  if (!userId) throw new Error('Sign in required to queue offline actions.');
   await loadState();
   const cid = clientId ?? crypto.randomUUID();
-  const existing = cachedItems.find((i) => i.clientId === cid);
+  const existing = cachedItems.find((i) => i.clientId === cid && i.userId === userId);
   if (existing && existing.kind === 'VERDICT') {
     void flushOutbox();
     return existing;
   }
   const item: OutboxVerdictItem = {
     clientId: cid,
+    userId,
     kind: 'VERDICT',
     eventId,
     verdict,
@@ -169,10 +191,13 @@ export async function enqueueAttachment(params: {
   verdictClientId?: string | null;
   clientId?: string;
 }): Promise<OutboxAttachmentItem> {
+  const userId = getCurrentSessionUserId();
+  if (!userId) throw new Error('Sign in required to queue offline actions.');
   await loadState();
   const cid = params.clientId ?? crypto.randomUUID();
   const item: OutboxAttachmentItem = {
     clientId: cid,
+    userId,
     kind: 'ATTACHMENT',
     eventId: params.eventId,
     attachmentKind: params.attachmentKind,
@@ -218,7 +243,8 @@ export async function flushOutbox(): Promise<{ sent: number; remaining: number }
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return { sent: 0, remaining: cachedItems.length };
   }
-  if (!getStoredToken()) {
+  const currentUserId = getCurrentSessionUserId();
+  if (!currentUserId || !getStoredToken()) {
     return { sent: 0, remaining: cachedItems.length };
   }
 
@@ -228,11 +254,13 @@ export async function flushOutbox(): Promise<{ sent: number; remaining: number }
 
   try {
     await loadState();
-    const queue = [...cachedItems].sort((a, b) => {
-      const seqDiff = a.seq - b.seq;
-      if (seqDiff !== 0) return seqDiff;
-      return KIND_ORDER[a.kind] - KIND_ORDER[b.kind];
-    });
+    const queue = cachedItems
+      .filter((item) => item.userId === currentUserId)
+      .sort((a, b) => {
+        const seqDiff = a.seq - b.seq;
+        if (seqDiff !== 0) return seqDiff;
+        return KIND_ORDER[a.kind] - KIND_ORDER[b.kind];
+      });
 
     for (const item of queue) {
       try {

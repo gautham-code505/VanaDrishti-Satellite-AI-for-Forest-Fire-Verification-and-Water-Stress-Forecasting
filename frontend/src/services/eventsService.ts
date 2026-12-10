@@ -1,4 +1,4 @@
-import { get as idbGet, set as idbSet } from 'idb-keyval';
+import { del, get as idbGet, set as idbSet } from 'idb-keyval';
 import {
   apiRequest,
   ApiError,
@@ -58,16 +58,48 @@ function buildQuery(params: Record<string, string | number | boolean | undefined
 }
 
 export interface CachedEventsEntry {
+  userId: string | null;
   data: EventsPageResponse;
   savedAt: string;
 }
 
 const EVENTS_CACHE_KEY = 'vd_last_events_cache';
+const SESSION_USER_KEY = 'vanadrishti_user';
+
+export function getCurrentSessionUserId(): string | null {
+  try {
+    const raw = sessionStorage.getItem(SESSION_USER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { id?: string };
+    return typeof parsed?.id === 'string' ? parsed.id : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearEventsCaches(): Promise<void> {
+  try {
+    if (typeof window !== 'undefined' && 'caches' in window) {
+      await window.caches.delete('vd-events-list');
+    }
+  } catch {
+    // ignore cache errors
+  }
+  try {
+    await del(EVENTS_CACHE_KEY);
+  } catch {
+    // ignore idb errors
+  }
+}
 
 export async function getLastCachedEvents(): Promise<CachedEventsEntry | null> {
   try {
     const entry = await idbGet<CachedEventsEntry>(EVENTS_CACHE_KEY);
-    return entry ?? null;
+    const currentUserId = getCurrentSessionUserId();
+    if (!entry || !currentUserId || entry.userId !== currentUserId) {
+      return null;
+    }
+    return entry;
   } catch {
     return null;
   }
@@ -85,9 +117,14 @@ export async function fetchEvents(params: EventsQueryParams = {}): Promise<Event
   });
   try {
     const res = await apiRequest<EventsPageResponse>(`/api/events${qs}`);
-    void idbSet(EVENTS_CACHE_KEY, { data: res, savedAt: new Date().toISOString() }).catch(
-      () => undefined
-    );
+    const userId = getCurrentSessionUserId();
+    if (userId) {
+      void idbSet(EVENTS_CACHE_KEY, {
+        userId,
+        data: res,
+        savedAt: new Date().toISOString(),
+      }).catch(() => undefined);
+    }
     return res;
   } catch (err) {
     if (err instanceof NetworkOfflineError) {

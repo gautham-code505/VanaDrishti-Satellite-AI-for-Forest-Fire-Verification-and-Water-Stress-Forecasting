@@ -219,6 +219,17 @@ const AppShell: React.FC = () => {
   const authKey = user ? `${user.id}:${accessToken ?? ''}` : null;
   const mlData = useMlData(authKey);
 
+  useEffect(() => {
+    if (user?.id) {
+      void flushOutbox();
+    }
+  }, [user?.id]);
+
+  const myOutboxCount = useMemo(
+    () => (user?.id ? outbox.items.filter((i) => i.userId === user.id).length : 0),
+    [outbox.items, user?.id]
+  );
+
   // Land each role on its default home tab on sign-in or role switch.
   useEffect(() => {
     if (!user) {
@@ -359,7 +370,7 @@ const AppShell: React.FC = () => {
         latestAlertDate={latestAlertDate}
         theme={theme}
         onToggleTheme={toggleTheme}
-        outboxCount={outbox.items.length}
+        outboxCount={myOutboxCount}
         onFlushOutbox={() => void flushOutbox()}
       />
 
