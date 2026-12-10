@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Save } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { FIELD_LANGUAGES, FieldLang, useFieldI18n } from '../../i18n/useFieldI18n';
 
 export const SettingsPage: React.FC = () => {
+  const { lang, setLang } = useFieldI18n();
   const [telemetryInterval, setTelemetryInterval] = useState<number>(5);
   const [enableSound, setEnableSound] = useState<boolean>(true);
   const [aiConfidenceThreshold, setAiConfidenceThreshold] = useState<number>(85);
@@ -22,6 +24,28 @@ export const SettingsPage: React.FC = () => {
       />
 
       <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div className="vd-surface" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <label htmlFor="field-lang-select" style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.9rem' }}>
+            Field App Language (My Beat &amp; Verdicts)
+          </label>
+          <select
+            id="field-lang-select"
+            className="vd-select"
+            value={lang}
+            onChange={(e) => setLang(e.target.value as FieldLang)}
+            style={{ maxWidth: '280px', height: '38px' }}
+          >
+            {FIELD_LANGUAGES.map((item) => (
+              <option key={item.code} value={item.code}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+          <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+            Saved in localStorage (&quot;vd-lang&quot;). Non-English translations are machine drafts.
+          </span>
+        </div>
+
         <div className="vd-surface" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <label htmlFor="telemetry-interval" style={{ fontWeight: 600, color: 'var(--text-main)', fontSize: '0.9rem' }}>
             Satellite &amp; Telemetry Refresh Interval

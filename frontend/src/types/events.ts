@@ -87,9 +87,34 @@ export interface EventHistoryItem {
   detail: string;
 }
 
+export interface EventAttachment {
+  id: string;
+  eventId: string;
+  verdictId: string | null;
+  kind: 'PHOTO' | 'VOICE';
+  mime: string;
+  sizeBytes: number;
+  durationSeconds: number | null;
+  username: string;
+  at: string;
+  offlineCreatedAt: string | null;
+  url: string;
+}
+
+export interface AttachmentCreatePayload {
+  kind: 'PHOTO' | 'VOICE';
+  mime: string;
+  dataBase64: string;
+  durationSeconds?: number | null;
+  clientId: string;
+  offlineCreatedAt: string | null;
+  verdictClientId?: string | null;
+}
+
 export interface InboxEventDetail extends InboxEvent {
   verdicts: EventVerdict[];
   history: EventHistoryItem[];
+  attachments?: EventAttachment[];
 }
 
 export interface EventsPageResponse {

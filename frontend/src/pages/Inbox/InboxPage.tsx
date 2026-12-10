@@ -13,9 +13,10 @@ import type {
   EventState,
   InboxEvent,
 } from '../../types/events';
-import { fetchEvents } from '../../services/eventsService';
+import { fetchEvents, getLastCachedEvents } from '../../services/eventsService';
 import { ApiError } from '../../services/apiClient';
 import { useAuth } from '../../contexts/AuthContext';
+import { useFieldI18n } from '../../i18n/useFieldI18n';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot, StatusTone } from '../../components/ui/StatusDot';
 import { SkeletonCard, SkeletonTable } from '../../components/ui/Skeleton';
@@ -79,6 +80,7 @@ interface InboxPageProps {
 
 export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) => {
   const { user } = useAuth();
+  const { t } = useFieldI18n();
   const isMobile = useIsMobileViewport();
   const hideReserveFilter = Boolean(user?.reserve);
 
@@ -96,6 +98,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
   const [selectedEventId, setSelectedEventId] = useState<string | null>(initialEventId);
   const [mobileShowMap, setMobileShowMap] = useState<boolean>(false);
   const [refreshSeq, setRefreshSeq] = useState<number>(0);
+  const [offlineUpdatedAt, setOfflineUpdatedAt] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialEventId) {
@@ -118,6 +121,12 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
       });
       setEvents(res.items);
       setTotal(res.total);
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        const cached = await getLastCachedEvents();
+        setOfflineUpdatedAt(cached?.savedAt ?? new Date().toISOString());
+      } else {
+        setOfflineUpdatedAt(null);
+      }
     } catch (err) {
       const msg =
         err instanceof ApiError
@@ -311,6 +320,28 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
           {total} {total === 1 ? 'event' : 'events'}
         </div>
       </section>
+
+      {offlineUpdatedAt && (
+        <div
+          role="status"
+          style={{
+            padding: '8px 12px',
+            borderRadius: 'var(--radius-sm)',
+            border: '1px solid var(--amber-warning)',
+            background: 'var(--amber-tint)',
+            color: 'var(--amber-warning)',
+            fontSize: '0.82rem',
+            fontWeight: 600,
+          }}
+        >
+          {t('offlineLastUpdated')}{' '}
+          {new Date(offlineUpdatedAt).toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+          })}
+        </div>
+      )}
 
       {error && (
         <div

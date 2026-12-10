@@ -1,7 +1,15 @@
-import { apiRequest, NetworkOfflineError } from './apiClient';
+import { get as idbGet, set as idbSet } from 'idb-keyval';
 import {
+  apiRequest,
+  ApiError,
+  getStoredToken,
+  NetworkOfflineError,
+} from './apiClient';
+import {
+  AttachmentCreatePayload,
   DataSource,
   EventAssignee,
+  EventAttachment,
   EventFamily,
   EventPriority,
   EventState,
@@ -49,6 +57,22 @@ function buildQuery(params: Record<string, string | number | boolean | undefined
   return str ? `?${str}` : '';
 }
 
+export interface CachedEventsEntry {
+  data: EventsPageResponse;
+  savedAt: string;
+}
+
+const EVENTS_CACHE_KEY = 'vd_last_events_cache';
+
+export async function getLastCachedEvents(): Promise<CachedEventsEntry | null> {
+  try {
+    const entry = await idbGet<CachedEventsEntry>(EVENTS_CACHE_KEY);
+    return entry ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchEvents(params: EventsQueryParams = {}): Promise<EventsPageResponse> {
   const qs = buildQuery({
     family: params.family || undefined,
@@ -60,9 +84,17 @@ export async function fetchEvents(params: EventsQueryParams = {}): Promise<Event
     offset: params.offset ?? 0,
   });
   try {
-    return await apiRequest<EventsPageResponse>(`/api/events${qs}`);
+    const res = await apiRequest<EventsPageResponse>(`/api/events${qs}`);
+    void idbSet(EVENTS_CACHE_KEY, { data: res, savedAt: new Date().toISOString() }).catch(
+      () => undefined
+    );
+    return res;
   } catch (err) {
     if (err instanceof NetworkOfflineError) {
+      const cached = await getLastCachedEvents();
+      if (cached) {
+        return cached.data;
+      }
       const mod = await import('@mocks/mock_events.json');
       const raw = (mod.default ?? mod) as EventsPageResponse;
       let items = raw.items ?? [];
@@ -122,6 +154,32 @@ export function postEventVerdict(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
+}
+
+export function postEventAttachment(
+  eventId: string,
+  payload: AttachmentCreatePayload
+): Promise<EventAttachment> {
+  return apiRequest<EventAttachment>(
+    `/api/events/${encodeURIComponent(eventId)}/attachments`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function fetchAttachmentBlobUrl(attachmentId: string): Promise<string> {
+  const token = getStoredToken();
+  const res = await fetch(`/api/attachments/${encodeURIComponent(attachmentId)}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, `Unable to load attachment (${res.status})`);
+  }
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
 }
 
 export async function fetchEventAssignees(eventId: string): Promise<EventAssignee[]> {

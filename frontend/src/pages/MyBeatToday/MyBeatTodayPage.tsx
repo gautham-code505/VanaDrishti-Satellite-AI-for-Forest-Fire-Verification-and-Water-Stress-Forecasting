@@ -9,8 +9,14 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { MlDataState } from '../../hooks/useMlData';
 import { createFieldReport } from '../../services/fieldService';
-import { fetchEvents, postEventVerdict } from '../../services/eventsService';
-import { ApiError } from '../../services/apiClient';
+import {
+  fetchEvents,
+  getLastCachedEvents,
+  postEventVerdict,
+} from '../../services/eventsService';
+import { ApiError, NetworkOfflineError } from '../../services/apiClient';
+import { enqueueVerdict } from '../../services/offlineOutbox';
+import { useFieldI18n } from '../../i18n/useFieldI18n';
 import { listPatrols, updatePatrol } from '../../services/patrolService';
 import { FireVerdict, WaterVerdict } from '../../types/auth';
 import type { InboxEvent } from '../../types/events';
@@ -21,6 +27,7 @@ import { StatusDot } from '../../components/ui/StatusDot';
 import { AnimatedCheck } from '../../components/ui/AnimatedCheck';
 import { SkeletonCard } from '../../components/ui/Skeleton';
 import { EventProvenanceChips } from '../../components/inbox/EventProvenanceChips';
+import { FieldAttachmentCapture } from '../../components/inbox/FieldAttachmentCapture';
 
 function formatElapsed(seconds: number): string {
   const mins = Math.floor(seconds / 60);
@@ -34,6 +41,7 @@ interface MyBeatTodayPageProps {
 
 export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
   const { user } = useAuth();
+  const { t } = useFieldI18n();
   const [patrols, setPatrols] = useState<Patrol[]>([]);
   const [patrolsLoading, setPatrolsLoading] = useState<boolean>(true);
   const [patrolError, setPatrolError] = useState<string | null>(null);
@@ -41,7 +49,10 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
 
   const [openFireEvents, setOpenFireEvents] = useState<InboxEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState<boolean>(true);
+  const [offlineUpdatedAt, setOfflineUpdatedAt] = useState<string | null>(null);
   const [alertStatus, setAlertStatus] = useState<Record<string, string>>({});
+  const [verdictClientIds, setVerdictClientIds] = useState<Record<string, string>>({});
+  const [attachmentStatus, setAttachmentStatus] = useState<Record<string, string>>({});
   const [alertSubmitError, setAlertSubmitError] = useState<string | null>(null);
 
   const [selectedCellId, setSelectedCellId] = useState<string>('');
@@ -77,7 +88,15 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
     loadMyPatrols();
     setEventsLoading(true);
     fetchEvents({ family: 'FIRE', state: 'open', limit: 20 })
-      .then((res) => setOpenFireEvents(res.items))
+      .then(async (res) => {
+        setOpenFireEvents(res.items);
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          const cached = await getLastCachedEvents();
+          setOfflineUpdatedAt(cached?.savedAt ?? new Date().toISOString());
+        } else {
+          setOfflineUpdatedAt(null);
+        }
+      })
       .catch(() => setOpenFireEvents([]))
       .finally(() => setEventsLoading(false));
   }, [user?.id]);
@@ -114,22 +133,34 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
 
   const handleFireVerdict = async (eventId: string, verdict: FireVerdict) => {
     setAlertSubmitError(null);
+    const clientId = verdictClientIds[eventId] ?? crypto.randomUUID();
+    setVerdictClientIds((prev) => ({ ...prev, [eventId]: clientId }));
     try {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        await enqueueVerdict(eventId, verdict, '', clientId);
+        setAlertStatus((prev) => ({ ...prev, [eventId]: `${verdict} (${t('queuedOffline')})` }));
+        return;
+      }
       await postEventVerdict(eventId, {
         verdict,
         note: '',
-        clientId: crypto.randomUUID(),
+        clientId,
         offlineCreatedAt: null,
       });
       setAlertStatus((prev) => ({ ...prev, [eventId]: verdict }));
     } catch (err) {
-      setAlertSubmitError(
-        err instanceof ApiError
-          ? err.detail
-          : err instanceof Error
-          ? err.message
-          : 'Unable to submit fire verdict.'
-      );
+      if (err instanceof NetworkOfflineError) {
+        await enqueueVerdict(eventId, verdict, '', clientId);
+        setAlertStatus((prev) => ({ ...prev, [eventId]: `${verdict} (${t('queuedOffline')})` }));
+      } else {
+        setAlertSubmitError(
+          err instanceof ApiError
+            ? err.detail
+            : err instanceof Error
+            ? err.message
+            : 'Unable to submit fire verdict.'
+        );
+      }
     }
   };
 
@@ -157,13 +188,35 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
   return (
     <div className="vd-page" style={{ maxWidth: '680px' }}>
       <PageHeader
-        title="My Beat Today"
+        title={t('myBeatTitle')}
         subtitle={`${user?.reserve ?? 'Reserve'} · ${user?.rangeName ?? 'Range'} · ${user?.beatId ?? 'Assigned Beat'}`}
       />
 
+      {offlineUpdatedAt && (
+        <div
+          role="status"
+          style={{
+            padding: '8px 12px',
+            borderRadius: 'var(--radius-sm)',
+            border: '1px solid var(--amber-warning)',
+            background: 'var(--amber-tint)',
+            color: 'var(--amber-warning)',
+            fontSize: '0.82rem',
+            fontWeight: 600,
+          }}
+        >
+          {t('offlineLastUpdated')}{' '}
+          {new Date(offlineUpdatedAt).toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+          })}
+        </div>
+      )}
+
       {/* Section 1: My Patrols */}
       <section className="vd-surface" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>My Patrols</h3>
+        <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>{t('myPatrols')}</h3>
 
         {patrolError && (
           <div role="alert" style={{ padding: '10px', borderRadius: 'var(--radius-sm)', background: 'var(--rose-tint)', border: '1px solid var(--rose-danger)', fontSize: '0.84rem' }}>
@@ -175,7 +228,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
           <SkeletonCard lines={3} minHeight={116} />
         ) : patrols.length === 0 ? (
           <p style={{ fontSize: '0.86rem', color: 'var(--text-muted)', margin: 0 }}>
-            No patrols assigned to your beat today. Check back with your Range Officer if an assignment is pending.
+            {t('noPatrols')}
           </p>
         ) : (
           patrols.map((patrol) => {
@@ -334,7 +387,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                 </div>
 
                 {submitted ? (
-                  <AnimatedCheck label={`Report sent · ${submitted}`} />
+                  <AnimatedCheck label={`${t('reportSent')} · ${submitted}`} />
                 ) : (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                     <button
@@ -344,7 +397,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                       style={{ flex: '1 1 88px', minHeight: '44px' }}
                     >
                       <Flame size={16} strokeWidth={1.75} aria-hidden="true" />
-                      <span>Fire</span>
+                      <span>{t('fire')}</span>
                     </button>
                     <button
                       type="button"
@@ -353,7 +406,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                       style={{ flex: '1 1 96px', minHeight: '44px' }}
                     >
                       <Check size={16} strokeWidth={1.75} aria-hidden="true" />
-                      <span>No fire</span>
+                      <span>{t('noFire')}</span>
                     </button>
                     <button
                       type="button"
@@ -362,10 +415,28 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                       style={{ flex: '1 1 112px', minHeight: '44px' }}
                     >
                       <Ban size={16} strokeWidth={1.75} aria-hidden="true" />
-                      <span>Can&apos;t reach</span>
+                      <span>{t('cantReach')}</span>
                     </button>
                   </div>
                 )}
+
+                <div style={{ borderTop: '1px solid var(--border-glass)', paddingTop: '8px' }}>
+                  <FieldAttachmentCapture
+                    eventId={ev.id}
+                    verdictClientId={verdictClientIds[ev.id] ?? null}
+                    onAttachmentDone={(queuedOffline) => {
+                      setAttachmentStatus((prev) => ({
+                        ...prev,
+                        [ev.id]: queuedOffline ? t('queuedOffline') : 'Attachment uploaded',
+                      }));
+                    }}
+                  />
+                  {attachmentStatus[ev.id] && (
+                    <div style={{ marginTop: '6px', fontSize: '0.76rem', color: 'var(--emerald-primary)', fontWeight: 600 }}>
+                      {attachmentStatus[ev.id]}
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })
