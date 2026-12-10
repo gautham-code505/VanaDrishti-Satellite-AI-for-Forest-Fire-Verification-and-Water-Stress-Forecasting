@@ -104,3 +104,27 @@ def test_field_report_becomes_an_event_verdict(client):
                        json={"kind": "FIRE", "alertId": alert_id, "verdict": "FIRE"})
     assert res2.status_code == 201 and res2.json()["eventId"] is None
     assert client.get(f"/api/events/{fire['id']}", headers=director).json()["state"] == "FALSE_ALARM"
+
+
+def test_live_fire_job_records_are_accepted_and_scoring_later_updates_them(client, monkeypatch):
+    """Records exactly as ml/fire_verifier/live.py builds them: first unscored, then scored on the next run."""
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ml"))
+    from fire_verifier import live
+
+    monkeypatch.setenv("VD_INGEST_KEY_FIRMS", KEY)
+    det = {"id": "VIIRS_NOAA20_NRT_2026-02-10_0745_N_11.600_76.550", "date": "2026-02-10", "time": "0745",
+           "lat": 11.6, "lng": 76.55, "source": "VIIRS_NOAA20_NRT", "frp": 8.5, "confidence": "nominal"}
+    unscored = live.to_record(det, None, None, None)
+    run = _post(client, {"sourceId": "firms", "runId": "live-1", "records": [unscored]}).json()
+    assert (run["status"], run["created"]) == ("ok", 1)
+    scored = live.to_record(det, {"p_fire": 0.91, "ci_low": 0.88, "ci_high": 0.93, "label": "verified",
+                                  "reasons": ["Hot thermal signal", "Forest at the point", "Dry week"]}, "fire-verifier@abc", 3)
+    run2 = _post(client, {"sourceId": "firms", "runId": "live-2", "version": "fire-verifier@abc", "records": [scored]}).json()
+    assert (run2["status"], run2["updated"], run2["created"]) == ("ok", 1, 0)
+    ev = client.get(f"/api/events/{ev_service.event_id('firms', det['id'])}", headers=as_user(client, "analyst")).json()
+    assert ev["label"] == "verified" and ev["priority"] == "P1" and ev["title"].startswith("Fire alert, verified")
+    assert ev["details"]["scored"] is True and ev["details"]["weatherLagDays"] == 3
+    assert ev["details"]["labelCounts"] == {"verified": 1} and ev["confidenceMethod"] == "venn_abers"
