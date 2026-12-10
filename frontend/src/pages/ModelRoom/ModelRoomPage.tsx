@@ -4,6 +4,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
 import { SkeletonTable } from '../../components/ui/Skeleton';
 import { AgreementCard } from '../../components/field/AgreementCard';
+import { ModelRegistrySection } from '../../components/models/ModelRegistrySection';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCountUp, usePrefersReducedMotion } from '../../hooks/useMotion';
 import { fetchIngestRuns } from '../../services/eventsService';
@@ -285,6 +286,8 @@ export const ModelRoomPage: React.FC = () => {
       </div>
 
       <AgreementCard />
+
+      <ModelRegistrySection />
 
       {canSeeIngestRuns && (
         <section className="vd-surface" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>

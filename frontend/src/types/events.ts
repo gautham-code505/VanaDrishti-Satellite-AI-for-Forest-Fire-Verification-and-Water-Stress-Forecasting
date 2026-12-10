@@ -173,3 +173,54 @@ export interface IngestRun {
   rejected: number;
   errors: IngestRunError[];
 }
+
+export type ModelVersionStatus = 'live' | 'shadow' | 'retired';
+
+export interface ModelVersion {
+  version: string;
+  family: string;
+  status: ModelVersionStatus;
+  createdAt: string;
+  promotedAt: string | null;
+  promotedBy: string | null;
+  promoteReason: string | null;
+  metrics: Record<string, unknown>;
+  card: string;
+}
+
+export interface RangeComparison {
+  rangeName: string;
+  n: number;
+  agreeLive: number | null;
+  agreeShadow: number | null;
+}
+
+export interface PromotionGate {
+  passed: boolean;
+  reasons: string[];
+}
+
+export interface ModelComparison {
+  shadowVersion: string;
+  liveVersion: string | null;
+  n: number;
+  nFire: number;
+  nNoFire: number;
+  minLabels: number;
+  minPerClass: number;
+  brierLive: number | null;
+  brierShadow: number | null;
+  brierGain: number | null;
+  brierGainLow: number | null;
+  brierGainHigh: number | null;
+  agreeLive: number | null;
+  agreeShadow: number | null;
+  byRange: RangeComparison[];
+  cvAucDelta: number | null;
+  gate: PromotionGate;
+}
+
+export interface ModelsResponse {
+  items: ModelVersion[];
+  comparison: ModelComparison | null;
+}

@@ -20,6 +20,8 @@ import {
   InboxEvent,
   InboxEventDetail,
   IngestRun,
+  ModelVersion,
+  ModelsResponse,
 } from '../types/events';
 
 export interface EventsQueryParams {
@@ -271,4 +273,27 @@ export async function fetchIngestRuns(limit = 20): Promise<IngestRun[]> {
     }
     throw err;
   }
+}
+
+export async function fetchModels(family = 'FIRE'): Promise<ModelsResponse> {
+  const qs = buildQuery({ family });
+  try {
+    return await apiRequest<ModelsResponse>(`/api/models${qs}`);
+  } catch (err) {
+    if (err instanceof NetworkOfflineError) {
+      return { items: [], comparison: null };
+    }
+    throw err;
+  }
+}
+
+export function promoteModel(version: string, reason: string): Promise<ModelVersion> {
+  return apiRequest<ModelVersion>(
+    `/api/models/${encodeURIComponent(version)}/promote`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    }
+  );
 }
