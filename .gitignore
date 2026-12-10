@@ -167,3 +167,6 @@ __pycache__/
 ml/data/
 .vercel
 .env.local
+
+# Dry-run model bundles (synthetic data)
+ml/models/fire_verifier_dryrun/
