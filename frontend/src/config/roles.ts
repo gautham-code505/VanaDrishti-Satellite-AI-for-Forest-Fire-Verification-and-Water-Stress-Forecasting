@@ -70,6 +70,7 @@ export const ROLE_TABS: Record<Role, TabType[]> = {
     'patrols',
     'water-tankers',
     'field-reports',
+    'model-room',
     'reports',
     'users',
     'audit-log',

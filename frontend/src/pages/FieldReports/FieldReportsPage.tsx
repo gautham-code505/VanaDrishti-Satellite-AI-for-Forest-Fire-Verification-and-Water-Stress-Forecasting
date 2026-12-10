@@ -13,12 +13,14 @@ interface FieldReportsPageProps {
   mlData: MlDataState;
   filterAlertId?: string | null;
   onClearFilterAlert?: () => void;
+  onOpenEventInInbox?: (eventId: string) => void;
 }
 
 export const FieldReportsPage: React.FC<FieldReportsPageProps> = ({
   mlData,
   filterAlertId = null,
   onClearFilterAlert,
+  onOpenEventInInbox,
 }) => {
   const { user, role } = useAuth();
   const [reports, setReports] = useState<FieldReport[]>([]);
@@ -38,6 +40,7 @@ export const FieldReportsPage: React.FC<FieldReportsPageProps> = ({
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [recentReportId, setRecentReportId] = useState<string | null>(null);
+  const [recentLinkedEventId, setRecentLinkedEventId] = useState<string | null>(null);
 
   useEffect(() => {
     if (filterAlertId) {
@@ -99,6 +102,7 @@ export const FieldReportsPage: React.FC<FieldReportsPageProps> = ({
           : { kind: 'WATER', cellId: targetId, verdict, note }
       );
       setRecentReportId(created.id);
+      setRecentLinkedEventId(created.eventId ?? null);
       window.setTimeout(() => setRecentReportId(null), 1100);
       setNote('');
       setRefreshNonce((n) => n + 1);
@@ -249,6 +253,37 @@ export const FieldReportsPage: React.FC<FieldReportsPageProps> = ({
               {submitError}
             </div>
           )}
+          {recentLinkedEventId && (
+            <div
+              role="status"
+              style={{
+                padding: '10px 12px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--emerald-primary)',
+                background: 'var(--emerald-tint)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                fontSize: '0.82rem',
+              }}
+            >
+              <span>
+                Report filed · Linked to event{' '}
+                <strong className="vd-mono">{recentLinkedEventId}</strong>
+              </span>
+              {onOpenEventInInbox && (
+                <button
+                  type="button"
+                  className="vd-btn vd-btn-secondary"
+                  style={{ height: '28px', padding: '0 10px', fontSize: '0.76rem' }}
+                  onClick={() => onOpenEventInInbox(recentLinkedEventId)}
+                >
+                  Open in Inbox
+                </button>
+              )}
+            </div>
+          )}
         </form>
       )}
 
@@ -286,6 +321,7 @@ export const FieldReportsPage: React.FC<FieldReportsPageProps> = ({
                   <th scope="col">Verdict</th>
                   <th scope="col">Reserve</th>
                   <th scope="col">Staff</th>
+                  <th scope="col">Event</th>
                   <th scope="col">Note</th>
                 </tr>
               </thead>
@@ -315,6 +351,34 @@ export const FieldReportsPage: React.FC<FieldReportsPageProps> = ({
                     <td data-label="Reserve">{r.reserve ?? '—'}</td>
                     <td data-label="Staff" className="vd-mono" style={{ fontSize: '0.78rem' }}>
                       {r.username}
+                    </td>
+                    <td data-label="Event">
+                      {r.eventId ? (
+                        onOpenEventInInbox ? (
+                          <button
+                            type="button"
+                            onClick={() => onOpenEventInInbox(r.eventId!)}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              padding: 0,
+                              color: 'var(--emerald-primary)',
+                              fontWeight: 600,
+                              fontSize: '0.78rem',
+                              cursor: 'pointer',
+                              textDecoration: 'underline',
+                            }}
+                          >
+                            Linked to event ({r.eventId})
+                          </button>
+                        ) : (
+                          <span className="vd-mono" style={{ fontSize: '0.76rem', color: 'var(--emerald-primary)' }}>
+                            Linked to event ({r.eventId})
+                          </span>
+                        )
+                      ) : (
+                        <span style={{ color: 'var(--text-muted)', fontSize: '0.76rem' }}>—</span>
+                      )}
                     </td>
                     <td data-label="Note" style={{ color: 'var(--text-muted)' }}>{r.note || '—'}</td>
                   </tr>

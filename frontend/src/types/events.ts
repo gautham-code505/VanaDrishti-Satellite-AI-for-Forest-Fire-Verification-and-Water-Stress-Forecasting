@@ -22,6 +22,7 @@ export interface FireEventDetails {
   alertId?: string;
   satellite?: string;
   reasons?: string[];
+  labelCounts?: Record<string, number>;
 }
 
 export interface WaterEventDetails {
@@ -122,4 +123,26 @@ export interface DataSource {
   expectedEveryMinutes: number | null;
   stale: boolean;
   lagMinutes: number | null;
+}
+
+export interface IngestRunError {
+  index: number;
+  externalId: string;
+  reason: string;
+}
+
+export interface IngestRun {
+  id: string;
+  sourceId: string;
+  runId: string;
+  status: 'ok' | 'partial' | 'failed';
+  startedAt: string;
+  finishedAt: string | null;
+  received: number;
+  created: number;
+  merged: number;
+  updated: number;
+  skipped: number;
+  rejected: number;
+  errors: IngestRunError[];
 }

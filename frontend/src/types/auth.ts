@@ -50,6 +50,7 @@ export interface FieldReport {
   alertId: string | null;
   incidentId: string | null;
   cellId: string | null;
+  eventId?: string | null;
   verdict: string;
   note: string;
   reserve: string | null;

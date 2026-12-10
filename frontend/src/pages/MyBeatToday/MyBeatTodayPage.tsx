@@ -9,14 +9,18 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { MlDataState } from '../../hooks/useMlData';
 import { createFieldReport } from '../../services/fieldService';
+import { fetchEvents, postEventVerdict } from '../../services/eventsService';
+import { ApiError } from '../../services/apiClient';
 import { listPatrols, updatePatrol } from '../../services/patrolService';
 import { FireVerdict, WaterVerdict } from '../../types/auth';
+import type { InboxEvent } from '../../types/events';
 import { Patrol } from '../../types/patrol';
-import { formatDaysToDry, toPercent } from '../../utils/mlFormatting';
+import { formatDaysToDry } from '../../utils/mlFormatting';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
 import { AnimatedCheck } from '../../components/ui/AnimatedCheck';
 import { SkeletonCard } from '../../components/ui/Skeleton';
+import { EventProvenanceChips } from '../../components/inbox/EventProvenanceChips';
 
 function formatElapsed(seconds: number): string {
   const mins = Math.floor(seconds / 60);
@@ -35,6 +39,8 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
   const [patrolError, setPatrolError] = useState<string | null>(null);
   const [updatingPatrolId, setUpdatingPatrolId] = useState<string | null>(null);
 
+  const [openFireEvents, setOpenFireEvents] = useState<InboxEvent[]>([]);
+  const [eventsLoading, setEventsLoading] = useState<boolean>(true);
   const [alertStatus, setAlertStatus] = useState<Record<string, string>>({});
   const [alertSubmitError, setAlertSubmitError] = useState<string | null>(null);
 
@@ -69,14 +75,12 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
 
   useEffect(() => {
     loadMyPatrols();
+    setEventsLoading(true);
+    fetchEvents({ family: 'FIRE', state: 'open', limit: 20 })
+      .then((res) => setOpenFireEvents(res.items))
+      .catch(() => setOpenFireEvents([]))
+      .finally(() => setEventsLoading(false));
   }, [user?.id]);
-
-  const nearbyAlerts = useMemo(() => {
-    const reserveFiltered = user?.reserve
-      ? mlData.seasonAlerts.filter((a) => a.reserve === user.reserve)
-      : mlData.seasonAlerts;
-    return reserveFiltered.slice(0, 8);
-  }, [mlData.seasonAlerts, user?.reserve]);
 
   const waterCells = useMemo(() => {
     if (!mlData.waterGrid) return [];
@@ -108,18 +112,24 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
     }
   };
 
-  const handleFireVerdict = async (alertId: string, verdict: FireVerdict) => {
+  const handleFireVerdict = async (eventId: string, verdict: FireVerdict) => {
     setAlertSubmitError(null);
     try {
-      await createFieldReport({
-        kind: 'FIRE',
-        alertId,
+      await postEventVerdict(eventId, {
         verdict,
         note: '',
+        clientId: crypto.randomUUID(),
+        offlineCreatedAt: null,
       });
-      setAlertStatus((prev) => ({ ...prev, [alertId]: verdict }));
+      setAlertStatus((prev) => ({ ...prev, [eventId]: verdict }));
     } catch (err) {
-      setAlertSubmitError(err instanceof Error ? err.message : 'Unable to submit fire report.');
+      setAlertSubmitError(
+        err instanceof ApiError
+          ? err.detail
+          : err instanceof Error
+          ? err.message
+          : 'Unable to submit fire verdict.'
+      );
     }
   };
 
@@ -251,21 +261,31 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
           </div>
         )}
 
-        {mlData.alertsLoading ? (
+        {eventsLoading ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <SkeletonCard lines={2} minHeight={94} />
             <SkeletonCard lines={2} minHeight={94} />
           </div>
-        ) : nearbyAlerts.length === 0 ? (
+        ) : openFireEvents.length === 0 ? (
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
-            No fire alerts in your reserve for this season. Switch seasons on the Map tab to inspect prior years.
+            No open fire events in your reserve right now.
           </p>
         ) : (
-          nearbyAlerts.map((alert) => {
-            const submitted = alertStatus[alert.id];
+          openFireEvents.map((ev) => {
+            const submitted = alertStatus[ev.id];
+            const datePart = ev.observedAt.slice(0, 10);
+            const parsedDate = new Date(`${datePart}T00:00:00Z`);
+            const formattedDate = Number.isNaN(parsedDate.getTime())
+              ? ev.observedAt
+              : new Intl.DateTimeFormat('en-GB', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                  timeZone: 'UTC',
+                }).format(parsedDate);
             return (
               <div
-                key={alert.id}
+                key={ev.id}
                 style={{
                   padding: '14px',
                   borderRadius: 'var(--radius-sm)',
@@ -276,11 +296,40 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                   gap: '10px',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                  <strong className="vd-mono" style={{ fontSize: '0.84rem' }}>{alert.id}</strong>
-                  <span className="vd-mono" style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--rose-danger)', fontVariantNumeric: 'tabular-nums' }}>
-                    {alert.date} · {toPercent(alert.p_fire)}%
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    <strong className="vd-mono" style={{ fontSize: '0.84rem' }}>
+                      {ev.priority} · {ev.id}
+                    </strong>
+                    {ev.mergedCount > 0 && (
+                      <span
+                        className="vd-mono"
+                        style={{
+                          fontSize: '0.7rem',
+                          padding: '1px 6px',
+                          borderRadius: '4px',
+                          background: 'var(--bg-subtle)',
+                          color: 'var(--text-main)',
+                        }}
+                      >
+                        +{ev.mergedCount} merged
+                      </span>
+                    )}
+                  </div>
+                  <span className="vd-mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    {formattedDate}
                   </span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>{ev.title}</span>
+                  <EventProvenanceChips
+                    sourceId={ev.sourceId}
+                    modelVersion={ev.modelVersion}
+                    confidence={ev.confidence}
+                    confidenceLow={ev.confidenceLow}
+                    confidenceHigh={ev.confidenceHigh}
+                  />
                 </div>
 
                 {submitted ? (
@@ -289,7 +338,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                     <button
                       type="button"
-                      onClick={() => handleFireVerdict(alert.id, 'FIRE')}
+                      onClick={() => handleFireVerdict(ev.id, 'FIRE')}
                       className="vd-btn vd-btn-destructive"
                       style={{ flex: '1 1 88px', minHeight: '44px' }}
                     >
@@ -298,7 +347,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleFireVerdict(alert.id, 'NO_FIRE')}
+                      onClick={() => handleFireVerdict(ev.id, 'NO_FIRE')}
                       className="vd-btn vd-btn-primary"
                       style={{ flex: '1 1 96px', minHeight: '44px' }}
                     >
@@ -307,7 +356,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleFireVerdict(alert.id, 'CANNOT_REACH')}
+                      onClick={() => handleFireVerdict(ev.id, 'CANNOT_REACH')}
                       className="vd-btn vd-btn-secondary"
                       style={{ flex: '1 1 112px', minHeight: '44px' }}
                     >

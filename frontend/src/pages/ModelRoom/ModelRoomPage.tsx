@@ -1,7 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { StatusDot } from '../../components/ui/StatusDot';
+import { SkeletonTable } from '../../components/ui/Skeleton';
 import { AgreementCard } from '../../components/field/AgreementCard';
+import { useAuth } from '../../contexts/AuthContext';
 import { useCountUp, usePrefersReducedMotion } from '../../hooks/useMotion';
+import { fetchIngestRuns } from '../../services/eventsService';
+import { ApiError } from '../../services/apiClient';
+import type { IngestRun } from '../../types/events';
 
 interface AnimatedBarRowProps {
   label: string;
@@ -74,12 +81,55 @@ const AnimatedBarRow: React.FC<AnimatedBarRowProps> = ({
 };
 
 export const ModelRoomPage: React.FC = () => {
+  const { role } = useAuth();
+  const canSeeIngestRuns = role === 'FIELD_DIRECTOR' || role === 'ANALYST';
   const reducedMotion = usePrefersReducedMotion();
   const fireSectionRef = useRef<HTMLElement | null>(null);
   const waterSectionRef = useRef<HTMLElement | null>(null);
 
   const [fireVisible, setFireVisible] = useState<boolean>(reducedMotion);
   const [waterVisible, setWaterVisible] = useState<boolean>(reducedMotion);
+  const [ingestRuns, setIngestRuns] = useState<IngestRun[]>([]);
+  const [ingestLoading, setIngestLoading] = useState<boolean>(false);
+  const [ingestError, setIngestError] = useState<string | null>(null);
+  const [expandedRunIds, setExpandedRunIds] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    if (!canSeeIngestRuns) return;
+    let cancelled = false;
+    setIngestLoading(true);
+    setIngestError(null);
+    fetchIngestRuns(20)
+      .then((rows) => {
+        if (!cancelled) setIngestRuns(rows);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setIngestError(
+            err instanceof ApiError
+              ? err.detail
+              : err instanceof Error
+              ? err.message
+              : 'Unable to load ingest runs.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIngestLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canSeeIngestRuns]);
+
+  const toggleRunErrors = (id: string) => {
+    setExpandedRunIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (reducedMotion || typeof IntersectionObserver === 'undefined') {
@@ -235,6 +285,141 @@ export const ModelRoomPage: React.FC = () => {
       </div>
 
       <AgreementCard />
+
+      {canSeeIngestRuns && (
+        <section className="vd-surface" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px', flexWrap: 'wrap' }}>
+            <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>
+              Ingest runs
+            </h3>
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+              Latest 20 connector &amp; model runs
+            </span>
+          </div>
+
+          {ingestLoading ? (
+            <SkeletonTable rows={4} cols={7} label="Loading ingest runs" />
+          ) : ingestError ? (
+            <div
+              role="alert"
+              style={{
+                padding: '10px 12px',
+                borderRadius: 'var(--radius-sm)',
+                border: '1px solid var(--rose-danger)',
+                background: 'var(--rose-tint)',
+                color: 'var(--rose-danger)',
+                fontSize: '0.84rem',
+              }}
+            >
+              {ingestError}
+            </div>
+          ) : ingestRuns.length === 0 ? (
+            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+              No ingest runs recorded yet.
+            </p>
+          ) : (
+            <div className="table-wrapper">
+              <table className="vd-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Source</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" style={{ textAlign: 'right' }}>Received</th>
+                    <th scope="col" style={{ textAlign: 'right' }}>Created</th>
+                    <th scope="col" style={{ textAlign: 'right' }}>Merged</th>
+                    <th scope="col" style={{ textAlign: 'right' }}>Rejected</th>
+                    <th scope="col">Finished</th>
+                    <th scope="col">Errors</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ingestRuns.map((run) => {
+                    const expanded = expandedRunIds.has(run.id);
+                    const tone =
+                      run.status === 'ok'
+                        ? 'forest'
+                        : run.status === 'partial'
+                        ? 'warning'
+                        : 'fire';
+                    const finishedText = run.finishedAt
+                      ? new Date(run.finishedAt).toLocaleString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: false,
+                        })
+                      : 'Running';
+                    return (
+                      <React.Fragment key={run.id}>
+                        <tr>
+                          <td data-label="Source">
+                            <div style={{ fontWeight: 600 }}>{run.sourceId}</div>
+                            <div className="vd-mono" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                              {run.runId}
+                            </div>
+                          </td>
+                          <td data-label="Status">
+                            <StatusDot label={run.status} tone={tone} mono />
+                          </td>
+                          <td data-label="Received" className="vd-mono" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                            {run.received}
+                          </td>
+                          <td data-label="Created" className="vd-mono" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                            {run.created}
+                          </td>
+                          <td data-label="Merged" className="vd-mono" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                            {run.merged}
+                          </td>
+                          <td data-label="Rejected" className="vd-mono" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                            {run.rejected}
+                          </td>
+                          <td data-label="Finished" className="vd-mono" style={{ fontSize: '0.76rem', whiteSpace: 'nowrap' }}>
+                            {finishedText}
+                          </td>
+                          <td data-label="Errors">
+                            {run.errors.length > 0 ? (
+                              <button
+                                type="button"
+                                className="vd-btn vd-btn-secondary"
+                                style={{ height: '28px', padding: '0 8px', fontSize: '0.74rem' }}
+                                aria-expanded={expanded}
+                                onClick={() => toggleRunErrors(run.id)}
+                              >
+                                {expanded ? (
+                                  <ChevronDown size={13} strokeWidth={1.75} />
+                                ) : (
+                                  <ChevronRight size={13} strokeWidth={1.75} />
+                                )}
+                                <span>{run.errors.length}</span>
+                              </button>
+                            ) : (
+                              <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>0</span>
+                            )}
+                          </td>
+                        </tr>
+                        {expanded && run.errors.length > 0 && (
+                          <tr>
+                            <td colSpan={8} style={{ background: 'var(--bg-card)', padding: '10px 14px' }}>
+                              <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.78rem', color: 'var(--rose-danger)' }}>
+                                {run.errors.map((errItem, idx) => (
+                                  <li key={idx} className="vd-mono">
+                                    #{errItem.index} ({errItem.externalId}): {errItem.reason}
+                                  </li>
+                                ))}
+                              </ul>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 };

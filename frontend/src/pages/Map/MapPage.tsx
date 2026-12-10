@@ -1,13 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { MapPin, X } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
 import { TacticalMap } from '../../components/maps/TacticalMap';
 import { AlertWhyPanel } from '../../components/alerts/AlertWhyPanel';
 import { VerifiedAlertsList } from '../../components/alerts/VerifiedAlertsList';
+import { EventDetailDrawer } from '../../components/inbox/EventDetailDrawer';
 import { fetchIncidents } from '../../services/incidentService';
+import { fetchEvents } from '../../services/eventsService';
+import type { InboxEvent } from '../../types/events';
 import { EmergencyIncident } from '../../types/incident';
-import { VerifiedAlert } from '../../types/ml';
+import { AlertLabel, VerifiedAlert } from '../../types/ml';
 import { MlDataState } from '../../hooks/useMlData';
 
 interface MapPageProps {
@@ -32,6 +35,50 @@ export const MapPage: React.FC<MapPageProps> = ({
   const [incidents, setIncidents] = useState<EmergencyIncident[]>([]);
   const [selectedIncident, setSelectedIncident] = useState<EmergencyIncident | null>(null);
   const [selectedAlert, setSelectedAlert] = useState<VerifiedAlert | null>(null);
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
+  const [fireEvents, setFireEvents] = useState<InboxEvent[]>([]);
+  const [eventsLoading, setEventsLoading] = useState<boolean>(true);
+  const [eventsError, setEventsError] = useState<string | null>(null);
+
+  const seasonSince = useMemo(() => {
+    const yr = mlData.alertYear === 'all' ? '2019' : String(mlData.alertYear);
+    return `${yr}-01-01`;
+  }, [mlData.alertYear]);
+
+  const loadFireEvents = useCallback(() => {
+    setEventsLoading(true);
+    setEventsError(null);
+    fetchEvents({ family: 'FIRE', since: seasonSince, limit: 500 })
+      .then((res) => setFireEvents(res.items))
+      .catch((err: unknown) => {
+        setEventsError(err instanceof Error ? err.message : 'Unable to load fire events.');
+      })
+      .finally(() => setEventsLoading(false));
+  }, [seasonSince]);
+
+  useEffect(() => {
+    loadFireEvents();
+  }, [loadFireEvents]);
+
+  const eventAlerts: VerifiedAlert[] = useMemo(
+    () =>
+      fireEvents.map((ev) => ({
+        id: ev.id,
+        lat: ev.lat,
+        lng: ev.lng,
+        reserve: ev.reserve as VerifiedAlert['reserve'],
+        date: ev.observedAt,
+        p_fire: ev.confidence ?? 0.5,
+        ci_low: ev.confidenceLow ?? ev.confidence ?? 0.5,
+        ci_high: ev.confidenceHigh ?? ev.confidence ?? 0.5,
+        label: (ev.label as AlertLabel) || 'uncertain',
+        source: ev.sourceId,
+        top_reasons: Array.isArray(ev.details?.reasons)
+          ? (ev.details.reasons as string[])
+          : [],
+      })),
+    [fireEvents]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -109,9 +156,12 @@ export const MapPage: React.FC<MapPageProps> = ({
           incidents={incidents}
           onSelectIncident={setSelectedIncident}
           selectedIncidentId={selectedIncident?.id ?? ''}
-          alerts={mlData.alerts}
-          selectedAlertId={selectedAlert?.id ?? null}
-          onSelectAlert={setSelectedAlert}
+          alerts={eventAlerts}
+          selectedAlertId={selectedEventId}
+          onSelectAlert={(alert) => {
+            setSelectedEventId(alert.id);
+            setSelectedAlert(null);
+          }}
           waterGrid={mlData.waterGrid}
           waterWeek={mlData.waterWeek}
           showWaterLayer={showWaterLayer}
@@ -119,18 +169,26 @@ export const MapPage: React.FC<MapPageProps> = ({
           highlightedCellId={highlightedCellId}
           alertYear={mlData.alertYear}
           onChangeAlertYear={mlData.setAlertYear}
-          alertsLoading={mlData.alertsLoading}
-          alertsError={mlData.alertsError}
+          alertsLoading={eventsLoading}
+          alertsError={eventsError}
           waterLoading={mlData.waterLoading}
           waterError={mlData.waterError}
-          onRetryAlerts={mlData.reloadAlerts}
+          onRetryAlerts={loadFireEvents}
           onRetryWater={mlData.reloadWater}
         />
 
-        <AlertWhyPanel
-          alert={selectedAlert}
-          onClose={selectedAlert ? () => setSelectedAlert(null) : undefined}
-        />
+        {selectedEventId ? (
+          <EventDetailDrawer
+            eventId={selectedEventId}
+            onClose={() => setSelectedEventId(null)}
+            onEventUpdated={loadFireEvents}
+          />
+        ) : (
+          <AlertWhyPanel
+            alert={selectedAlert}
+            onClose={selectedAlert ? () => setSelectedAlert(null) : undefined}
+          />
+        )}
       </div>
 
       <VerifiedAlertsList

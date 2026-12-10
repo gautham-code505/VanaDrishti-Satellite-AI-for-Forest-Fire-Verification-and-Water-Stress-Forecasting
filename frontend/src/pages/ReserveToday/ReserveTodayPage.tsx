@@ -4,6 +4,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { MlDataState } from '../../hooks/useMlData';
 import { fetchIncidents, fetchUnits } from '../../services/incidentService';
 import { fetchAuditLog } from '../../services/usersService';
+import { fetchEvents } from '../../services/eventsService';
+import type { InboxEvent } from '../../types/events';
 import { AuditEntry } from '../../types/auth';
 import { DispatchUnit, EmergencyIncident } from '../../types/incident';
 import { VerifiedAlert } from '../../types/ml';
@@ -43,6 +45,9 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
   const [units, setUnits] = useState<DispatchUnit[]>([]);
   const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
   const [selectedAlert, setSelectedAlert] = useState<VerifiedAlert | null>(null);
+  const [openEvents, setOpenEvents] = useState<InboxEvent[]>([]);
+  const [seasonEvents, setSeasonEvents] = useState<InboxEvent[]>([]);
+  const [eventsLoading, setEventsLoading] = useState<boolean>(true);
 
   useEffect(() => {
     fetchIncidents()
@@ -63,7 +68,20 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
         .then(setAuditEntries)
         .catch(() => undefined);
     }
-  }, [role, incidentsVersion]);
+
+    const yr = mlData.alertYear === 'all' ? '2019' : String(mlData.alertYear);
+    setEventsLoading(true);
+    Promise.all([
+      fetchEvents({ state: 'open', limit: 500 }),
+      fetchEvents({ since: `${yr}-01-01`, limit: 500 }),
+    ])
+      .then(([openRes, seasonRes]) => {
+        setOpenEvents(openRes.items);
+        setSeasonEvents(seasonRes.items);
+      })
+      .catch(() => undefined)
+      .finally(() => setEventsLoading(false));
+  }, [role, incidentsVersion, mlData.alertYear]);
 
   useEffect(() => {
     if (externalSelectedAlert) {
@@ -83,14 +101,32 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
     }
   }, [mlData.alerts, selectedAlert]);
 
+  const fireSeasonEvents = useMemo(
+    () => seasonEvents.filter((e) => e.family === 'FIRE'),
+    [seasonEvents]
+  );
+
   const verifiedSeasonCount = useMemo(
-    () => mlData.seasonAlerts.filter((a) => a.label === 'verified').length,
-    [mlData.seasonAlerts]
+    () =>
+      fireSeasonEvents.reduce(
+        (sum, e) => sum + (e.details?.labelCounts?.verified ?? 0),
+        0
+      ),
+    [fireSeasonEvents]
   );
 
   const likelyFalseCount = useMemo(
-    () => mlData.seasonAlerts.filter((a) => a.label === 'likely_false').length,
-    [mlData.seasonAlerts]
+    () =>
+      fireSeasonEvents.reduce(
+        (sum, e) => sum + (e.details?.labelCounts?.likely_false ?? 0),
+        0
+      ),
+    [fireSeasonEvents]
+  );
+
+  const openFireCount = useMemo(
+    () => openEvents.filter((e) => e.family === 'FIRE').length,
+    [openEvents]
   );
 
   const urgentWaterCellsCount = useMemo(() => {
@@ -149,8 +185,8 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
         <MetricCard
           title="Verified Fires This Season"
           value={verifiedSeasonCount}
-          loading={mlData.alertsLoading}
-          subtitle={`Season ${mlData.alertYear === 'all' ? '2019–2025' : mlData.alertYear}`}
+          loading={eventsLoading}
+          subtitle={`${openFireCount} open fire events need action`}
           trend="Conformal verified"
           trendType="negative"
           accentColor="var(--fire-dot)"
@@ -159,7 +195,7 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
         <MetricCard
           title="Likely-False Filtered Out"
           value={likelyFalseCount}
-          loading={mlData.alertsLoading}
+          loading={eventsLoading}
           subtitle="Agricultural / non-forest"
           trend="Saved patrol hours"
           trendType="positive"
