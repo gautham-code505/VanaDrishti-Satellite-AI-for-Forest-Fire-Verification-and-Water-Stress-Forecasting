@@ -34,7 +34,7 @@ Each row lists both owners' parts; parts in the same row run in parallel.
 | M4 | **Field PWA** | Verdict endpoint accepts offline ids, photos, voice (size limits); attachments storage | Installable PWA, offline outbox (IndexedDB), photo ≤ 300 KB, voice ≤ 60 s, languages EN/TA/KN/ML | Verdict filed in flight mode syncs once; phone check at 375 px |
 | M5 | **Learning loop** | `/labels/export`; retrain + shadow + promote scripts; model cards | Analyst "Model Room": shadow vs live comparison, agreement per range, promote button (FD/Analyst, audited) | A promoted model with measured gain, or an honest "no gain" |
 | M6 | **Dry-season stress** | Earth Engine NDMI / CHIRPS / LST features into the shared table; index, then forecast; metrics | Stress layer + per-beat widget via `/api/modules` | Index catches known events; forecast beats climatology or is reported as not |
-| M7 | **Clearing verifier** | Global Nature Watch connector; verifier (fire method); hand-check sample of ~200 | Clearing layer + triage card; hand-check page for the team | UA / PA with intervals |
+| M7 | **Clearing verifier** | DIST-ALERT patches (the data behind Global Nature Watch); verifier (fire method) behind a gate; hand-check sample of 200 | Clearing layer + triage card; hand-check page for the team | Share of alerts that are real clearings with intervals, checker κ (PA needs non-alert samples: not reported). Dec 2026: 2,073 patches, 80 proxy-labelled (2 clearings) → all unverified until the hand check |
 | M8 | **Data-gated module** | Conflict risk **or** Senna regrowth, whichever data arrives | Its layer and widget | Spatial-block metrics |
 | M9 | **Reports** | `/api/reports/monthly` CSV + data for PDF | PDF layout and download | FD downloads a correct month |
 

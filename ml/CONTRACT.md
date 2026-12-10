@@ -361,3 +361,63 @@ index is shown.
 - `GET /api/modules` (anyone signed in) → `[{ "id", "name", "eventTypes": [...], "layers": [{ "id", "kind", "source" }],
   "widgets": [{ "id", "page", "roles" }] }]`. The frontend shows what is listed; a module that is off is not listed.
   Modules now: `fire`, `water`, `stress`.
+
+## Clearing verifier (M7)
+
+Alerts: DIST-ALERT vegetation disturbance (Landsat + Sentinel-2, 30 m; the data behind Global Nature Watch / GFW land
+cover change), confirmed pixels only, joined into patches of ≥ 0.5 ha inside the reserves. The live product keeps
+about the last 12 months (from late November 2025).
+
+**Label (automatic proxy):** a clearing is vegetation that is still gone after a full wet season. Same-season NDVI
+(1 Oct – 30 Nov) of the year after vs the year before the alert: drop ≥ 0.15 on a vegetated patch (NDVI before ≥ 0.5)
+→ 1 (clearing); drop ≤ 0.05 → 0 (recovered: burn scar, leaf fall, seasonal); in between → no label. Only when that
+check starts ≥ 8 months after the alert (a first try with a 2–4 month gap labelled monsoon cloud and slow green-up as
+clearing: 98% of its "clearings" were June–August alerts). With 12 months of live history this labels few alerts
+(Dec 2026: 80, of which 2 clearings), so the team's hand check (below) is the ground truth for now.
+
+**Gate:** the model's verdicts are shown only when it has ≥ 20 labels of each class and its pooled leave-one-reserve-out
+ROC-AUC beats the alert's own DIST confidence with the 95% block-bootstrap lower bound of the gain > 0 (0.1° blocks).
+Otherwise every alert has `label: "unverified"`, `p_clearing`/`ci_low`/`ci_high`: `null`, `top_reasons: []`.
+
+### clearing_verified.json
+```json
+[{ "id": "DIST_2026-02-14_MUD_0012", "reserve": "Mudumalai", "lat": 11.583, "lng": 76.552, "date": "2026-02-14",
+   "area_ha": 1.8, "p_clearing": 0.71, "ci_low": 0.63, "ci_high": 0.78, "label": "likely_clearing",
+   "top_reasons": ["Large drop in vegetation", "Away from fire detections", "Compact patch"],
+   "glad_agrees": true }]
+```
+- `lat`/`lng`: patch centre, 3 decimals (~100 m). `label`: `likely_clearing` | `uncertain` | `likely_natural` (90%
+  conformal, like the fire verifier) | `unverified` (gate not passed). Same model maths as the fire verifier (leave-one-reserve-out, Venn-Abers,
+  Mondrian conformal, SHAP reasons). Baseline to beat: the alert's own DIST confidence.
+- Events: type `clearing_alert`, family `FOREST`, source `clearing-verifier`; only alerts of the last 120 days, at most 20
+  per reserve (newest, then largest), so the inbox is not flooded. Field verdicts: `CLEARED` → RESOLVED, `NATURAL` →
+  FALSE_ALARM, `CANNOT_REACH` → VERIFYING. Module `clearing` in `/api/modules` (widget `hand-check` for ANALYST);
+  `details`: `{ "areaHa", "gladAgrees", "reasons", "label" }`. Unverified alerts get confidence from DIST
+  confidence only and the event text says "Unverified satellite alert".
+
+### Hand check (team, in the app)
+- Each item: one alert patch with two Sentinel-2 image chips (true colour, 256 px ≈ 2.5 km): **before** (the season
+  before the alert) and **after** (the latest clear season). Checkers never see the model's verdict or the proxy label
+  (blind). Two different checkers per item.
+- Labels: `CLEARING` (trees/vegetation removed, not coming back: felling, encroachment, quarry, road, landslide),
+  `BURN` (fire scar), `SEASONAL` (leaf fall, dry grass), `OTHER`, `CANT_TELL`.
+- `HandCheckItem`: `{ "id", "family": "CLEARING", "alertId", "reserve", "alertDate", "areaHa", "lat", "lng",
+  "beforeDate", "afterDate", "labels": n }` (lat/lng 3 decimals; shown on a small map).
+- `GET /api/handcheck/next?family=CLEARING` (ANALYST) → the next `HandCheckItem` this user has not labelled and that has
+  fewer than 2 labels (204 when none left).
+- `GET /api/handcheck/items/{id}/chips/{before|after}` (ANALYST, FIELD_DIRECTOR) → `image/jpeg`.
+- `POST /api/handcheck/items/{id}/labels` (ANALYST) `{ "label", "note" }` → 201; one label per user per item (409 again).
+- `GET /api/handcheck/progress?family=CLEARING` → `{ "items", "labelled1", "labelled2", "mine", "agreement" }`
+  (`agreement` = share of doubly labelled items where both agree, excluding CANT_TELL).
+- `GET /api/handcheck/export?family=CLEARING` (ANALYST, FIELD_DIRECTOR) →
+  `[{ "alertId", "stratum", "stratumWeight", "labels": [{ "label", "checker": "A"|"B" }] }]` (checkers anonymised).
+- Items and chips are files, made by `python -m clearing.handcheck` and committed:
+  `ml/outputs/handcheck_clearing/items.json` (`[{ ...HandCheckItem without labels, "stratum", "stratumWeight" }]`) and
+  `ml/outputs/handcheck_clearing/chips/<id>_{before|after}.jpg` (≤ 60 KB each). The server seeds items from the file
+  at startup (add-only) and serves chips from disk. Sample: 200 alerts, seeded, stratified by season (dry Dec–May /
+  wet Jun–Nov) × size (< 2 ha / ≥ 2 ha), 50 per stratum; `stratumWeight` = the stratum's share of all alerts.
+- Results (from `clearing.evaluate`, `ml/outputs/clearing_handcheck_results.json`): truth = the label both checkers
+  agree on (CANT_TELL and disagreements left out and counted). Share of alerts that are real clearings (and of each
+  class), stratified estimate with 95% interval (Olofsson et al. 2014) and unweighted with a Wilson interval; Cohen's
+  κ between checkers; agreement of the automatic proxy with people; precision of `likely_clearing` once the model is
+  shown. Producer's accuracy needs places without alerts, which this sample does not have: not reported.

@@ -158,6 +158,11 @@ ml/outputs/*
 !ml/outputs/water_audit_week1.csv
 !ml/outputs/paper/
 !ml/outputs/paper/**
+!ml/outputs/handcheck_clearing/
+!ml/outputs/handcheck_clearing/items.json
+!ml/outputs/handcheck_clearing/chips/
+!ml/outputs/handcheck_clearing/chips/*.jpg
+ml/models/clearing_verifier_dryrun/
 *.tif
 *.zarr/
 *.nc
@@ -170,3 +175,5 @@ ml/data/
 
 # Dry-run model bundles (synthetic data)
 ml/models/fire_verifier_dryrun/
+
+ml/outputs/handcheck_clearing/items_dryrun.json

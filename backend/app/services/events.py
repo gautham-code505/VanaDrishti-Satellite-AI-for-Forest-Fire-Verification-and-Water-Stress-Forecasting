@@ -24,9 +24,12 @@ from backend.app.models import models
 REPO_DIR = Path(__file__).resolve().parents[3]
 BOUNDARIES = REPO_DIR / "ml" / "common" / "reserve_boundaries.geojson"
 
-FAMILY = {"fire_hotspot": "FIRE", "water_dryup_risk": "WATER", "dry_season_stress": "WATER"}
+FAMILY = {"fire_hotspot": "FIRE", "water_dryup_risk": "WATER", "dry_season_stress": "WATER",
+          "clearing_alert": "FOREST"}
 CELL_TYPES = ("water_dryup_risk", "dry_season_stress")  # located by 1 km cell id only
 STRESS_MAX_PER_RESERVE = 20
+CLEARING_MAX_PER_RESERVE = 20  # newest-then-largest patches of the last CLEARING_RECENT_DAYS: no inbox flood
+CLEARING_RECENT_DAYS = 120
 CLOSED = ("RESOLVED", "FALSE_ALARM", "MERGED", "EXPIRED")
 DEDUPE_KM = 1.0
 DEDUPE_DAYS = 1
@@ -38,6 +41,7 @@ SOURCES = [
     ("fire-verifier", "MODEL", "Fire alert verifier (LightGBM + Venn-Abers)", None),
     ("water-dryup", "MODEL", "Water dry-up forecast (discrete-time hazard)", None),
     ("stress", "MODEL", "Dry-season stress index (MODIS NDMI, CHIRPS, MODIS LST, open water)", None),
+    ("clearing-verifier", "MODEL", "Clearing alert verifier (DIST-ALERT patches, persistence labels, hand check)", None),
     ("firms", "CONNECTOR", "NASA FIRMS VIIRS active fire", None),
     ("field", "PERSON", "Field verdicts", None),
     ("manual", "PERSON", "Manual reports", None),
@@ -193,6 +197,17 @@ def score_record(rec: dict) -> tuple[float, str]:
         top = (rec.get("details") or {}).get("topComponent")
         words = {"ndmi": "dry vegetation", "rain": "rain shortfall", "lst": "heat", "water": "water loss"}.get(top)
         return round(0.6 * conf, 4), f"Dry-season stress {conf:.2f}" + (f", mostly {words}" if words else "")
+    if rec["type"] == "clearing_alert":
+        d = rec.get("details") or {}
+        area = float(d.get("areaHa") or 0)
+        if rec.get("label") is None:  # unverified: size and a second satellite system agreeing, nothing more
+            score = 0.3 + (0.1 if d.get("gladAgrees") else 0) + min(area, 10) / 50
+            return round(score, 4), f"Unverified satellite alert, {area:.1f} ha" + (
+                ", Landsat GLAD agrees" if d.get("gladAgrees") else "")
+        factor = {"verified": 1.0, "uncertain": 0.6, "likely_false": 0.2}[rec["label"]]
+        words = {"verified": "Likely clearing", "uncertain": "Uncertain clearing alert",
+                 "likely_false": "Likely natural change"}[rec["label"]]
+        return round(conf * factor, 4), f"{words}, {area:.1f} ha, probability {conf:.2f}"
     return round(conf * 0.5, 4), "Reported"
 
 
@@ -398,6 +413,7 @@ def ingest(db: Session, source_id: str, run_id: str, records: list, version: str
 VERDICT_STATE = {
     "FIRE": {"FIRE": "RESOLVED", "NO_FIRE": "FALSE_ALARM", "CANNOT_REACH": "VERIFYING"},
     "WATER": {"DRY": "RESOLVED", "LOW": "RESOLVED", "OK": "FALSE_ALARM"},
+    "FOREST": {"CLEARED": "RESOLVED", "NATURAL": "FALSE_ALARM", "CANNOT_REACH": "VERIFYING"},
 }
 
 
@@ -510,6 +526,35 @@ def stress_records(grid: dict, version: str) -> list[dict]:
     return out
 
 
+def clearing_records(alerts: list[dict], version: str) -> list[dict]:
+    """Recent clearing alerts as clearing_alert events (CLEARING_MAX_PER_RESERVE per reserve, newest then largest)."""
+    if not alerts:
+        return []
+    latest = max(date.fromisoformat(a["date"]) for a in alerts)
+    cutoff = (latest - timedelta(days=CLEARING_RECENT_DAYS)).isoformat()
+    by_res: dict[str, list[dict]] = {}
+    for a in alerts:
+        if a["date"] >= cutoff:
+            by_res.setdefault(a["reserve"], []).append(a)
+    label_map = {"likely_clearing": "verified", "uncertain": "uncertain", "likely_natural": "likely_false"}
+    out = []
+    for items in by_res.values():
+        for a in sorted(items, key=lambda a: (a["date"], a["area_ha"], a["id"]), reverse=True)[:CLEARING_MAX_PER_RESERVE]:
+            lab = label_map.get(a["label"])
+            what = {"verified": "likely clearing", "uncertain": "uncertain", "likely_false": "likely natural"}.get(
+                lab, "unverified")
+            out.append({
+                "externalId": a["id"], "type": "clearing_alert", "observedAt": a["date"], "lat": a["lat"],
+                "lng": a["lng"], "title": f"Vegetation loss {a['area_ha']:.1f} ha, {what}",
+                "confidence": a.get("p_clearing"), "confidenceLow": a.get("ci_low"),
+                "confidenceHigh": a.get("ci_high"),
+                "confidenceMethod": "venn_abers" if lab else None, "label": lab, "modelVersion": version,
+                "details": {"alertId": a["id"], "areaHa": a["area_ha"], "gladAgrees": bool(a.get("glad_agrees")),
+                            "reasons": a.get("top_reasons", []), "label": a["label"]},
+            })
+    return out
+
+
 def _week_start(week: str) -> str:
     y, w = week.split("-W")
     return date.fromisocalendar(int(y), int(w), 1).isoformat()
@@ -562,6 +607,7 @@ def load_ml_events(db: Session) -> dict:
         ("fire-verifier", "alerts_verified.json", lambda data, v: fire_records(data, v)),
         ("water-dryup", "water_grid.geojson", lambda data, v: water_records(data, v)),
         ("stress", "stress_grid.geojson", lambda data, v: stress_records(data, v)),
+        ("clearing-verifier", "clearing_verified.json", lambda data, v: clearing_records(data, v)),
     ]
     for source_id, name, to_records in jobs:
         key = _file_key(name)

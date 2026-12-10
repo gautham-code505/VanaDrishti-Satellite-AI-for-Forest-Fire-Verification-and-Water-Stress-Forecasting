@@ -12,6 +12,7 @@ import secrets
 from backend.app.api import auth as auth_api, events, field, incidents, ingest, ml, patrols
 from backend.app.api import models as models_api
 from backend.app.api import modules as modules_api
+from backend.app.api import handcheck as handcheck_api
 from backend.app.services import events as events_service
 from backend.app.services import learning as learning_service
 from backend.app.core.security import hash_password, verify_password
@@ -38,6 +39,7 @@ DEMO_USERS = [
     ("guard.masinagudi", "Forest Guard, Masinagudi Beat", "FIELD_STAFF", "Mudumalai", "Masinagudi Range", "BEAT-MASINAGUDI"),
     ("rfo.bhavanisagar", "RFO, Bhavanisagar Range", "RANGE_OFFICER", "Sathyamangalam", "Bhavanisagar Range", None),
     ("analyst", "Research Analyst", "ANALYST", None, None, None),
+    ("analyst2", "Research Analyst (second checker)", "ANALYST", None, None, None),
     ("viewer", "Guest Viewer", "VIEWER", None, None, None),
 ]
 
@@ -249,6 +251,9 @@ def seed_database():
 
         if learning_service.seed_live_model(db):
             logger.info("Live fire model registered.")
+        from backend.app.services import handcheck as handcheck_service
+        if handcheck_service.seed_items(db):
+            db.commit()
         loaded = events_service.seed_events(db)
         if loaded:
             logger.info(f"Loaded ML outputs as events: {loaded}")
@@ -282,6 +287,7 @@ app.include_router(events.router)
 app.include_router(ingest.router)
 app.include_router(models_api.router)
 app.include_router(modules_api.router)
+app.include_router(handcheck_api.router)
 app.include_router(incidents.router)
 app.include_router(patrols.router)
 app.include_router(ml.router)  # contract paths: /alerts/verified, /water/stress, /water/tankers
