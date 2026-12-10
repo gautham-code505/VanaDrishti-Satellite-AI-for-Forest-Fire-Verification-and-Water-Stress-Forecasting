@@ -247,10 +247,17 @@ def upsert_events(db: Session, source_id: str, records: list[dict], now: str | N
                 ev.confidence, ev.label = rec.get("confidence"), rec.get("label")
                 ev.confidenceLow, ev.confidenceHigh = rec.get("confidenceLow"), rec.get("confidenceHigh")
                 ev.priorityScore, ev.priority, ev.priorityReason = score, band(score), reason
-                if not ev.mergedCount:
-                    ev.details = {k: v for k, v in (ev.details or {}).items() if k != "labelCounts"}
-                    _count_label(ev, rec.get("label"))
                 ev.modelVersion, ev.updatedAt = rec.get("modelVersion"), now
+                ev.confidenceMethod = rec.get("confidenceMethod") or ev.confidenceMethod
+                ev.title = rec.get("title") or ev.title
+                old = ev.details or {}
+                new = dict(rec.get("details") or old)
+                if "labelCounts" in old:
+                    new["labelCounts"] = old["labelCounts"]
+                ev.details = new
+                if not ev.mergedCount:  # a single alert: its label count is just the new label
+                    ev.details = {k: v for k, v in ev.details.items() if k != "labelCounts"}
+                    _count_label(ev, rec.get("label"))
                 counts["updated"] += 1
             else:
                 counts["skipped"] += 1

@@ -238,6 +238,14 @@ caller's area; Analyst and Viewer see all reserves read-only.
 - `GET /api/ingest-runs?sourceId=&limit=50` (FIELD_DIRECTOR, ANALYST) → `IngestRun[]`, newest first.
 - The startup load of the ML files (`fire-verifier`, `water-dryup`) goes through the same code and writes an `IngestRun`.
 
+### Live fire feed (source `firms`, every 3 hours)
+`ml/fire_verifier/live.py`, run by `.github/workflows/firms.yml`: new VIIRS near-real-time detections (S-NPP, NOAA-20,
+NOAA-21) inside or within 5 km of a reserve, scored by the packaged verifier (`ml/models/fire_verifier/`, made by
+`python -m fire_verifier.package_model`). Event fields as for `fire-verifier`, plus `details`:
+`{ "satellite", "frp", "acqTime": "0745" (UTC), "firmsConfidence", "scored": true, "reasons": [3 texts], "weatherLagDays": 4 }`.
+`scored: false` = Earth Engine was unavailable: no confidence or label yet; the next run sends it scored and the event
+is updated in place (title, confidence, label, details). `weatherLagDays` = how old the newest ERA5-Land day was.
+
 ### Field reports become event verdicts
 `POST /api/field-reports` (above) keeps working. A fire check of an `alertId` that belongs to an event, or a water
 check of a `cellId` with an open water event, also adds a `Verdict` to that event and moves its state by the
