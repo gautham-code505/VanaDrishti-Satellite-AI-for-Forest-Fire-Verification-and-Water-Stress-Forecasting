@@ -175,8 +175,9 @@ def monthly(db: Session, user: models.User, reserve: str, month: str, now: str) 
         notes.append("No field verdicts were filed on this month's events.")
     try:
         stress = next((s for s in ml_data.stress_summary(reserve) if s["reserve"] == reserve), None)
+        issue = {k: v for k, v in ml_data.stress_grid(reserve).items() if k in ("issueDate", "period", "modelVersion")}
     except Exception:  # no stress file deployed
-        stress = None
+        stress, issue = None, {}
     report = {
         "reserve": reserve, "rangeName": user.rangeName if user.role == auth.RANGE_OFFICER else None,
         "month": month, "generatedAt": now, "generatedBy": user.displayName,
@@ -189,8 +190,10 @@ def monthly(db: Session, user: models.User, reserve: str, month: str, now: str) 
                                                                    "medianResponseHours")}}
                     for n, rs in sorted(by_range.items())],
         "fire": _fire(rows), "water": _water(rows), "clearing": _clearing(rows),
-        "stress": None if stress is None else {k: stress.get(k) for k in ("cells", "index", "severe", "high",
-                                                                           "topComponent")},
+        "stress": None if stress is None else {  # the latest issue, not necessarily this month's
+            **{k: stress.get(k) for k in ("cells", "index", "severe", "high", "topComponent")},
+            "issueDate": issue.get("issueDate"), "period": issue.get("period"),
+            "modelVersion": issue.get("modelVersion")},
         "sources": sources, "modelChanges": _model_changes(db, month), "notes": notes,
     }
     return report, rows

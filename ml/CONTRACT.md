@@ -442,7 +442,8 @@ Otherwise every alert has `label: "unverified"`, `p_clearing`/`ci_low`/`ci_high`
             "fieldChecked": 22, "fieldFire": 13, "fieldNoFire": 8, "modelAgreement": 0.81 },
   "water": { "cellsAtRisk": 6, "cellsChecked": 4, "dry": 1, "low": 2, "ok": 1 },
   "clearing": { "alerts": 5, "areaHa": 9.4, "cleared": 1, "natural": 2, "unverified": 5 },
-  "stress": { "cells": 900, "index": 0.41, "severe": 0, "high": 2, "topComponent": "ndmi" },
+  "stress": { "cells": 900, "index": 0.41, "severe": 0, "high": 2, "topComponent": "ndmi",
+              "issueDate": "2026-04-01", "period": "2026-P05", "modelVersion": "stress@18070c10" },
   "sources": [ { "id": "firms", "name": "...", "runs": 240, "ok": 238, "failed": 2, "lastRunAt": "..." } ],
   "modelChanges": [ { "at": "...", "action": "MODEL_PROMOTE", "detail": "..." } ],
   "notes": [ "No FIRMS data for 3 days (2026-11-04 to 2026-11-06)." ] }
@@ -451,7 +452,8 @@ Otherwise every alert has `label: "unverified"`, `p_clearing`/`ci_low`/`ci_high`
   in hours; median over events with a verdict (null when none).
 - `modelAgreement`: share of field-checked fire events (FIRE / NO_FIRE) where the model label agreed
   (verified ↔ FIRE, likely_false ↔ NO_FIRE; uncertain counts as not agreeing); null when none.
-- `stress`: the latest stress summary for the reserve (null if no stress file). `sources`: ingest runs in the month.
+- `stress`: the **latest** stress issue for the reserve, whatever the report month (null if no stress file);
+  `issueDate`/`period` say which issue it is, so the page must label it "Latest stress issue", not the month's. `sources`: ingest runs in the month.
 - `notes`: plain-language gaps (a source with no ok run for ≥ 2 days in the month; no verdicts at all).
 
 `format=csv`: one row per event, header

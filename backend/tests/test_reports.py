@@ -80,6 +80,20 @@ def test_empty_month_and_gap_note(client):
     assert rep["fire"]["modelAgreement"] is None and rep["byType"] == []
 
 
+def test_stress_says_which_issue(client):
+    import os
+    import shutil
+    from pathlib import Path
+
+    from test_auth import MOCKS
+
+    shutil.copy(MOCKS / "mock_stress_grid.geojson", Path(os.environ["VANADRISHTI_ML_OUTPUTS"]) / "mock_stress_grid.geojson")
+    rep = client.get("/api/reports/monthly", headers=as_user(client, "analyst"),
+                     params={"reserve": "Mudumalai", "month": "2025-02"}).json()
+    assert rep["stress"]["issueDate"] == "2026-04-01" and rep["stress"]["period"] == "2026-P05"
+    assert rep["stress"]["modelVersion"] and rep["stress"]["cells"] > 0
+
+
 def test_firms_gap_is_reported(client):
     db = main.SessionLocal()
     try:
