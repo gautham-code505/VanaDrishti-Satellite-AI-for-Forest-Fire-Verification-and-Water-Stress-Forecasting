@@ -209,7 +209,31 @@ caller's area; Analyst and Viewer see all reserves read-only.
   (reserve outlines from OpenStreetMap; ranges and beats have no geometry yet)
 - `GET /api/sources` → `[{ "id": "fire-verifier", "kind": "MODEL", "name", "version", "lastSuccessAt", "expectedEveryMinutes", "stale": false, "lagMinutes": null }]`
   (`stale` is true when `lastSuccessAt` is older than `expectedEveryMinutes`; null schedule = run by hand, never stale)
-- Audit actions added: `EVENT_ASSIGN`, `EVENT_PRIORITY`, `EVENT_STATE`, `EVENT_VERDICT`.
+- Audit actions added: `EVENT_ASSIGN`, `EVENT_PRIORITY`, `EVENT_STATE`, `EVENT_VERDICT`, `EVENT_ATTACHMENT`.
+
+### Photos and voice notes (field app)
+- `POST /api/events/{id}/attachments` (FIELD_STAFF on their events, RFO, FD; any event state)
+  `{ "kind": "PHOTO" | "VOICE", "mime": "image/jpeg", "dataBase64": "...", "clientId": "uuid from the phone",
+     "durationSeconds": 42 (VOICE only), "offlineCreatedAt": "ISO time or null", "verdictClientId": "uuid or null" }`
+  → `Attachment` (201): `{ "id", "eventId", "verdictId", "kind", "mime", "sizeBytes", "durationSeconds", "username",
+     "at", "offlineCreatedAt", "url": "/api/attachments/ATT-..." }`
+  - PHOTO: `image/jpeg` or `image/webp`, at most **300 KB** (compress on the phone). The server **removes all
+    EXIF/metadata, including GPS**, before saving: a photo never carries a location (1 km rule).
+  - VOICE: `audio/webm`, `audio/ogg` or `audio/mp4`, at most **60 s** (`durationSeconds` required) and **512 KB**.
+  - The bytes must really be that type (file signature checked) → else 422. Too big → 413.
+  - Same `clientId` again → the first attachment is returned (200): offline retries are safe.
+  - `verdictClientId` links it to a verdict filed with that `clientId` (so photo + verdict sent offline stay together).
+  - At most 10 attachments per event → 409 after that.
+- `GET /api/attachments/{id}` (anyone who can see the event) → the file itself, with its `Content-Type`,
+  `Cache-Control: private, max-age=86400`.
+- `GET /api/events/{id}` now also returns `"attachments": Attachment[]` (metadata only, oldest first).
+
+### Offline rules for the field app
+- Every verdict, "on my way" and attachment made offline is queued on the phone with its own `clientId` and
+  `offlineCreatedAt`, and sent in order when the phone is back online. Sending twice is harmless.
+- Order inside a queue: `PATCH state=VERIFYING` → `POST verdicts` → `POST attachments`.
+- A queued item the server refuses with 409 (event closed by someone else) or 404 (no longer in your area) is shown
+  to the user and dropped from the queue; 5xx or no network → keep and retry later.
 - Mock responses for frontend work: `ml/outputs/mock_events.json`, `mock_event_detail.json`, `mock_geo_units.json`, `mock_sources.json`.
 
 ### Ingest: how connectors and models send events (machines only)
@@ -237,6 +261,14 @@ caller's area; Analyst and Viewer see all reserves read-only.
   - The source's `lastSuccessAt` and `version` are updated on `ok`/`partial`, `lastError` on `failed`.
 - `GET /api/ingest-runs?sourceId=&limit=50` (FIELD_DIRECTOR, ANALYST) → `IngestRun[]`, newest first.
 - The startup load of the ML files (`fire-verifier`, `water-dryup`) goes through the same code and writes an `IngestRun`.
+
+### Live fire feed (source `firms`, every 3 hours)
+`ml/fire_verifier/live.py`, run by `.github/workflows/firms.yml`: new VIIRS near-real-time detections (S-NPP, NOAA-20,
+NOAA-21) inside or within 5 km of a reserve, scored by the packaged verifier (`ml/models/fire_verifier/`, made by
+`python -m fire_verifier.package_model`). Event fields as for `fire-verifier`, plus `details`:
+`{ "satellite", "frp", "acqTime": "0745" (UTC), "firmsConfidence", "scored": true, "reasons": [3 texts], "weatherLagDays": 4 }`.
+`scored: false` = Earth Engine was unavailable: no confidence or label yet; the next run sends it scored and the event
+is updated in place (title, confidence, label, details). `weatherLagDays` = how old the newest ERA5-Land day was.
 
 ### Field reports become event verdicts
 `POST /api/field-reports` (above) keeps working. A fire check of an `alertId` that belongs to an event, or a water

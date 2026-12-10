@@ -344,6 +344,7 @@ class EventHistorySchema(BaseModel):
 class EventDetailSchema(EventSchema):
     verdicts: List[VerdictSchema] = []
     history: List[EventHistorySchema] = []
+    attachments: List[Dict[str, Any]] = []
 
 
 class EventUpdateSchema(BaseModel):
@@ -439,3 +440,32 @@ class IngestRunSchema(BaseModel):
     errors: List[Dict[str, Any]] = []
 
     model_config = {"from_attributes": True}
+
+
+# --- Attachments (ml/CONTRACT.md, "Photos and voice notes") ------------------------------------
+
+
+class AttachmentCreateSchema(BaseModel):
+    kind: Literal["PHOTO", "VOICE"]
+    mime: str = Field(..., max_length=40)
+    dataBase64: str = Field(..., max_length=720_000)  # 512 KB of bytes is ~700 KB of base64
+    clientId: Optional[str] = Field(None, max_length=64)
+    durationSeconds: Optional[float] = None
+    offlineCreatedAt: Optional[str] = Field(None, max_length=40)
+    verdictClientId: Optional[str] = Field(None, max_length=64)
+
+    model_config = {"extra": "forbid"}
+
+
+class AttachmentSchema(BaseModel):
+    id: str
+    eventId: str
+    verdictId: Optional[str] = None
+    kind: str
+    mime: str
+    sizeBytes: int
+    durationSeconds: Optional[float] = None
+    username: str
+    at: str
+    offlineCreatedAt: Optional[str] = None
+    url: str

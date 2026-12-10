@@ -39,13 +39,41 @@ def clean_project_id(project: str | None) -> str:
     return pid
 
 
+def service_account_credentials(ee):
+    """Credentials from EE_SERVICE_ACCOUNT_KEY (the JSON key file's text, e.g. a GitHub secret), else None.
+
+    Used by unattended jobs (GitHub Actions). On a laptop, leave it unset and use `earthengine authenticate`.
+    The key text is never printed.
+    """
+    import json
+    import os
+
+    raw = os.environ.get("EE_SERVICE_ACCOUNT_KEY", "").strip()
+    if not raw:
+        if os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
+            # Keyless sign-in: GitHub Actions' google-github-actions/auth (Workload Identity Federation) writes a
+            # short-lived credential file and sets this variable. No key exists anywhere.
+            import google.auth
+
+            creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/earthengine",
+                                                   "https://www.googleapis.com/auth/cloud-platform"])
+            return creds
+        return None
+    try:
+        email = json.loads(raw)["client_email"]
+    except (ValueError, KeyError):
+        raise SetupError("EE_SERVICE_ACCOUNT_KEY is set but is not a service account JSON key.") from None
+    return ee.ServiceAccountCredentials(email, key_data=raw)
+
+
 def init_ee(project: str | None):
     """Initialise Earth Engine for `project` and return the ee module."""
     pid = clean_project_id(project)
     import ee
 
     try:
-        ee.Initialize(project=pid)
+        creds = service_account_credentials(ee)
+        ee.Initialize(creds, project=pid) if creds is not None else ee.Initialize(project=pid)
     except Exception as err:  # translate the common failures into one actionable line
         text = str(err)
         low = text.lower()
