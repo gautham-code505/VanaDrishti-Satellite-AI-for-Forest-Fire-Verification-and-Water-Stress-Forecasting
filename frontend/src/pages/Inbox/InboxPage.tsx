@@ -6,6 +6,7 @@ import {
   Flame,
   Map as MapIcon,
   RefreshCw,
+  Trees,
 } from 'lucide-react';
 import type {
   EventFamily,
@@ -218,6 +219,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
           <option value="">All families</option>
           <option value="FIRE">Fire</option>
           <option value="WATER">Water</option>
+          <option value="FOREST">Clearing</option>
         </select>
 
         <select
@@ -487,11 +489,19 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
                             {ev.priority}
                           </span>
                           <span
-                            aria-label={ev.family === 'FIRE' ? 'Fire event' : 'Water event'}
+                            aria-label={
+                              ev.family === 'FIRE'
+                                ? 'Fire event'
+                                : ev.family === 'FOREST'
+                                ? 'Clearing alert'
+                                : 'Water event'
+                            }
                             style={{
                               color:
                                 ev.family === 'FIRE'
                                   ? 'var(--fire-dot)'
+                                  : ev.family === 'FOREST'
+                                  ? '#7C3AED'
                                   : 'var(--water-dot)',
                               display: 'inline-flex',
                               flexShrink: 0,
@@ -499,6 +509,8 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
                           >
                             {ev.family === 'FIRE' ? (
                               <Flame size={16} strokeWidth={1.75} />
+                            ) : ev.family === 'FOREST' ? (
+                              <Trees size={16} strokeWidth={1.75} />
                             ) : (
                               <Droplets size={16} strokeWidth={1.75} />
                             )}
@@ -531,6 +543,50 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
                         }}
                       >
                         <span>{ev.reserve}</span>
+                        {ev.family === 'FOREST' && (
+                          <>
+                            {typeof ev.details?.areaHa === 'number' && (
+                              <>
+                                <span>·</span>
+                                <span className="vd-mono">{ev.details.areaHa} ha</span>
+                              </>
+                            )}
+                            {ev.details?.gladAgrees === true && (
+                              <span
+                                style={{
+                                  fontSize: '0.7rem',
+                                  fontWeight: 600,
+                                  padding: '1px 6px',
+                                  borderRadius: '4px',
+                                  background: 'var(--emerald-tint)',
+                                  color: 'var(--emerald-primary)',
+                                }}
+                              >
+                                Landsat GLAD agrees
+                              </span>
+                            )}
+                            {(ev.label == null || ev.label === 'unverified') && (
+                              <span
+                                style={{
+                                  fontSize: '0.7rem',
+                                  fontWeight: 600,
+                                  padding: '1px 6px',
+                                  borderRadius: '4px',
+                                  background: 'var(--bg-subtle)',
+                                  color: 'var(--text-muted)',
+                                }}
+                              >
+                                Unverified
+                              </span>
+                            )}
+                            {ev.priorityReason && (
+                              <>
+                                <span>·</span>
+                                <span>{ev.priorityReason}</span>
+                              </>
+                            )}
+                          </>
+                        )}
                         {ev.type === 'dry_season_stress' && (
                           <>
                             <span>·</span>

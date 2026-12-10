@@ -18,11 +18,17 @@ import {
   RefreshCw,
   Shield,
   Thermometer,
+  Trees,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useModules } from '../../contexts/ModulesContext';
-import { fetchStressGrid, getLastCachedStressGrid } from '../../services/eventsService';
+import {
+  fetchEvents,
+  fetchStressGrid,
+  getLastCachedStressGrid,
+} from '../../services/eventsService';
 import type {
+  InboxEvent,
   StressCellProperties,
   StressGridGeoJSON,
   StressLevel,
@@ -479,10 +485,13 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   const fireLayerEnabled = hasLayer('fire-alerts');
   const waterLayerEnabled = hasLayer('water-stress');
   const stressLayerEnabled = hasLayer('dry-season-stress');
+  const clearingLayerEnabled = hasLayer('clearing-alerts');
 
   const [showAlerts, setShowAlerts] = useState<boolean>(true);
   const [internalShowWater, setInternalShowWater] = useState<boolean>(true);
   const [showStressLayer, setShowStressLayer] = useState<boolean>(false);
+  const [showClearingLayer, setShowClearingLayer] = useState<boolean>(true);
+  const [clearingEvents, setClearingEvents] = useState<InboxEvent[]>([]);
   const [stressGrid, setStressGrid] = useState<StressGridGeoJSON | null>(null);
   const [stressLoading, setStressLoading] = useState<boolean>(false);
   const [stressError, setStressError] = useState<string | null>(null);
@@ -519,6 +528,24 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       cancelled = true;
     };
   }, [showStressLayer, stressLayerEnabled, stressGrid, user?.reserve]);
+
+  useEffect(() => {
+    if (!clearingLayerEnabled) {
+      setClearingEvents([]);
+      return;
+    }
+    let cancelled = false;
+    fetchEvents({ family: 'FOREST', limit: 200 })
+      .then((res) => {
+        if (!cancelled) setClearingEvents(res.items);
+      })
+      .catch(() => {
+        if (!cancelled) setClearingEvents([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [clearingLayerEnabled]);
 
   const waterLayerVisible = showWaterLayer ?? internalShowWater;
   const toggleWater = () => {
@@ -670,6 +697,26 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
                 Dry-season stress
                 {showStressLayer && stressGrid ? ` (${stressGrid.features.length})` : ''}
               </span>
+            </button>
+          )}
+
+          {clearingLayerEnabled && (
+            <button
+              type="button"
+              aria-pressed={showClearingLayer}
+              onClick={() => setShowClearingLayer((v) => !v)}
+              className="vd-btn vd-btn-secondary"
+              style={{
+                minHeight: '32px',
+                padding: '0 10px',
+                fontSize: '0.78rem',
+                borderColor: showClearingLayer ? '#7C3AED' : 'var(--border-glass)',
+                background: showClearingLayer ? 'rgba(124, 58, 237, 0.12)' : 'var(--bg-surface)',
+                color: showClearingLayer ? '#7C3AED' : 'var(--text-muted)',
+              }}
+            >
+              <Trees size={15} strokeWidth={1.75} aria-hidden="true" />
+              <span>Clearing Alerts ({clearingEvents.length})</span>
             </button>
           )}
 
@@ -887,6 +934,54 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
             visible={fireLayerEnabled && showAlerts}
             onSelectAlert={onSelectAlert}
           />
+
+          {clearingLayerEnabled &&
+            showClearingLayer &&
+            clearingEvents.map((ev) => {
+              if (!Number.isFinite(ev.lat) || !Number.isFinite(ev.lng)) return null;
+              const isSelected = ev.id === selectedAlertId;
+              return (
+                <CircleMarker
+                  key={ev.id}
+                  center={[ev.lat, ev.lng]}
+                  radius={isSelected ? 8 : 6}
+                  pathOptions={{
+                    color: isSelected ? '#1B1F1D' : '#FFFFFF',
+                    weight: isSelected ? 2.5 : 1.5,
+                    fillColor: '#7C3AED',
+                    fillOpacity: 0.9,
+                  }}
+                  eventHandlers={{
+                    click: () =>
+                      onSelectAlert?.({
+                        id: ev.id,
+                        lat: ev.lat,
+                        lng: ev.lng,
+                        reserve: ev.reserve as VerifiedAlert['reserve'],
+                        date: ev.observedAt,
+                        p_fire: ev.confidence ?? 0.5,
+                        ci_low: ev.confidenceLow ?? 0.5,
+                        ci_high: ev.confidenceHigh ?? 0.5,
+                        label: 'uncertain',
+                        source: ev.sourceId,
+                        top_reasons: [],
+                      }),
+                  }}
+                >
+                  <Tooltip direction="top" offset={[0, -6]} className="vd-map-tooltip">
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <strong>{ev.title}</strong>
+                      <span>
+                        {ev.reserve}
+                        {typeof ev.details?.areaHa === 'number'
+                          ? ` · ${ev.details.areaHa} ha`
+                          : ''}
+                      </span>
+                    </div>
+                  </Tooltip>
+                </CircleMarker>
+              );
+            })}
 
           {/* Active Incidents */}
           {showIncidents &&

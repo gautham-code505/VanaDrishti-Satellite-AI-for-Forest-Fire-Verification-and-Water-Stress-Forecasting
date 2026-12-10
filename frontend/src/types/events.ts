@@ -1,7 +1,7 @@
 import { ReserveName } from './ml';
 import { Role } from './auth';
 
-export type EventFamily = 'FIRE' | 'WATER';
+export type EventFamily = 'FIRE' | 'WATER' | 'FOREST';
 
 export type EventState =
   | 'NEW'
@@ -16,7 +16,15 @@ export type EventPriority = 'P1' | 'P2' | 'P3' | 'P4';
 
 export type FireVerdictValue = 'FIRE' | 'NO_FIRE' | 'CANNOT_REACH';
 export type WaterVerdictValue = 'DRY' | 'LOW' | 'OK';
-export type EventVerdictValue = FireVerdictValue | WaterVerdictValue;
+export type ForestVerdictValue = 'CLEARED' | 'NATURAL' | 'CANNOT_REACH';
+export type EventVerdictValue = FireVerdictValue | WaterVerdictValue | ForestVerdictValue;
+
+export interface ClearingEventDetails {
+  areaHa?: number;
+  gladAgrees?: boolean;
+  reasons?: string[];
+  label?: string;
+}
 
 export interface FireEventDetails {
   alertId?: string;
@@ -64,7 +72,10 @@ export interface InboxEvent {
   assigneeId: string | null;
   assigneeName: string | null;
   mergedCount: number;
-  details: FireEventDetails & WaterEventDetails & Record<string, unknown>;
+  details: FireEventDetails &
+    WaterEventDetails &
+    ClearingEventDetails &
+    Record<string, unknown>;
 }
 
 export interface EventVerdict {
@@ -294,4 +305,28 @@ export interface StressSummaryRow {
   severe: number;
   high: number;
   topComponent: keyof StressComponents;
+}
+
+export type HandCheckLabel = 'CLEARING' | 'BURN' | 'SEASONAL' | 'OTHER' | 'CANT_TELL';
+
+export interface HandCheckItem {
+  id: string;
+  family: string;
+  alertId: string;
+  reserve: string;
+  alertDate: string;
+  areaHa: number;
+  lat: number;
+  lng: number;
+  beforeDate: string;
+  afterDate: string;
+  labels: number;
+}
+
+export interface HandCheckProgress {
+  items: number;
+  labelled1: number;
+  labelled2: number;
+  mine: number;
+  agreement: number | null;
 }

@@ -7,6 +7,7 @@ export type TabType =
   | 'alert-triage'
   | 'my-beat'
   | 'model-room'
+  | 'hand-check'
   | 'incidents'
   | 'dispatch'
   | 'patrols'
@@ -45,6 +46,7 @@ export const TAB_META: Record<
     section: 'FIELD',
   },
   'model-room': { label: 'Model Room', section: 'ANALYSIS' },
+  'hand-check': { label: 'Hand Check', section: 'ANALYSIS' },
   reports: { label: 'Reports', section: 'ANALYSIS' },
   users: { label: 'Users', section: 'ADMIN' },
   'audit-log': { label: 'Audit Log', section: 'ADMIN' },
@@ -87,7 +89,7 @@ export const ROLE_TABS: Record<Role, TabType[]> = {
     'reports',
   ],
   FIELD_STAFF: ['inbox', 'my-beat', 'map', 'field-reports'],
-  ANALYST: ['inbox', 'model-room', 'map', 'field-reports', 'reports', 'audit-log'],
+  ANALYST: ['inbox', 'model-room', 'hand-check', 'map', 'field-reports', 'reports', 'audit-log'],
   VIEWER: ['inbox', 'reserve-today', 'map', 'model-room', 'water-tankers'],
 };
 

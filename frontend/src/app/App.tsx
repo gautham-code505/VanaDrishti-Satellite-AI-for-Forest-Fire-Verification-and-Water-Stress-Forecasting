@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from
 import { AlertTriangle, ShieldAlert, X } from 'lucide-react';
 import '../styles/index.css';
 import { AuthProvider, useAuth } from '../contexts/AuthContext';
-import { ModulesProvider } from '../contexts/ModulesContext';
+import { ModulesProvider, useModules } from '../contexts/ModulesContext';
 import { ROLE_HOME_TAB, ROLE_TABS, TabType } from '../config/roles';
 import { Header } from '../components/ui/Header';
 import { Sidebar } from '../components/ui/Sidebar';
@@ -47,6 +47,11 @@ const MyBeatTodayPage = lazy(() =>
 const ModelRoomPage = lazy(() =>
   import('../pages/ModelRoom/ModelRoomPage').then((m) => ({
     default: m.ModelRoomPage,
+  }))
+);
+const HandCheckPage = lazy(() =>
+  import('../pages/HandCheck/HandCheckPage').then((m) => ({
+    default: m.HandCheckPage,
   }))
 );
 const IncidentsPage = lazy(() =>
@@ -246,12 +251,15 @@ const AppShell: React.FC = () => {
     setDispatchErrorToast(null);
   }, [user?.id, user?.role]);
 
+  const { hasWidgetForRole } = useModules();
   const canOpenSettings = role === 'FIELD_DIRECTOR' || role === 'RANGE_OFFICER';
   const allowedTabs: TabType[] = useMemo(() => {
     if (!role) return [];
-    const base = ROLE_TABS[role] ?? [];
+    const base = (ROLE_TABS[role] ?? []).filter(
+      (tab) => tab !== 'hand-check' || hasWidgetForRole('hand-check', role)
+    );
     return canOpenSettings ? [...base, 'settings'] : base;
-  }, [role, canOpenSettings]);
+  }, [role, canOpenSettings, hasWidgetForRole]);
 
   const safeActiveTab: TabType = useMemo(() => {
     if (!role) return 'reserve-today';
@@ -460,6 +468,8 @@ const AppShell: React.FC = () => {
           {safeActiveTab === 'my-beat' && <MyBeatTodayPage mlData={mlData} />}
 
           {safeActiveTab === 'model-room' && <ModelRoomPage />}
+
+          {safeActiveTab === 'hand-check' && <HandCheckPage />}
 
           {safeActiveTab === 'incidents' && (
             <IncidentsPage

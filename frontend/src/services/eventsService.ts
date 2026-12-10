@@ -17,6 +17,9 @@ import {
   EventVerdictValue,
   EventsPageResponse,
   GeoUnit,
+  HandCheckItem,
+  HandCheckLabel,
+  HandCheckProgress,
   InboxEvent,
   InboxEventDetail,
   IngestRun,
@@ -424,4 +427,48 @@ export async function fetchStressSummary(reserve?: string): Promise<StressSummar
     }
     throw err;
   }
+}
+
+export async function fetchHandCheckNext(family = 'CLEARING'): Promise<HandCheckItem | null> {
+  const qs = buildQuery({ family });
+  const item = await apiRequest<HandCheckItem | undefined>(`/api/handcheck/next${qs}`);
+  return item ?? null;
+}
+
+export function fetchHandCheckProgress(family = 'CLEARING'): Promise<HandCheckProgress> {
+  const qs = buildQuery({ family });
+  return apiRequest<HandCheckProgress>(`/api/handcheck/progress${qs}`);
+}
+
+export async function fetchHandCheckChipBlobUrl(
+  itemId: string,
+  side: 'before' | 'after'
+): Promise<string> {
+  const token = getStoredToken();
+  const res = await fetch(
+    `/api/handcheck/items/${encodeURIComponent(itemId)}/chips/${side}`,
+    {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    }
+  );
+  if (!res.ok) {
+    throw new ApiError(res.status, `Unable to load ${side} chip (${res.status})`);
+  }
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}
+
+export function postHandCheckLabel(
+  itemId: string,
+  label: HandCheckLabel,
+  note: string
+): Promise<{ itemId: string; label: HandCheckLabel }> {
+  return apiRequest<{ itemId: string; label: HandCheckLabel }>(
+    `/api/handcheck/items/${encodeURIComponent(itemId)}/labels`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ label, note }),
+    }
+  );
 }

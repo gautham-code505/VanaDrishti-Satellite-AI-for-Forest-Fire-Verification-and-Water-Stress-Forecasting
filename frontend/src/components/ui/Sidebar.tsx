@@ -1,6 +1,7 @@
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import {
   BarChart3,
+  CheckSquare,
   ClipboardCheck,
   Droplets,
   FileText,
@@ -26,6 +27,7 @@ import {
   TAB_META,
   TabType,
 } from '../../config/roles';
+import { useModules } from '../../contexts/ModulesContext';
 import { Role } from '../../types/auth';
 
 export type { TabType };
@@ -36,6 +38,7 @@ const TAB_ICON: Record<TabType, LucideIcon> = {
   'alert-triage': Flame,
   'my-beat': Footprints,
   'model-room': BarChart3,
+  'hand-check': CheckSquare,
   map: Map,
   incidents: ShieldAlert,
   dispatch: Truck,
@@ -65,7 +68,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   collapsed,
   onToggleCollapse,
 }) => {
-  const allowedTabs = ROLE_TABS[role] ?? [];
+  const { hasWidgetForRole } = useModules();
+  const allowedTabs = (ROLE_TABS[role] ?? []).filter(
+    (tab) => tab !== 'hand-check' || hasWidgetForRole('hand-check', role)
+  );
   const canOpenSettings = role === 'FIELD_DIRECTOR' || role === 'RANGE_OFFICER';
   const visibleTabs: TabType[] = canOpenSettings
     ? [...allowedTabs, 'settings']

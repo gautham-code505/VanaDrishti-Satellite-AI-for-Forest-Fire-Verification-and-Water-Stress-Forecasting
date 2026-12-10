@@ -6,6 +6,7 @@ import {
   Flame,
   Navigation,
   ShieldAlert,
+  Trees,
   UserCheck,
   UserX,
   X,
@@ -403,77 +404,34 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                     color:
                       detail.family === 'FIRE'
                         ? 'var(--fire-dot)'
+                        : detail.family === 'FOREST'
+                        ? '#7C3AED'
                         : 'var(--water-dot)',
                   }}
                 >
                   {detail.family === 'FIRE' ? (
                     <Flame size={14} strokeWidth={1.75} />
-                  ) : detail.type === 'dry_season_stress' ? (
-              (() => {
-                const comps = (detailsObj.components ?? {}) as Partial<StressComponents>;
-                const forecast = (detailsObj.forecast ?? null) as StressForecast | null;
-                const cellId =
-                  typeof detailsObj.cellId === 'string'
-                    ? detailsObj.cellId
-                    : detail.cellId ?? detail.id;
-                const period =
-                  typeof detailsObj.period === 'string' ? detailsObj.period : '—';
-                const driver = getTopStressDriver(comps);
-                return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem' }}>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
-                      <div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>1 km Cell</div>
-                        <div className="vd-mono" style={{ fontWeight: 600 }}>{cellId}</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Period</div>
-                        <div className="vd-mono" style={{ fontWeight: 600 }}>{period}</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Main driver</div>
-                        <div style={{ fontWeight: 600 }}>{driver}</div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
-                      {(['ndmi', 'rain', 'lst', 'water'] as const).map((key) => {
-                        const val = comps[key] ?? null;
-                        return (
-                          <div key={key}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
-                              <span>{STRESS_COMPONENT_LABELS[key]}</span>
-                              <span className="vd-mono" style={{ color: 'var(--text-muted)' }}>
-                                {val === null || val === undefined
-                                  ? 'no open water'
-                                  : `${Math.round(val * 100)}%`}
-                              </span>
-                            </div>
-                            {val !== null && val !== undefined && (
-                              <div style={{ height: '5px', borderRadius: '3px', background: 'var(--bg-subtle)', overflow: 'hidden', marginTop: '3px' }}>
-                                <div style={{ height: '100%', width: `${Math.round(val * 100)}%`, background: 'var(--amber-warning)' }} />
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {forecast !== null && (
-                      <div style={{ paddingTop: '6px', borderTop: '1px solid var(--border-glass)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        Next period forecast: Water loss{' '}
-                        <strong className="vd-mono">{Math.round(forecast.waterLossNext * 100)}%</strong> · Fire chance{' '}
-                        <strong className="vd-mono">{Math.round(forecast.fireProbNext * 100)}%</strong>
-                      </div>
-                    )}
-                  </div>
-                );
-              })()
-            ) : (
+                  ) : detail.family === 'FOREST' ? (
+                    <Trees size={14} strokeWidth={1.75} />
+                  ) : (
                     <Droplets size={14} strokeWidth={1.75} />
                   )}
                   {detail.family}
                 </span>
+                {detail.family === 'FOREST' && (detail.label == null || detail.label === 'unverified') && (
+                  <span
+                    style={{
+                      fontSize: '0.7rem',
+                      fontWeight: 600,
+                      padding: '1px 6px',
+                      borderRadius: '4px',
+                      background: 'var(--bg-subtle)',
+                      color: 'var(--text-muted)',
+                    }}
+                  >
+                    Unverified
+                  </span>
+                )}
                 <StatusDot label={detail.state} tone={STATE_TONE[detail.state]} />
                 {detail.mergedCount > 0 && (
                   <span
@@ -800,12 +758,62 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
             >
               {detail.family === 'FIRE'
                 ? 'Fire signal details'
+                : detail.family === 'FOREST'
+                ? 'Clearing alert details'
                 : detail.type === 'dry_season_stress'
                 ? 'Dry-season stress cell (1 km grid)'
                 : 'Water cell details (1 km grid)'}
             </h4>
 
-            {detail.family === 'FIRE' ? (
+            {detail.family === 'FOREST' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '0.8rem' }}>
+                  <span>
+                    <strong>Area:</strong>{' '}
+                    <span className="vd-mono">
+                      {typeof detailsObj.areaHa === 'number' ? `${detailsObj.areaHa} ha` : '—'}
+                    </span>
+                  </span>
+                  <span>
+                    <strong>Coordinates:</strong>{' '}
+                    <span className="vd-mono">
+                      {detail.lat.toFixed(3)}, {detail.lng.toFixed(3)}
+                    </span>
+                  </span>
+                  {detailsObj.gladAgrees === true && (
+                    <span
+                      style={{
+                        fontSize: '0.72rem',
+                        fontWeight: 600,
+                        padding: '1px 6px',
+                        borderRadius: '4px',
+                        background: 'var(--emerald-tint)',
+                        color: 'var(--emerald-primary)',
+                      }}
+                    >
+                      Landsat GLAD agrees
+                    </span>
+                  )}
+                </div>
+                {fireReasons.length > 0 && (
+                  <ul
+                    style={{
+                      margin: 0,
+                      paddingLeft: '18px',
+                      fontSize: '0.82rem',
+                      color: 'var(--text-main)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '4px',
+                    }}
+                  >
+                    {fireReasons.slice(0, 3).map((reason, idx) => (
+                      <li key={idx}>{reason}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : detail.family === 'FIRE' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div
                   style={{
@@ -1179,68 +1187,34 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       {t('cantReach')}
                     </button>
                   </>
-                ) : detail.type === 'dry_season_stress' ? (
-              (() => {
-                const comps = (detailsObj.components ?? {}) as Partial<StressComponents>;
-                const forecast = (detailsObj.forecast ?? null) as StressForecast | null;
-                const cellId =
-                  typeof detailsObj.cellId === 'string'
-                    ? detailsObj.cellId
-                    : detail.cellId ?? detail.id;
-                const period =
-                  typeof detailsObj.period === 'string' ? detailsObj.period : '—';
-                const driver = getTopStressDriver(comps);
-                return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem' }}>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
-                      <div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>1 km Cell</div>
-                        <div className="vd-mono" style={{ fontWeight: 600 }}>{cellId}</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Period</div>
-                        <div className="vd-mono" style={{ fontWeight: 600 }}>{period}</div>
-                      </div>
-                      <div>
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Main driver</div>
-                        <div style={{ fontWeight: 600 }}>{driver}</div>
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
-                      {(['ndmi', 'rain', 'lst', 'water'] as const).map((key) => {
-                        const val = comps[key] ?? null;
-                        return (
-                          <div key={key}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem' }}>
-                              <span>{STRESS_COMPONENT_LABELS[key]}</span>
-                              <span className="vd-mono" style={{ color: 'var(--text-muted)' }}>
-                                {val === null || val === undefined
-                                  ? 'no open water'
-                                  : `${Math.round(val * 100)}%`}
-                              </span>
-                            </div>
-                            {val !== null && val !== undefined && (
-                              <div style={{ height: '5px', borderRadius: '3px', background: 'var(--bg-subtle)', overflow: 'hidden', marginTop: '3px' }}>
-                                <div style={{ height: '100%', width: `${Math.round(val * 100)}%`, background: 'var(--amber-warning)' }} />
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    {forecast !== null && (
-                      <div style={{ paddingTop: '6px', borderTop: '1px solid var(--border-glass)', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                        Next period forecast: Water loss{' '}
-                        <strong className="vd-mono">{Math.round(forecast.waterLossNext * 100)}%</strong> · Fire chance{' '}
-                        <strong className="vd-mono">{Math.round(forecast.fireProbNext * 100)}%</strong>
-                      </div>
-                    )}
-                  </div>
-                );
-              })()
-            ) : (
+                ) : detail.family === 'FOREST' ? (
+                  <>
+                    <button
+                      type="button"
+                      className="vd-btn vd-btn-destructive"
+                      disabled={busyAction !== null}
+                      onClick={() => void handleSubmitVerdict('CLEARED')}
+                    >
+                      Cleared
+                    </button>
+                    <button
+                      type="button"
+                      className="vd-btn vd-btn-primary"
+                      disabled={busyAction !== null}
+                      onClick={() => void handleSubmitVerdict('NATURAL')}
+                    >
+                      Natural
+                    </button>
+                    <button
+                      type="button"
+                      className="vd-btn vd-btn-secondary"
+                      disabled={busyAction !== null}
+                      onClick={() => void handleSubmitVerdict('CANNOT_REACH')}
+                    >
+                      Can&apos;t reach
+                    </button>
+                  </>
+                ) : (
                   <>
                     <button
                       type="button"

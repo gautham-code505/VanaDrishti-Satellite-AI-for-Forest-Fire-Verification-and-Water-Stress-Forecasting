@@ -226,7 +226,7 @@ export const InboxMap: React.FC<InboxMapProps> = ({
               pathOptions={{
                 color: isSelected ? '#1B1F1D' : '#FFFFFF',
                 weight: isSelected ? 2.5 : 1.5,
-                fillColor: '#E4572E',
+                fillColor: ev.family === 'FOREST' ? '#7C3AED' : '#E4572E',
                 fillOpacity: 0.9,
               }}
               eventHandlers={{
@@ -279,6 +279,19 @@ export const InboxMap: React.FC<InboxMapProps> = ({
             }}
           />
           <span>Fire event</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <span
+            aria-hidden="true"
+            style={{
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              background: '#7C3AED',
+              display: 'inline-block',
+            }}
+          />
+          <span>Clearing alert</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <span

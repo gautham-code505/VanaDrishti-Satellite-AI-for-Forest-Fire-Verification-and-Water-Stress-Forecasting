@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   BarChart3,
+  CheckSquare,
   ClipboardCheck,
   Droplets,
   FileText,
@@ -25,6 +26,7 @@ import {
   TAB_META,
   TabType,
 } from '../../config/roles';
+import { useModules } from '../../contexts/ModulesContext';
 import { Role } from '../../types/auth';
 
 const TAB_ICON: Record<TabType, LucideIcon> = {
@@ -33,6 +35,7 @@ const TAB_ICON: Record<TabType, LucideIcon> = {
   'alert-triage': Flame,
   'my-beat': Footprints,
   'model-room': BarChart3,
+  'hand-check': CheckSquare,
   map: Map,
   incidents: ShieldAlert,
   dispatch: Truck,
@@ -56,6 +59,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
   activeTab,
   setActiveTab,
 }) => {
+  const { hasWidgetForRole } = useModules();
   const [sheetOpen, setSheetOpen] = useState<boolean>(false);
 
   useEffect(() => {
@@ -67,7 +71,9 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [sheetOpen]);
 
-  const allowedTabs = ROLE_TABS[role] ?? [];
+  const allowedTabs = (ROLE_TABS[role] ?? []).filter(
+    (tab) => tab !== 'hand-check' || hasWidgetForRole('hand-check', role)
+  );
   const canOpenSettings = role === 'FIELD_DIRECTOR' || role === 'RANGE_OFFICER';
   const allTabs: TabType[] = canOpenSettings
     ? [...allowedTabs, 'settings']
