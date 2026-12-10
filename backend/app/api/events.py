@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
+import hashlib
 import re
 from datetime import datetime, timezone
 from typing import Literal, Optional, Union
@@ -15,6 +18,7 @@ from backend.app.core import auth
 from backend.app.core.database import get_db
 from backend.app.models import models
 from backend.app.schemas import schemas
+from backend.app.services import attachments
 from backend.app.services.events import CLOSED, VERDICT_STATE, apply_verdict, utc_now
 
 router = APIRouter(prefix="/api", tags=["events"])
@@ -150,6 +154,8 @@ def get_event(event_id: str, user: models.User = Depends(auth.get_current_user),
     ev = _get_visible(db, user, event_id)
     data = _serialise(db, [ev])[0]
     data["verdicts"] = db.query(models.Verdict).filter(models.Verdict.eventId == ev.id).order_by(models.Verdict.at).all()
+    data["attachments"] = [_attachment_out(a) for a in db.query(models.Attachment).filter(
+        models.Attachment.eventId == ev.id).order_by(models.Attachment.at).all()]
     data["history"] = [
         {"at": a.at, "username": a.username, "action": a.action, "detail": a.detail or ""}
         for a in db.query(models.AuditLog).filter(models.AuditLog.targetType == "event",
@@ -227,6 +233,65 @@ def add_verdict(event_id: str, payload: schemas.VerdictCreateSchema, response: R
     db.commit()
     db.refresh(verdict)
     return verdict
+
+
+# --- Attachments ------------------------------------------------------------------------------
+
+
+def _attachment_out(a: models.Attachment) -> dict:
+    return {"id": a.id, "eventId": a.eventId, "verdictId": a.verdictId, "kind": a.kind, "mime": a.mime,
+            "sizeBytes": a.sizeBytes, "durationSeconds": a.durationSeconds, "username": a.username, "at": a.at,
+            "offlineCreatedAt": a.offlineCreatedAt, "url": f"/api/attachments/{a.id}"}
+
+
+@router.post("/events/{event_id}/attachments", response_model=schemas.AttachmentSchema,
+             status_code=status.HTTP_201_CREATED)
+def add_attachment(event_id: str, payload: schemas.AttachmentCreateSchema, response: Response,
+                   user: models.User = Depends(auth.require_roles(*auth.REPORTERS)), db: Session = Depends(get_db)):
+    A = models.Attachment
+    if payload.clientId:
+        prior = db.query(A).filter(A.clientId == payload.clientId).first()
+        if prior is not None:
+            if prior.eventId != event_id or prior.userId != user.id:
+                raise HTTPException(status_code=409, detail="clientId already used")
+            response.status_code = status.HTTP_200_OK
+            return _attachment_out(prior)
+    ev = _get_visible(db, user, event_id)
+    if db.query(A).filter(A.eventId == ev.id).count() >= attachments.MAX_PER_EVENT:
+        raise HTTPException(status_code=409, detail="This event already has 10 attachments")
+    try:
+        raw = base64.b64decode(payload.dataBase64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=422, detail="dataBase64 is not valid base64")
+    try:
+        data = attachments.check(payload.kind, payload.mime, raw, payload.durationSeconds)
+    except attachments.AttachmentError as err:
+        raise HTTPException(status_code=err.status, detail=str(err))
+    verdict_id = None
+    if payload.verdictClientId:
+        v = db.query(models.Verdict).filter(models.Verdict.clientId == payload.verdictClientId,
+                                            models.Verdict.eventId == ev.id).first()
+        verdict_id = v.id if v else None
+    row = A(id=f"ATT-{uuid4().hex[:10].upper()}", eventId=ev.id, verdictId=verdict_id, kind=payload.kind,
+            mime=payload.mime, sizeBytes=len(data),
+            durationSeconds=payload.durationSeconds if payload.kind == "VOICE" else None, data=data,
+            sha256=hashlib.sha256(data).hexdigest(), userId=user.id, username=user.username, at=utc_now(),
+            offlineCreatedAt=payload.offlineCreatedAt, clientId=payload.clientId)
+    db.add(row)
+    auth.audit(db, user, "EVENT_ATTACHMENT", "event", ev.id, ev.reserve, f"{payload.kind} {len(data)} bytes")
+    db.commit()
+    return _attachment_out(row)
+
+
+@router.get("/attachments/{attachment_id}")
+def get_attachment(attachment_id: str, user: models.User = Depends(auth.get_current_user),
+                   db: Session = Depends(get_db)):
+    att = db.get(models.Attachment, attachment_id)
+    if att is None:
+        raise HTTPException(status_code=404, detail="No such attachment")
+    _get_visible(db, user, att.eventId)  # 404 outside the user's area
+    return Response(content=att.data, media_type=att.mime,
+                    headers={"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff"})
 
 
 # --- Geo units and sources --------------------------------------------------------------------

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Float, ForeignKey, Text, JSON, Index, UniqueConstraint
+from sqlalchemy import Column, String, Integer, Float, ForeignKey, Text, JSON, Index, UniqueConstraint, LargeBinary
 from sqlalchemy.orm import relationship
 from backend.app.core.database import Base
 
@@ -295,3 +295,23 @@ class IngestRun(Base):
     skipped = Column(Integer, default=0)
     rejected = Column(Integer, default=0)
     errors = Column(JSON, default=list)
+
+
+class Attachment(Base):
+    """A photo (metadata removed, so no GPS) or voice note from the field, attached to an event."""
+    __tablename__ = "attachments"
+
+    id = Column(String, primary_key=True)
+    eventId = Column(String, nullable=False, index=True)
+    verdictId = Column(String, nullable=True)
+    kind = Column(String, nullable=False)  # PHOTO | VOICE
+    mime = Column(String, nullable=False)
+    sizeBytes = Column(Integer, nullable=False)
+    durationSeconds = Column(Float, nullable=True)
+    data = Column(LargeBinary, nullable=False)
+    sha256 = Column(String, nullable=False)
+    userId = Column(String, nullable=False)
+    username = Column(String, nullable=False)
+    at = Column(String, nullable=False)
+    offlineCreatedAt = Column(String, nullable=True)
+    clientId = Column(String, nullable=True, unique=True)
