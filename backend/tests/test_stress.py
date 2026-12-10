@@ -58,9 +58,9 @@ def test_severe_cells_become_capped_events(client):
 
 def test_modules_manifest(client, monkeypatch):
     mods = client.get("/api/modules", headers=as_user(client, "viewer")).json()
-    assert [m["id"] for m in mods] == ["fire", "water", "stress"]
+    assert [m["id"] for m in mods] == ["fire", "water", "stress", "clearing"]
     stress = mods[2]
     assert stress["eventTypes"] == ["dry_season_stress"] and stress["layers"][0]["source"] == "/api/stress/grid"
     monkeypatch.setenv("VD_MODULES_OFF", "stress")
-    assert [m["id"] for m in client.get("/api/modules", headers=as_user(client, "viewer")).json()] == ["fire", "water"]
+    assert [m["id"] for m in client.get("/api/modules", headers=as_user(client, "viewer")).json()] == ["fire", "water", "clearing"]
     assert client.get("/api/modules").status_code == 401

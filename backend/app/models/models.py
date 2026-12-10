@@ -330,3 +330,35 @@ class ModelVersion(Base):
     promoteReason = Column(Text, nullable=True)
     metrics = Column(JSON, default=dict)
     card = Column(Text, default="")
+
+
+class HandCheckItem(Base):
+    """One alert to be labelled by people from before/after image chips (ml/CONTRACT.md, "Hand check")."""
+    __tablename__ = "handcheck_items"
+
+    id = Column(String, primary_key=True)
+    family = Column(String, nullable=False, index=True)
+    alertId = Column(String, nullable=False)
+    reserve = Column(String, nullable=False)
+    alertDate = Column(String, nullable=False)
+    areaHa = Column(Float, nullable=False)
+    lat = Column(Float, nullable=False)
+    lng = Column(Float, nullable=False)
+    beforeDate = Column(String, nullable=False)
+    afterDate = Column(String, nullable=False)
+    stratum = Column(String, nullable=False)
+    stratumWeight = Column(Float, nullable=False)
+    position = Column(Integer, nullable=False)  # order checkers see items in
+
+
+class HandCheckLabel(Base):
+    """One checker's label on one item; one per user per item."""
+    __tablename__ = "handcheck_labels"
+    __table_args__ = (UniqueConstraint("itemId", "userId", name="uq_handcheck_item_user"),)
+
+    id = Column(String, primary_key=True)
+    itemId = Column(String, ForeignKey("handcheck_items.id"), nullable=False, index=True)
+    userId = Column(String, ForeignKey("users.id"), nullable=False)
+    label = Column(String, nullable=False)
+    note = Column(Text, default="")
+    at = Column(String, nullable=False)

@@ -26,6 +26,10 @@ MODULES = [
      "layers": [{"id": "dry-season-stress", "kind": "choropleth", "source": "/api/stress/grid"}],
      "widgets": [{"id": "stress-summary", "page": "reserve-today", "roles": [*OPS, auth.ANALYST, auth.VIEWER]},
                  {"id": "stress-beat", "page": "my-beat-today", "roles": [auth.FIELD_STAFF]}]},
+    {"id": "clearing", "name": "Clearing alerts", "eventTypes": ["clearing_alert"],
+     "layers": [{"id": "clearing-alerts", "kind": "points", "source": "/api/events?family=FOREST"}],
+     "widgets": [{"id": "clearing-inbox", "page": "inbox", "roles": [*OPS, auth.FIELD_STAFF, auth.ANALYST]},
+                 {"id": "hand-check", "page": "hand-check", "roles": [auth.ANALYST]}]},
 ]
 
 

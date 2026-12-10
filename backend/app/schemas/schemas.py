@@ -242,7 +242,7 @@ class FieldReportCreateSchema(BaseModel):
     alertId: Optional[str] = Field(None, max_length=64)
     incidentId: Optional[str] = Field(None, max_length=64)
     cellId: Optional[str] = Field(None, max_length=32)
-    verdict: Literal["FIRE", "NO_FIRE", "CANNOT_REACH", "OK", "LOW", "DRY"]
+    verdict: Literal["FIRE", "NO_FIRE", "CANNOT_REACH", "OK", "LOW", "DRY", "CLEARED", "NATURAL"]
     note: str = Field("", max_length=500)
 
 
@@ -357,7 +357,7 @@ class EventUpdateSchema(BaseModel):
 
 
 class VerdictCreateSchema(BaseModel):
-    verdict: Literal["FIRE", "NO_FIRE", "CANNOT_REACH", "OK", "LOW", "DRY"]
+    verdict: Literal["FIRE", "NO_FIRE", "CANNOT_REACH", "OK", "LOW", "DRY", "CLEARED", "NATURAL"]
     note: str = Field("", max_length=500)
     clientId: Optional[str] = Field(None, max_length=64)
     offlineCreatedAt: Optional[str] = None
@@ -400,7 +400,7 @@ class SourceSchema(BaseModel):
 
 class IngestRecordSchema(BaseModel):
     externalId: str = Field(..., min_length=1, max_length=128)
-    type: Literal["fire_hotspot", "water_dryup_risk", "dry_season_stress"]
+    type: Literal["fire_hotspot", "water_dryup_risk", "dry_season_stress", "clearing_alert"]
     observedAt: str = Field(..., pattern=r"^\d{4}-\d{2}-\d{2}$")
     lat: float = Field(..., ge=-90, le=90)
     lng: float = Field(..., ge=-180, le=180)
