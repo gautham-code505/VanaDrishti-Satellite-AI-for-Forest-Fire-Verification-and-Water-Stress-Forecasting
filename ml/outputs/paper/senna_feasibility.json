@@ -1,0 +1,30 @@
+{
+ "inat_records_region": 174,
+ "usable_forest_region": 30,
+ "inside_reserves": {
+  "Sathyamangalam": 2,
+  "Nagarhole": 2
+ },
+ "signals": {
+  "dry": {
+   "sightings_median": 0.5481,
+   "background_median": 0.5255,
+   "auc": 0.52
+  },
+  "nb": {
+   "sightings_median": 0.5305,
+   "background_median": 0.5291,
+   "auc": 0.4677
+  },
+  "anom": {
+   "sightings_median": 0.0092,
+   "background_median": -0.0043,
+   "auc": 0.5363
+  }
+ },
+ "share_anomaly_ge_0_15": {
+  "sightings": 0.103,
+  "background": 0.027
+ },
+ "verdict": "Not enough to map Senna: few sightings inside the reserves and the dry-season greenness signal barely separates sightings from forest. Needs department-mapped Senna stands."
+}
