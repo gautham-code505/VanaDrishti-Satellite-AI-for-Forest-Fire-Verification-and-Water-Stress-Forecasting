@@ -14,7 +14,7 @@
   "kind": "MODEL",
   "name": "Fire alert verifier (LightGBM + Venn-Abers)",
   "version": "fire-verifier@dca54967",
-  "lastSuccessAt": "2026-12-09T17:14:45.053770+00:00",
+  "lastSuccessAt": "2026-12-10T05:59:36.770748+00:00",
   "expectedEveryMinutes": null,
   "stale": false,
   "lagMinutes": 0
@@ -24,7 +24,7 @@
   "kind": "MODEL",
   "name": "Water dry-up forecast (discrete-time hazard)",
   "version": "water-dryup@a9b9c99e",
-  "lastSuccessAt": "2026-12-09T17:14:45.660426+00:00",
+  "lastSuccessAt": "2026-12-10T05:59:36.887011+00:00",
   "expectedEveryMinutes": null,
   "stale": false,
   "lagMinutes": 0
