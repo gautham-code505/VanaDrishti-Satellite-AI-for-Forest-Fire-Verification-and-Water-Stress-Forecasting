@@ -13,6 +13,7 @@ from backend.app.api import auth as auth_api, events, field, incidents, ingest, 
 from backend.app.api import models as models_api
 from backend.app.api import modules as modules_api
 from backend.app.api import handcheck as handcheck_api
+from backend.app.api import reports as reports_api
 from backend.app.services import events as events_service
 from backend.app.services import learning as learning_service
 from backend.app.core.security import hash_password, verify_password
@@ -288,6 +289,7 @@ app.include_router(ingest.router)
 app.include_router(models_api.router)
 app.include_router(modules_api.router)
 app.include_router(handcheck_api.router)
+app.include_router(reports_api.router)
 app.include_router(incidents.router)
 app.include_router(patrols.router)
 app.include_router(ml.router)  # contract paths: /alerts/verified, /water/stress, /water/tankers

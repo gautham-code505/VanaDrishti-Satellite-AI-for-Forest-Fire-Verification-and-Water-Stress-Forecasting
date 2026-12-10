@@ -421,3 +421,40 @@ Otherwise every alert has `label: "unverified"`, `p_clearing`/`ci_low`/`ci_high`
   class), stratified estimate with 95% interval (Olofsson et al. 2014) and unweighted with a Wilson interval; Cohen's
   κ between checkers; agreement of the automatic proxy with people; precision of `likely_clearing` once the model is
   shown. Producer's accuracy needs places without alerts, which this sample does not have: not reported.
+## Monthly report (M9)
+
+`GET /api/reports/monthly?reserve=<name>&month=YYYY-MM&format=json|csv` — FIELD_DIRECTOR, RANGE_OFFICER, ANALYST.
+- Area rules as the inbox: a director or RFO may only ask for their own reserve (403 otherwise); an RFO's report covers
+  their range only (events with no range included, as in the inbox). An analyst may ask for any reserve.
+- `month` must be a finished month or the current one (422 for a future month). Events are those **observed** in the
+  month (`observedAt`), merged duplicates left out. States are as at `generatedAt` (stated on the report).
+- Every report download is audited (`REPORT_MONTHLY`).
+
+`format=json` (data for the PDF):
+```json
+{ "reserve": "Mudumalai", "rangeName": null, "month": "2026-11", "generatedAt": "...", "generatedBy": "Field Director, Mudumalai",
+  "totals": { "events": 41, "open": 9, "resolved": 20, "falseAlarm": 12, "verified": 30, "verdicts": 33,
+              "medianResponseHours": 5.4, "photos": 7, "voiceNotes": 2 },
+  "byType": [ { "type": "fire_hotspot", "family": "FIRE", "events": 25, "open": 3, "resolved": 14, "falseAlarm": 8,
+                "verdicts": 22, "medianResponseHours": 4.1 } ],
+  "byRange": [ { "rangeName": "Masinagudi Range", "events": 12, "open": 2, "verdicts": 10, "medianResponseHours": 3.2 } ],
+  "fire": { "alerts": 25, "modelLabels": { "verified": 10, "uncertain": 9, "likely_false": 6 },
+            "fieldChecked": 22, "fieldFire": 13, "fieldNoFire": 8, "modelAgreement": 0.81 },
+  "water": { "cellsAtRisk": 6, "cellsChecked": 4, "dry": 1, "low": 2, "ok": 1 },
+  "clearing": { "alerts": 5, "areaHa": 9.4, "cleared": 1, "natural": 2, "unverified": 5 },
+  "stress": { "cells": 900, "index": 0.41, "severe": 0, "high": 2, "topComponent": "ndmi" },
+  "sources": [ { "id": "firms", "name": "...", "runs": 240, "ok": 238, "failed": 2, "lastRunAt": "..." } ],
+  "modelChanges": [ { "at": "...", "action": "MODEL_PROMOTE", "detail": "..." } ],
+  "notes": [ "No FIRMS data for 3 days (2026-11-04 to 2026-11-06)." ] }
+```
+- `verified` = events with at least one field verdict. Response time = first verdict minus the event's `createdAt`,
+  in hours; median over events with a verdict (null when none).
+- `modelAgreement`: share of field-checked fire events (FIRE / NO_FIRE) where the model label agreed
+  (verified ↔ FIRE, likely_false ↔ NO_FIRE; uncertain counts as not agreeing); null when none.
+- `stress`: the latest stress summary for the reserve (null if no stress file). `sources`: ingest runs in the month.
+- `notes`: plain-language gaps (a source with no ok run for ≥ 2 days in the month; no verdicts at all).
+
+`format=csv`: one row per event, header
+`event_id,type,family,title,observed_at,state,priority,priority_score,range,beat,cell_id,lat,lng,model_label,confidence,first_verdict,first_verdict_at,response_hours,verdicts,photos,voice_notes`.
+`lat`/`lng` are empty for WATER events (`cell_id` only) and 3 decimals otherwise. No usernames. File name
+`vanadrishti_<reserve>_<YYYY-MM>.csv`.
