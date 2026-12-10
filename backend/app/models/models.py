@@ -315,3 +315,18 @@ class Attachment(Base):
     at = Column(String, nullable=False)
     offlineCreatedAt = Column(String, nullable=True)
     clientId = Column(String, nullable=True, unique=True)
+
+
+class ModelVersion(Base):
+    """A packaged model: one live and at most one shadow per family (ml/CONTRACT.md, "Learning loop")."""
+    __tablename__ = "model_versions"
+
+    version = Column(String, primary_key=True)
+    family = Column(String, nullable=False, index=True)
+    status = Column(String, nullable=False)  # live | shadow | retired
+    createdAt = Column(String, nullable=False)
+    promotedAt = Column(String, nullable=True)
+    promotedBy = Column(String, nullable=True)
+    promoteReason = Column(Text, nullable=True)
+    metrics = Column(JSON, default=dict)
+    card = Column(Text, default="")

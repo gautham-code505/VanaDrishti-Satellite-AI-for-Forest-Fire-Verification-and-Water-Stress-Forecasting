@@ -50,7 +50,7 @@ from fire_verifier.build_dataset import (
     CHUNK, EE_FEATURES, NEIGHBOUR_DAYS, NEIGHBOUR_KM, finish_row, km_between, synthetic_ee_props,
 )
 from fire_verifier.load_firms import API, clean_map_key, parse_rows, redact, synthetic_alerts
-from fire_verifier.package_model import bundle_dir
+from fire_verifier.package_model import bundle_dir, find_bundle
 
 NRT_SOURCES = ("VIIRS_SNPP_NRT", "VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT")
 FETCH_DAYS = 2
@@ -58,6 +58,8 @@ BUFFER_KM = 5.0  # same margin the server routes with
 MAX_RECORDS = 1000  # server limit per call
 ERA5_LOOKBACK_DAYS = 21
 LANDCOVER_DETAILS = ("lc_point",)
+# Model inputs stored on each event (details.features) so field verdicts become training rows as the model saw them.
+INPUT_COLUMNS = [f for f in train.MODEL_FEATURES if not f.startswith("wind_dir_")] + ["wind_dir"]
 
 
 # --- Model bundle -----------------------------------------------------------------------------
@@ -174,7 +176,24 @@ def score(rows: Sequence[dict], bundle: Bundle) -> list[dict]:
     return out
 
 
-def to_record(a: dict, s: dict | None, version: str | None, weather_lag: int | None) -> dict:
+def input_features(row: dict) -> dict:
+    """The model's inputs for one row: numbers (None if missing) and wind_dir as a compass word."""
+    out = {}
+    for c in INPUT_COLUMNS:
+        v = row.get(c)
+        if c == "wind_dir":
+            out[c] = v or None
+            continue
+        try:
+            f = float(v)
+            out[c] = None if math.isnan(f) else round(f, 4)
+        except (TypeError, ValueError):
+            out[c] = None
+    return out
+
+
+def to_record(a: dict, s: dict | None, version: str | None, weather_lag: int | None,
+              features: dict | None = None, shadow: dict | None = None) -> dict:
     """One /api/ingest record (ml/CONTRACT.md, "Ingest")."""
     words = {"verified": "verified", "uncertain": "uncertain", "likely_false": "likely false"}
     details = {"satellite": a["source"], "frp": a["frp"], "acqTime": a["time"], "firmsConfidence": a["confidence"],
@@ -184,6 +203,10 @@ def to_record(a: dict, s: dict | None, version: str | None, weather_lag: int | N
         rec.update(title=f"New fire detection ({a['confidence']} confidence)", details=details)
         return rec
     details.update(reasons=s["reasons"])
+    if features is not None:
+        details["features"] = features
+    if shadow is not None:
+        details["shadow"] = shadow
     if weather_lag is not None:
         details["weatherLagDays"] = weather_lag
     rec.update(title=f"Fire alert, {words[s['label']]} ({round(s['p_fire'] * 100)}%)", confidence=s["p_fire"],
@@ -193,8 +216,11 @@ def to_record(a: dict, s: dict | None, version: str | None, weather_lag: int | N
 
 
 def build_records(alerts: Sequence[dict], bundle: Bundle | None,
-                  sampler: Callable[[Sequence[dict]], tuple[dict[str, dict], int | None]] | None) -> list[dict]:
-    """Detections → ingest records. sampler(alerts) → ({id: Earth Engine props}, weather lag days)."""
+                  sampler: Callable[[Sequence[dict]], tuple[dict[str, dict], int | None]] | None,
+                  shadow: Bundle | None = None) -> list[dict]:
+    """Detections → ingest records. sampler(alerts) → ({id: Earth Engine props}, weather lag days).
+
+    With a shadow bundle, each scored record also gets details.shadow (never shown; compared in the Model Room)."""
     if not alerts:
         return []
     props, lag = {}, None
@@ -206,8 +232,42 @@ def build_records(alerts: Sequence[dict], bundle: Bundle | None,
     local = local_features(alerts, bundle.history if bundle else {})
     scored_alerts = [a for a in alerts if a["id"] in props]
     rows = [finish_row(a, "", props[a["id"]], local[a["id"]]) for a in scored_alerts]
-    scores = dict(zip((a["id"] for a in scored_alerts), score(rows, bundle))) if rows else {}
-    return [to_record(a, scores.get(a["id"]), bundle.version if bundle else None, lag) for a in alerts]
+    ids = [a["id"] for a in scored_alerts]
+    scores = dict(zip(ids, score(rows, bundle))) if rows else {}
+    feats = {i: input_features(r) for i, r in zip(ids, rows)}
+    shadows = {}
+    if shadow is not None and rows:
+        shadows = {i: {"version": shadow.version, "pFire": s["p_fire"], "label": s["label"]}
+                   for i, s in zip(ids, score(rows, shadow))}
+    return [to_record(a, scores.get(a["id"]), bundle.version if bundle else None, lag, feats.get(a["id"]),
+                      shadows.get(a["id"])) for a in alerts]
+
+
+def active_versions(api_url: str | None, key: str | None) -> dict:
+    """{"live", "shadow"} from the app; {} if it can't be reached (then the committed bundle is used)."""
+    if not api_url or not key:
+        return {}
+    req = urllib.request.Request(api_url.rstrip("/") + "/api/models/active?family=FIRE", headers={"X-Ingest-Key": key})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:  # noqa: S310 (our own API)
+            return json.loads(resp.read())
+    except (urllib.error.URLError, TimeoutError, ValueError) as err:
+        print(f"Could not ask the app which model is live ({type(err).__name__}); using the committed one",
+              file=sys.stderr)
+        return {}
+
+
+def load_bundles(active: dict) -> tuple[Bundle, Bundle | None]:
+    """Live bundle (falls back to ml/models/fire_verifier/) and the shadow bundle if its files are in the repo."""
+    live_path = find_bundle(active.get("live"))
+    if active.get("live") and live_path is None:
+        print(f"Live model {active['live']} is not in the repo; using the committed one", file=sys.stderr)
+    live = Bundle(live_path or bundle_dir())
+    shadow_path = find_bundle(active.get("shadow"))
+    if active.get("shadow") and shadow_path is None:
+        print(f"Shadow model {active['shadow']} is not in the repo; no shadow scores this run", file=sys.stderr)
+    shadow = Bundle(shadow_path) if shadow_path and shadow_path != (live_path or bundle_dir()) else None
+    return live, shadow
 
 
 # --- Network ----------------------------------------------------------------------------------
@@ -335,7 +395,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     key = clean_map_key(os.environ.get("FIRMS_MAP_KEY"))
-    bundle = Bundle(bundle_dir())
+    api, ingest_key = os.environ.get("VD_API_URL"), os.environ.get("VD_INGEST_KEY_FIRMS")
+    bundle, shadow = load_bundles(active_versions(api, ingest_key))
+    print(f"Live model {bundle.version}; shadow {shadow.version if shadow else 'none'}")
     texts = {src: fetch_nrt(key, src) for src in NRT_SOURCES}
     alerts = near_reserves(detections(texts))
     print(f"{len(alerts)} detections near the reserves in the last {FETCH_DAYS} days")
@@ -343,11 +405,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     sampler = ee_sampler(a.project) if a.project else None
     if sampler is None:
         print("EE_PROJECT not set: sending unscored detections", file=sys.stderr)
-    records = build_records(alerts, bundle, sampler)
+    records = build_records(alerts, bundle, sampler, shadow)
     if a.no_send:
         print(json.dumps(records[:5], indent=1))
         return 0
-    api, ingest_key = os.environ.get("VD_API_URL"), os.environ.get("VD_INGEST_KEY_FIRMS")
     if not api or not ingest_key:
         raise SystemExit("Set VD_API_URL and VD_INGEST_KEY_FIRMS to send.")
     run_id = "firms-" + datetime.now(timezone.utc).strftime("%Y-%m-%dT%H")

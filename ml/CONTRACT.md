@@ -284,3 +284,42 @@ One table per run: `ml/data/features/cells_8day/<reserve>/<year>.parquet`, rows 
 float32 columns (`cell_id`, `period_start`, `water_frac`, `vv_db`, `ndmi`, `ndmi_anom`, `rain_mm`, `rain_deficit`,
 `lst_c`, `lst_anom`, `fire_count`, ...). Water, dry-season stress and conflict models read it; Earth Engine
 exports only new periods. Not committed (`ml/data/` is ignored).
+
+## Learning loop (M5)
+
+### Model inputs and shadow scores on live fire events
+- Every scored FIRMS event carries `details.features`: the model's inputs as numbers, keyed by name
+  (the 27 numeric features of `fire_verifier/train.py` MODEL_FEATURES plus `wind_dir` as a compass word;
+  `wind_dir_sin/cos` are derived from it). Not shown in the UI.
+- While a shadow model exists, events also carry `details.shadow = { "version", "pFire", "label" }`.
+  **Never shown to users**: only the Model Room compares it.
+
+### Labels export
+`GET /api/labels/export?family=FIRE&since=YYYY-MM-DD` (ANALYST, FIELD_DIRECTOR, or the retrain script with header
+`X-Ingest-Key` of source firms) → JSON
+`{ "items": LabelRow[], "counts": { "total", "fire", "noFire", "withFeatures", "dropped": { "cannotReach", "conflict" } } }`
+- `LabelRow`: `{ "eventId", "externalId", "observedAt", "reserve", "rangeName", "lat", "lng", "label": 0|1,
+  "verdictAt", "liveVersion", "liveP", "shadowVersion", "shadowP", "features": {...} | null }`.
+  No usernames or user ids.
+- Label rule: FIRE → 1, NO_FIRE → 0, CANNOT_REACH → not a label. The latest FIRE/NO_FIRE verdict on an event wins;
+  if an event has both FIRE and NO_FIRE from different people, it is dropped as a conflict. Merged events count
+  once (the parent).
+
+### Model versions
+`ModelVersion`: `{ "version", "family": "FIRE", "status": "live"|"shadow"|"retired", "createdAt", "promotedAt",
+  "promotedBy", "promoteReason", "metrics": {...}, "card": "markdown" }`
+- `GET /api/models?family=FIRE` (anyone signed in) → `{ "items": ModelVersion[], "comparison": Comparison | null }`.
+- `Comparison` (live vs current shadow, on **field labels the shadow never trained on**: verdicts filed after the
+  shadow was registered, on events both models scored):
+  `{ "shadowVersion", "liveVersion", "n", "nFire", "nNoFire", "minLabels": 30, "minPerClass": 8,
+     "brierLive", "brierShadow", "brierGain", "brierGainLow", "brierGainHigh" (95% paired bootstrap, gain > 0 = shadow better),
+     "agreeLive", "agreeShadow" (share of labels on the right side of 0.5), "byRange": [{ "rangeName", "n", "agreeLive", "agreeShadow" }],
+     "cvAucDelta" (from the shadow's metrics: candidate − live LORO ROC-AUC on satellite labels),
+     "gate": { "passed": bool, "reasons": ["Only 4 field labels (need 30)", ...] } }`
+- `GET /api/models/active?family=FIRE` (header `X-Ingest-Key` of source firms) → `{ "live": "fire-verifier@…", "shadow": "…" | null }`.
+- `POST /api/models` (ingest key) `{ "version", "family", "metrics", "card" }` → registers it as the shadow (201);
+  an earlier shadow becomes `retired`. Same version again → 200, unchanged.
+- `POST /api/models/{version}/promote` (FIELD_DIRECTOR, ANALYST) `{ "reason": "≥ 10 chars" }` → the shadow becomes
+  live, the old live becomes retired. **Gate, checked by the server (no override):** ≥ 30 held-out field labels with
+  ≥ 8 of each class; Brier gain > 0 with its 95% interval above 0; `cvAucDelta ≥ −0.02`. Fails → 409 with the reasons.
+  Audit `MODEL_PROMOTE`.

@@ -1,0 +1,37 @@
+{
+ "version": "fire-verifier@58ec3595",
+ "baseVersion": "fire-verifier@5fde9886",
+ "trainedAt": "2026-12-10T07:07:04+00:00",
+ "dryRun": true,
+ "labels": {
+  "dnbr": 149,
+  "dnbrFire": 38,
+  "field": 60,
+  "fieldFire": 18,
+  "fieldNoFeatures": 0,
+  "dropped": {
+   "cannotReach": 0,
+   "conflict": 0
+  }
+ },
+ "cv": {
+  "split": "leave-one-reserve-out, satellite labels",
+  "live": {
+   "n": 149,
+   "n_fire": 38,
+   "roc_auc": 0.4988,
+   "pr_auc": 0.2593,
+   "brier": 0.1973,
+   "f1_at_0.5": 0.0889
+  },
+  "candidate": {
+   "n": 149,
+   "n_fire": 38,
+   "roc_auc": 0.4239,
+   "pr_auc": 0.2179,
+   "brier": 0.2586,
+   "f1_at_0.5": 0.1316
+  }
+ },
+ "cvAucDelta": -0.0749
+}

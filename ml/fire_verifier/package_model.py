@@ -42,6 +42,22 @@ def bundle_dir(dry_run: bool = False) -> Path:
     return MODELS / ("fire_verifier_dryrun" if dry_run else "fire_verifier")
 
 
+def version_dir(version: str) -> Path:
+    """Retrained bundles: ml/models/fire_verifier/versions/<version>/ (the first model stays in fire_verifier/)."""
+    return bundle_dir() / "versions" / version.replace("@", "_")
+
+
+def find_bundle(version: str | None) -> Path | None:
+    """Folder holding this version's bundle, or None."""
+    if not version:
+        return None
+    for path in (bundle_dir(), version_dir(version)):
+        meta = path / "meta.json"
+        if meta.exists() and json.loads(meta.read_text(encoding="utf-8")).get("version") == version:
+            return path
+    return None
+
+
 def package(rows: Sequence[dict], history: Sequence[dict], out: Path, data_hash: str) -> dict:
     labelled = [r for r in rows if r.get("label") in ("0", "1")]
     if len(labelled) < 50:
