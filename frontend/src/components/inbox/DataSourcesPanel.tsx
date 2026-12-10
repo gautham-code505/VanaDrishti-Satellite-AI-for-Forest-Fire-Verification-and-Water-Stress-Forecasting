@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Database, RefreshCw, AlertTriangle } from 'lucide-react';
 import type { DataSource } from '../../types/events';
-import { fetchDataSources } from '../../services/eventsService';
+import { fetchDataSources, getLastCachedSources } from '../../services/eventsService';
 import { ApiError } from '../../services/apiClient';
 import { SkeletonCard } from '../ui/Skeleton';
 
@@ -26,6 +26,7 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
   const [sources, setSources] = useState<DataSource[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [offlineUpdatedAt, setOfflineUpdatedAt] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -33,7 +34,14 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
     try {
       const data = await fetchDataSources();
       setSources(data);
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        const cached = await getLastCachedSources();
+        setOfflineUpdatedAt(cached?.savedAt ?? new Date().toISOString());
+      } else {
+        setOfflineUpdatedAt(null);
+      }
     } catch (err) {
+      setOfflineUpdatedAt(null);
       const msg =
         err instanceof ApiError
           ? err.detail
@@ -85,6 +93,16 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
           >
             Data sources
           </h3>
+          {offlineUpdatedAt && (
+            <span style={{ fontSize: '0.72rem', color: 'var(--amber-warning)', fontWeight: 600 }}>
+              Offline · last updated{' '}
+              {new Date(offlineUpdatedAt).toLocaleTimeString('en-IN', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+              })}
+            </span>
+          )}
           {staleCount > 0 && (
             <span
               style={{

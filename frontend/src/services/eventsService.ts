@@ -62,13 +62,17 @@ function buildQuery(params: Record<string, string | number | boolean | undefined
   return str ? `?${str}` : '';
 }
 
-export interface CachedEventsEntry {
+export interface CachedEventsEntry<T = EventsPageResponse> {
   userId: string | null;
-  data: EventsPageResponse;
+  data: T;
   savedAt: string;
 }
 
 const EVENTS_CACHE_KEY = 'vd_last_events_cache';
+const GEO_UNITS_CACHE_KEY = 'vd_last_geo_units_cache';
+const SOURCES_CACHE_KEY = 'vd_last_sources_cache';
+const STRESS_GRID_CACHE_KEY = 'vd_last_stress_grid_cache';
+const STRESS_SUMMARY_CACHE_KEY = 'vd_last_stress_summary_cache';
 const SESSION_USER_KEY = 'vanadrishti_user';
 
 export function getCurrentSessionUserId(): string | null {
@@ -77,6 +81,33 @@ export function getCurrentSessionUserId(): string | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { id?: string };
     return typeof parsed?.id === 'string' ? parsed.id : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeUserCache<T>(key: string, data: T): Promise<void> {
+  const userId = getCurrentSessionUserId();
+  if (!userId) return;
+  try {
+    await idbSet(key, {
+      userId,
+      data,
+      savedAt: new Date().toISOString(),
+    } satisfies CachedEventsEntry<T>);
+  } catch {
+    // ignore idb errors
+  }
+}
+
+async function readUserCache<T>(key: string): Promise<CachedEventsEntry<T> | null> {
+  try {
+    const entry = await idbGet<CachedEventsEntry<T>>(key);
+    const currentUserId = getCurrentSessionUserId();
+    if (!entry || !currentUserId || entry.userId !== currentUserId) {
+      return null;
+    }
+    return entry;
   } catch {
     return null;
   }
@@ -91,23 +122,36 @@ export async function clearEventsCaches(): Promise<void> {
     // ignore cache errors
   }
   try {
-    await del(EVENTS_CACHE_KEY);
+    await Promise.all([
+      del(EVENTS_CACHE_KEY),
+      del(GEO_UNITS_CACHE_KEY),
+      del(SOURCES_CACHE_KEY),
+      del(STRESS_GRID_CACHE_KEY),
+      del(STRESS_SUMMARY_CACHE_KEY),
+    ]);
   } catch {
     // ignore idb errors
   }
 }
 
-export async function getLastCachedEvents(): Promise<CachedEventsEntry | null> {
-  try {
-    const entry = await idbGet<CachedEventsEntry>(EVENTS_CACHE_KEY);
-    const currentUserId = getCurrentSessionUserId();
-    if (!entry || !currentUserId || entry.userId !== currentUserId) {
-      return null;
-    }
-    return entry;
-  } catch {
-    return null;
-  }
+export function getLastCachedEvents(): Promise<CachedEventsEntry<EventsPageResponse> | null> {
+  return readUserCache<EventsPageResponse>(EVENTS_CACHE_KEY);
+}
+
+export function getLastCachedGeoUnits(): Promise<CachedEventsEntry<GeoUnit[]> | null> {
+  return readUserCache<GeoUnit[]>(GEO_UNITS_CACHE_KEY);
+}
+
+export function getLastCachedSources(): Promise<CachedEventsEntry<DataSource[]> | null> {
+  return readUserCache<DataSource[]>(SOURCES_CACHE_KEY);
+}
+
+export function getLastCachedStressGrid(): Promise<CachedEventsEntry<StressGridGeoJSON> | null> {
+  return readUserCache<StressGridGeoJSON>(STRESS_GRID_CACHE_KEY);
+}
+
+export function getLastCachedStressSummary(): Promise<CachedEventsEntry<StressSummaryRow[]> | null> {
+  return readUserCache<StressSummaryRow[]>(STRESS_SUMMARY_CACHE_KEY);
 }
 
 export async function fetchEvents(params: EventsQueryParams = {}): Promise<EventsPageResponse> {
@@ -122,14 +166,7 @@ export async function fetchEvents(params: EventsQueryParams = {}): Promise<Event
   });
   try {
     const res = await apiRequest<EventsPageResponse>(`/api/events${qs}`);
-    const userId = getCurrentSessionUserId();
-    if (userId) {
-      void idbSet(EVENTS_CACHE_KEY, {
-        userId,
-        data: res,
-        savedAt: new Date().toISOString(),
-      }).catch(() => undefined);
-    }
+    void writeUserCache(EVENTS_CACHE_KEY, res);
     return res;
   } catch (err) {
     if (err instanceof NetworkOfflineError) {
@@ -137,28 +174,32 @@ export async function fetchEvents(params: EventsQueryParams = {}): Promise<Event
       if (cached) {
         return cached.data;
       }
-      const mod = await import('@mocks/mock_events.json');
-      const raw = (mod.default ?? mod) as EventsPageResponse;
-      let items = raw.items ?? [];
-      if (params.family) items = items.filter((e) => e.family === params.family);
-      if (params.state === 'open') {
-        items = items.filter(
-          (e) => e.state === 'NEW' || e.state === 'ASSIGNED' || e.state === 'VERIFYING'
-        );
-      } else if (params.state) {
-        items = items.filter((e) => e.state === params.state);
-      } else {
-        items = items.filter((e) => e.state !== 'MERGED');
+      if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === '1') {
+        const mod = await import('@mocks/mock_events.json');
+        const raw = (mod.default ?? mod) as EventsPageResponse;
+        let items = raw.items ?? [];
+        if (params.family) items = items.filter((e) => e.family === params.family);
+        if (params.state === 'open') {
+          items = items.filter(
+            (e) => e.state === 'NEW' || e.state === 'ASSIGNED' || e.state === 'VERIFYING'
+          );
+        } else if (params.state) {
+          items = items.filter((e) => e.state === params.state);
+        } else {
+          items = items.filter((e) => e.state !== 'MERGED');
+        }
+        if (params.priority) items = items.filter((e) => e.priority === params.priority);
+        if (params.reserve) items = items.filter((e) => e.reserve === params.reserve);
+        if (params.since) items = items.filter((e) => e.observedAt >= params.since!);
+        const offset = params.offset ?? 0;
+        const limit = params.limit ?? 25;
+        return {
+          items: items.slice(offset, offset + limit),
+          total: items.length,
+          isSampleData: true,
+        };
       }
-      if (params.priority) items = items.filter((e) => e.priority === params.priority);
-      if (params.reserve) items = items.filter((e) => e.reserve === params.reserve);
-      if (params.since) items = items.filter((e) => e.observedAt >= params.since!);
-      const offset = params.offset ?? 0;
-      const limit = params.limit ?? 25;
-      return {
-        items: items.slice(offset, offset + limit),
-        total: items.length,
-      };
+      throw new NetworkOfflineError('Offline — no saved data yet');
     }
     throw err;
   }
@@ -169,8 +210,23 @@ export async function fetchEventDetail(eventId: string): Promise<InboxEventDetai
     return await apiRequest<InboxEventDetail>(`/api/events/${encodeURIComponent(eventId)}`);
   } catch (err) {
     if (err instanceof NetworkOfflineError) {
-      const mod = await import('@mocks/mock_event_detail.json');
-      return (mod.default ?? mod) as InboxEventDetail;
+      const cached = await getLastCachedEvents();
+      const cachedItem = cached?.data.items.find((e) => e.id === eventId);
+      if (cachedItem) {
+        return {
+          ...cachedItem,
+          verdicts: [],
+          history: [],
+          attachments: [],
+          isOfflineCopy: true,
+        };
+      }
+      if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === '1') {
+        const mod = await import('@mocks/mock_event_detail.json');
+        const detail = (mod.default ?? mod) as InboxEventDetail;
+        return { ...detail, isSampleData: true };
+      }
+      throw new NetworkOfflineError('Offline — open this event once online to keep a copy');
     }
     throw err;
   }
@@ -243,12 +299,21 @@ export async function fetchGeoUnits(
 ): Promise<GeoUnit[]> {
   const qs = buildQuery({ kind, geometry });
   try {
-    return await apiRequest<GeoUnit[]>(`/api/geo-units${qs}`);
+    const units = await apiRequest<GeoUnit[]>(`/api/geo-units${qs}`);
+    void writeUserCache(GEO_UNITS_CACHE_KEY, units);
+    return units;
   } catch (err) {
     if (err instanceof NetworkOfflineError) {
-      const mod = await import('@mocks/mock_geo_units.json');
-      const all = (mod.default ?? mod) as GeoUnit[];
-      return all.filter((u) => u.kind === kind);
+      const cached = await getLastCachedGeoUnits();
+      if (cached) {
+        return cached.data.filter((u) => u.kind === kind);
+      }
+      if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === '1') {
+        const mod = await import('@mocks/mock_geo_units.json');
+        const all = (mod.default ?? mod) as GeoUnit[];
+        return all.filter((u) => u.kind === kind);
+      }
+      throw new NetworkOfflineError('Offline — no saved data');
     }
     throw err;
   }
@@ -256,11 +321,20 @@ export async function fetchGeoUnits(
 
 export async function fetchDataSources(): Promise<DataSource[]> {
   try {
-    return await apiRequest<DataSource[]>('/api/sources');
+    const sources = await apiRequest<DataSource[]>('/api/sources');
+    void writeUserCache(SOURCES_CACHE_KEY, sources);
+    return sources;
   } catch (err) {
     if (err instanceof NetworkOfflineError) {
-      const mod = await import('@mocks/mock_sources.json');
-      return (mod.default ?? mod) as DataSource[];
+      const cached = await getLastCachedSources();
+      if (cached) {
+        return cached.data;
+      }
+      if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === '1') {
+        const mod = await import('@mocks/mock_sources.json');
+        return (mod.default ?? mod) as DataSource[];
+      }
+      throw new NetworkOfflineError('Offline — no saved data');
     }
     throw err;
   }
@@ -315,11 +389,20 @@ export async function fetchModules(): Promise<ModuleInfo[]> {
 export async function fetchStressGrid(reserve?: string): Promise<StressGridGeoJSON> {
   const qs = buildQuery({ reserve: reserve || undefined });
   try {
-    return await apiRequest<StressGridGeoJSON>(`/api/stress/grid${qs}`);
+    const grid = await apiRequest<StressGridGeoJSON>(`/api/stress/grid${qs}`);
+    void writeUserCache(STRESS_GRID_CACHE_KEY, grid);
+    return grid;
   } catch (err) {
     if (err instanceof NetworkOfflineError) {
-      const mod = await import('@mocks/mock_stress_grid.geojson?raw');
-      return JSON.parse(mod.default) as StressGridGeoJSON;
+      const cached = await getLastCachedStressGrid();
+      if (cached) {
+        return cached.data;
+      }
+      if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCKS === '1') {
+        const mod = await import('@mocks/mock_stress_grid.geojson?raw');
+        return JSON.parse(mod.default) as StressGridGeoJSON;
+      }
+      throw new NetworkOfflineError('Offline — no saved data');
     }
     throw err;
   }
@@ -328,10 +411,16 @@ export async function fetchStressGrid(reserve?: string): Promise<StressGridGeoJS
 export async function fetchStressSummary(reserve?: string): Promise<StressSummaryRow[]> {
   const qs = buildQuery({ reserve: reserve || undefined });
   try {
-    return await apiRequest<StressSummaryRow[]>(`/api/stress/summary${qs}`);
+    const summary = await apiRequest<StressSummaryRow[]>(`/api/stress/summary${qs}`);
+    void writeUserCache(STRESS_SUMMARY_CACHE_KEY, summary);
+    return summary;
   } catch (err) {
     if (err instanceof NetworkOfflineError) {
-      return [];
+      const cached = await getLastCachedStressSummary();
+      if (cached) {
+        return cached.data;
+      }
+      throw new NetworkOfflineError('Offline — no saved data');
     }
     throw err;
   }

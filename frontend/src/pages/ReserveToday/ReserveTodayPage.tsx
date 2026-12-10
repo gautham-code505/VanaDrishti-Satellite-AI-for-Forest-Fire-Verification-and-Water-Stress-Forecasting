@@ -53,6 +53,7 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
   const [seasonEvents, setSeasonEvents] = useState<InboxEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState<boolean>(true);
   const [stressSummary, setStressSummary] = useState<StressSummaryRow[]>([]);
+  const [stressSummaryOfflineEmpty, setStressSummaryOfflineEmpty] = useState<boolean>(false);
 
   useEffect(() => {
     fetchIncidents()
@@ -88,9 +89,13 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
       .finally(() => setEventsLoading(false));
 
     if (showStressSummary) {
+      setStressSummaryOfflineEmpty(false);
       fetchStressSummary(user?.reserve ?? undefined)
         .then(setStressSummary)
-        .catch(() => undefined);
+        .catch(() => {
+          setStressSummary([]);
+          setStressSummaryOfflineEmpty(true);
+        });
     }
   }, [role, incidentsVersion, mlData.alertYear, showStressSummary, user?.reserve]);
 
@@ -489,7 +494,11 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
               1 km cells · empirical percentile vs 2019–2026 normal
             </span>
           </div>
-          {stressSummary.length === 0 ? (
+          {stressSummaryOfflineEmpty ? (
+            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--amber-warning)', fontWeight: 600 }}>
+              Offline — no saved data
+            </p>
+          ) : stressSummary.length === 0 ? (
             <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
               No dry-season stress summary available yet.
             </p>

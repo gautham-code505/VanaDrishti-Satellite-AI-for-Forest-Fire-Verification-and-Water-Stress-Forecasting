@@ -101,6 +101,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
   const [mobileShowMap, setMobileShowMap] = useState<boolean>(false);
   const [refreshSeq, setRefreshSeq] = useState<number>(0);
   const [offlineUpdatedAt, setOfflineUpdatedAt] = useState<string | null>(null);
+  const [isSampleData, setIsSampleData] = useState<boolean>(false);
 
   useEffect(() => {
     if (initialEventId) {
@@ -123,6 +124,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
       });
       setEvents(res.items);
       setTotal(res.total);
+      setIsSampleData(Boolean(res.isSampleData));
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         const cached = await getLastCachedEvents();
         setOfflineUpdatedAt(cached?.savedAt ?? new Date().toISOString());
@@ -130,6 +132,8 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
         setOfflineUpdatedAt(null);
       }
     } catch (err) {
+      setIsSampleData(false);
+      setOfflineUpdatedAt(null);
       const msg =
         err instanceof ApiError
           ? err.detail
@@ -322,6 +326,23 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
           {total} {total === 1 ? 'event' : 'events'}
         </div>
       </section>
+
+      {isSampleData && (
+        <div
+          role="status"
+          style={{
+            padding: '6px 12px',
+            borderRadius: 'var(--radius-sm)',
+            border: '1px solid var(--amber-warning)',
+            background: 'var(--amber-tint)',
+            color: 'var(--amber-warning)',
+            fontSize: '0.8rem',
+            fontWeight: 700,
+          }}
+        >
+          Sample data
+        </div>
+      )}
 
       {offlineUpdatedAt && (
         <div

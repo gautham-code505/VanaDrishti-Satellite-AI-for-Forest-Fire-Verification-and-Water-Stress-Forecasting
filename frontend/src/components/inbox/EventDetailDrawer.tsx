@@ -494,6 +494,36 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                   confidenceHigh={detail.confidenceHigh}
                   scored={detail.family === 'FIRE' ? detail.details?.scored : undefined}
                 />
+                {detail.isOfflineCopy && (
+                  <span
+                    style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      padding: '1px 6px',
+                      borderRadius: '4px',
+                      border: '1px solid var(--amber-warning)',
+                      background: 'var(--amber-tint)',
+                      color: 'var(--amber-warning)',
+                    }}
+                  >
+                    Offline copy
+                  </span>
+                )}
+                {detail.isSampleData && (
+                  <span
+                    style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      padding: '1px 6px',
+                      borderRadius: '4px',
+                      border: '1px solid var(--amber-warning)',
+                      background: 'var(--amber-tint)',
+                      color: 'var(--amber-warning)',
+                    }}
+                  >
+                    Sample data
+                  </span>
+                )}
               </div>
               <h3
                 style={{

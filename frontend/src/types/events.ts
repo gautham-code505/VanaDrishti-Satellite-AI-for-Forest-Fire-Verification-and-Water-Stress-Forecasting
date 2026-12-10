@@ -115,11 +115,14 @@ export interface InboxEventDetail extends InboxEvent {
   verdicts: EventVerdict[];
   history: EventHistoryItem[];
   attachments?: EventAttachment[];
+  isOfflineCopy?: boolean;
+  isSampleData?: boolean;
 }
 
 export interface EventsPageResponse {
   items: InboxEvent[];
   total: number;
+  isSampleData?: boolean;
 }
 
 export interface EventAssignee {

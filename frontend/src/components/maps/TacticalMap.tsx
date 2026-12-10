@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useModules } from '../../contexts/ModulesContext';
-import { fetchStressGrid } from '../../services/eventsService';
+import { fetchStressGrid, getLastCachedStressGrid } from '../../services/eventsService';
 import type {
   StressCellProperties,
   StressGridGeoJSON,
@@ -486,6 +486,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   const [stressGrid, setStressGrid] = useState<StressGridGeoJSON | null>(null);
   const [stressLoading, setStressLoading] = useState<boolean>(false);
   const [stressError, setStressError] = useState<string | null>(null);
+  const [stressOfflineAt, setStressOfflineAt] = useState<string | null>(null);
   const [showIncidents, setShowIncidents] = useState<boolean>(true);
   const reserveTitle = user?.reserve ?? 'All reserves';
 
@@ -495,11 +496,19 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     setStressLoading(true);
     setStressError(null);
     fetchStressGrid(user?.reserve ?? undefined)
-      .then((grid) => {
-        if (!cancelled) setStressGrid(grid);
+      .then(async (grid) => {
+        if (cancelled) return;
+        setStressGrid(grid);
+        if (typeof navigator !== 'undefined' && !navigator.onLine) {
+          const cached = await getLastCachedStressGrid();
+          if (!cancelled) setStressOfflineAt(cached?.savedAt ?? new Date().toISOString());
+        } else {
+          setStressOfflineAt(null);
+        }
       })
       .catch((err) => {
         if (!cancelled) {
+          setStressOfflineAt(null);
           setStressError(err instanceof Error ? err.message : 'Unable to load dry-season stress.');
         }
       })
@@ -1033,6 +1042,13 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
               {stressGrid && (
                 <div className="vd-mono" style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
                   Period {stressGrid.period} · {stressGrid.issueDate}
+                  {stressOfflineAt
+                    ? ` · Offline · last updated ${new Date(stressOfflineAt).toLocaleTimeString('en-IN', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false,
+                      })}`
+                    : ''}
                 </div>
               )}
             </div>

@@ -55,6 +55,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
 
   const [openFireEvents, setOpenFireEvents] = useState<InboxEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState<boolean>(true);
+  const [eventsOfflineEmpty, setEventsOfflineEmpty] = useState<boolean>(false);
   const [offlineUpdatedAt, setOfflineUpdatedAt] = useState<string | null>(null);
   const [alertStatus, setAlertStatus] = useState<Record<string, string>>({});
   const [verdictClientIds, setVerdictClientIds] = useState<Record<string, string>>({});
@@ -93,6 +94,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
   useEffect(() => {
     loadMyPatrols();
     setEventsLoading(true);
+    setEventsOfflineEmpty(false);
     fetchEvents({ family: 'FIRE', state: 'open', limit: 20 })
       .then(async (res) => {
         setOpenFireEvents(res.items);
@@ -103,7 +105,12 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
           setOfflineUpdatedAt(null);
         }
       })
-      .catch(() => setOpenFireEvents([]))
+      .catch((err) => {
+        setOpenFireEvents([]);
+        if (err instanceof NetworkOfflineError) {
+          setEventsOfflineEmpty(true);
+        }
+      })
       .finally(() => setEventsLoading(false));
 
     if (showStressBeat) {
@@ -355,6 +362,10 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
             <SkeletonCard lines={2} minHeight={94} />
             <SkeletonCard lines={2} minHeight={94} />
           </div>
+        ) : eventsOfflineEmpty ? (
+          <p style={{ fontSize: '0.85rem', color: 'var(--amber-warning)', fontWeight: 600, margin: 0 }}>
+            Offline — no saved data yet
+          </p>
         ) : openFireEvents.length === 0 ? (
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
             No open fire events in your reserve right now.
