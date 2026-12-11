@@ -35,6 +35,18 @@ function formatMonthTitle(ym: string): string {
   }).format(d);
 }
 
+function formatIssueDate(isoDate: string | null | undefined): string {
+  if (!isoDate) return '—';
+  const parsed = new Date(`${isoDate.slice(0, 10)}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(parsed);
+}
+
 function formatLocalDateTime(iso: string | null | undefined): string {
   if (!iso) return '—';
   const d = new Date(iso);
@@ -486,17 +498,51 @@ export const ReportsPage: React.FC = () => {
               </div>
             </section>
 
-            {report.stress !== null && (
-              <section className="vd-surface vd-print-block" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.82rem' }}>
-                <h3 style={{ margin: '0 0 4px', fontSize: '0.92rem', fontWeight: 700 }}>Dry-Season Stress</h3>
-                <div>Mean index: <strong className="vd-mono">{report.stress.index.toFixed(2)}</strong> ({report.stress.cells} cells)</div>
-                <div>
-                  Severe / High:{' '}
-                  <strong className="vd-mono">{report.stress.severe} severe · {report.stress.high} high</strong>
-                </div>
-                <div>Main driver: <strong>{formatStressDriver(report.stress.topComponent)}</strong></div>
-              </section>
-            )}
+            {report.stress !== null && (() => {
+              const mv = report.stress.modelVersion ?? '';
+              const isMockStress = mv.endsWith('-mock') || mv.includes('@mock');
+              const issueDateStr = report.stress.issueDate ?? null;
+              const notFromThisMonth = Boolean(
+                issueDateStr && !issueDateStr.startsWith(report.month)
+              );
+              return (
+                <section className="vd-surface vd-print-block" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.82rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <h3 style={{ margin: 0, fontSize: '0.92rem', fontWeight: 700 }}>Latest stress issue</h3>
+                    {isMockStress && (
+                      <span
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          padding: '1px 6px',
+                          borderRadius: '4px',
+                          border: '1px solid var(--amber-warning)',
+                          background: 'var(--amber-tint)',
+                          color: 'var(--amber-warning)',
+                        }}
+                      >
+                        Sample data
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                    Issued {formatIssueDate(issueDateStr)} · period{' '}
+                    <span className="vd-mono">{report.stress.period ?? '—'}</span>
+                  </div>
+                  {notFromThisMonth && (
+                    <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                      Not from this month: shown for reference.
+                    </div>
+                  )}
+                  <div>Mean index: <strong className="vd-mono">{report.stress.index.toFixed(2)}</strong> ({report.stress.cells} cells)</div>
+                  <div>
+                    Severe / High:{' '}
+                    <strong className="vd-mono">{report.stress.severe} severe · {report.stress.high} high</strong>
+                  </div>
+                  <div>Main driver: <strong>{formatStressDriver(report.stress.topComponent)}</strong></div>
+                </section>
+              );
+            })()}
           </div>
 
           {/* Sources Table */}

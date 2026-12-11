@@ -403,6 +403,9 @@ export interface MonthlyReport {
     severe: number;
     high: number;
     topComponent: keyof StressComponents;
+    issueDate?: string | null;
+    period?: string | null;
+    modelVersion?: string | null;
   } | null;
   sources: Array<{
     id: string;
