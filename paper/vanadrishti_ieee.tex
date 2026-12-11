@@ -1,0 +1,367 @@
+% VanaDrishti -- IEEE conference paper draft (IEEEtran, two columns).
+% Upload the whole paper/ folder to Overleaf (or run: latexmk -pdf vanadrishti_ieee.tex).
+% Every number comes from ml/outputs/paper/results.json, ml/outputs/*_metrics.json or
+% ml/outputs/paper/senna_feasibility.json. Items marked \tbd{...} must be filled or checked by the authors.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\newcommand{\tbd}[1]{\textcolor{red}{[#1]}}
+
+\begin{document}
+
+\title{VanaDrishti: Calibrated Satellite Decision Support for Fire, Water and Forest-Loss Alerts in Five Western Ghats Tiger Reserves}
+
+\author{
+\IEEEauthorblockN{Gautham \tbd{surname}}
+\IEEEauthorblockA{\tbd{Department, Institute}\\
+\tbd{City}, India\\
+\tbd{email}}
+\and
+\IEEEauthorblockN{\tbd{Co-author}}
+\IEEEauthorblockA{\tbd{Affiliation}\\
+\tbd{email}}
+\and
+\IEEEauthorblockN{\tbd{Supervisor}}
+\IEEEauthorblockA{NIELIT \tbd{centre}\\
+\tbd{email}}
+}
+
+\maketitle
+
+\begin{abstract}
+Forest managers in India receive many satellite alerts but little guidance on which ones to act on. We present VanaDrishti,
+a decision-support system for five tiger reserves of the Western Ghats (Mudumalai, Sathyamangalam, Anamalai, Bandipur,
+Nagarhole). It verifies active-fire alerts, forecasts when water in each 1\,km cell will halve in the dry season, scores
+dry-season stress, and screens vegetation-loss alerts, all using only public satellite data. Every model is
+evaluated out of sample against simple baselines, with calibrated uncertainty, and is shown to staff only when it
+beats those baselines. Under leave-one-reserve-out validation on 2,436 labelled VIIRS alerts (2019--2025), the fire verifier
+reaches ROC-AUC 0.676 [0.618, 0.746] against 0.525 for FIRMS confidence, with a Brier score of 0.074 against 0.302, and its
+90\% conformal sets cover 90.9\% of alerts. Under leave-one-year-out validation the water forecast reaches a C-index of 0.743
+against 0.708 for climatology, and precision@10 of 0.543 against 0.414. Its 90\% intervals cover 94.5\% of outcomes.
+We also report what did not work: a public-data map of the invasive tree \emph{Senna spectabilis} was not feasible (AUC
+0.54), and an automatic proxy label for clearings mislabelled monsoon cloud as clearing. The system runs as a web and
+offline field app, with a learning loop that promotes a retrained model only when field verdicts show a gain.
+\end{abstract}
+
+\begin{IEEEkeywords}
+forest fire, active fire verification, surface water forecasting, survival analysis, conformal prediction, Sentinel-2,
+VIIRS, decision support, Western Ghats
+\end{IEEEkeywords}
+
+% ---------------------------------------------------------------------------------------------------------
+\section{Introduction}
+The Nilgiri landscape of the Western Ghats holds five contiguous tiger reserves with dry deciduous and moist
+forests, seasonal streams and waterholes, and long forest--farm edges \tbd{cite}. Three recurring dry-season problems cost
+staff time: (i) active-fire alerts, many of which are farm burning or false detections; (ii) waterholes drying
+before the monsoon, which drives wildlife movement and tanker planning; and (iii) vegetation loss from felling,
+encroachment or fire, mixed with natural leaf fall. Public satellite products exist for each problem (NASA FIRMS active
+fire \cite{schroeder2014viirs}, surface water \cite{pekel2016jrc}, disturbance alerts \cite{hansen2013forest}), but staff
+receive raw detections without any judgement of how likely each one is to be real.
+
+This paper describes VanaDrishti, a system that turns those detections into ranked, calibrated alerts for range
+officers and field staff, and checks every model against what a manager could already do. Our contributions are:
+\begin{itemize}
+\item a fire-alert verifier trained on Sentinel-2 burn evidence. It is evaluated across reserves it never saw and gives
+calibrated probabilities, conformal label sets and plain-language reasons;
+\item a discrete-time survival forecast of days until a 1\,km cell's open water halves. It is compared with
+climatology, persistence and a water-balance model, and checked against an independent Landsat record;
+\item a dry-season stress index and short-range forecast, a gated clearing-alert verifier with a blind two-person
+hand check, and a field learning loop that only promotes a model that beats the live one on held-out field labels;
+\item honest negative results that bound what public data can do here: an infeasible invasive-species map, and a
+proxy clearing label that failed for a stated reason.
+\end{itemize}
+
+% ---------------------------------------------------------------------------------------------------------
+\section{Related Work}
+\textbf{Active fire.} VIIRS 375\,m and MODIS active-fire products \cite{schroeder2014viirs,giglio2016modis} report a
+detection confidence, but in agricultural mosaics many detections are crop-residue burning or hot surfaces.
+Burn severity from the differenced normalized burn ratio (dNBR) \cite{key2006firemon} is the usual post-fire evidence; we
+use it as a training label rather than as a product.
+
+\textbf{Surface water.} MNDWI \cite{xu2006mndwi} and the JRC Global Surface Water record \cite{pekel2016jrc} map water
+extent. Most work maps water after the fact; we forecast when a cell's water will halve, framed as time-to-event with
+censoring \cite{singer1993discrete}, and score it with Harrell's C-index \cite{harrell1982cindex}.
+
+\textbf{Uncertainty and validation.} Venn--Abers predictors \cite{vovk2014venn} give calibrated probability intervals.
+Conformal prediction \cite{vovk2005alrw} and conformalized quantile regression \cite{romano2019cqr} give sets and
+intervals with finite-sample coverage. Spatially or temporally blocked cross-validation \cite{roberts2017cv} avoids the
+optimistic scores of random splits on autocorrelated data. Area-adjusted accuracy for change maps follows
+\cite{olofsson2014good}.
+
+% ---------------------------------------------------------------------------------------------------------
+\section{Study Area and Data}
+The study covers the five reserves, using bundled OpenStreetMap boundaries; all processing runs in Google Earth Engine
+\cite{gorelick2017gee}. Inputs are: VIIRS S-NPP and NOAA-20 standard-processing active fire from FIRMS
+\cite{schroeder2014viirs}; Sentinel-2 surface reflectance masked with Cloud Score+ \cite{pasquarella2023cloudscore};
+Sentinel-1 VV backscatter; ERA5-Land weather \cite{munoz2021era5land}; CHIRPS rain \cite{funk2015chirps}; MODIS NDMI and land
+surface temperature; ESA WorldCover land cover \cite{zanaga2022worldcover}; the Copernicus 30\,m DEM; JRC monthly water
+\cite{pekel2016jrc}; and DIST-ALERT vegetation-disturbance alerts \tbd{cite DIST-ALERT product}. Weather grids are coarse
+and are used only as covariates. Water locations are sensitive, so every water output is aggregated to 1\,km
+cells (4,470 cells); no water-body coordinate leaves Earth Engine.
+
+% ---------------------------------------------------------------------------------------------------------
+\section{System Overview}
+Fig.~\ref{fig:arch} shows the data flow. Offline jobs on a laptop write versioned output files. A FastAPI backend on a
+serverless host loads them as \emph{events} in a single inbox, with deduplication, priority scores and role-based
+area rules. A three-hourly scheduled job fetches new FIRMS detections, scores them with the live model (and a
+shadow model, if one is registered), and posts them to an authenticated ingest endpoint. A progressive web app serves
+directors, range officers, analysts and field staff. It works offline: verdicts, photos (metadata stripped) and voice
+notes queue on the phone and are sent when the phone reconnects. Field verdicts become labels for retraining. A new
+model runs in shadow and is promoted only if it passes a server-enforced gate (Section~\ref{sec:loop}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=4mm and 5mm, every node/.style={font=\scriptsize},
+  box/.style={draw, rounded corners, align=center, minimum height=6mm, text width=19mm, fill=gray!8},
+  arr/.style={-{Stealth[length=1.5mm]}}]
+\node[box] (sat) {Public satellite data (EE)};
+\node[box, right=of sat] (ml) {Offline models + baselines};
+\node[box, right=of ml] (api) {Event API + inbox};
+\node[box, below=of api] (app) {Web / offline field app};
+\node[box, left=of app] (lab) {Verdicts $\to$ labels};
+\node[box, left=of lab] (gate) {Shadow model + promote gate};
+\node[box, above=of api] (firms) {FIRMS feed (every 3\,h)};
+\draw[arr] (sat) -- (ml); \draw[arr] (ml) -- (api); \draw[arr] (firms) -- (api);
+\draw[arr] (api) -- (app); \draw[arr] (app) -- (lab); \draw[arr] (lab) -- (gate);
+\draw[arr] (gate) -- (ml);
+\end{tikzpicture}
+\caption{VanaDrishti data flow. Models write files offline; the app only reads them; field verdicts close the loop.}
+\label{fig:arch}
+\end{figure}
+
+% ---------------------------------------------------------------------------------------------------------
+\section{Methods}
+\subsection{Fire-alert verifier}
+\textbf{Label.} For each VIIRS alert inside a reserve we compute Sentinel-2 dNBR in a 200\,m buffer (the 30 days before
+vs.\ 20 days after the alert). We subtract the median dNBR of a 1--3\,km ring around the alert, so that dry-season leaf fall,
+which lowers NBR everywhere, is removed (the dNBR offset of \cite{key2006firemon}). Offset dNBR $\ge$0.10 on natural
+cover gives label 1 (real vegetation fire). A value below 0.05, or a cropland or built-up point, gives label 0. Values in
+between, and cloudy cases, are left unlabelled.
+
+\textbf{Features.} The 29 features are all known at alert time: detection properties (FRP, I4/I5 brightness, scan, track,
+confidence, day/night); pre-fire NDVI, NDMI and NBR; land cover at the point and land-cover shares within 1\,km;
+elevation and slope; day-of weather and 7- and 30-day rain; nearby detections on the same and earlier days; and the
+date. Columns derived from post-fire imagery are excluded by an assertion in the code.
+
+\textbf{Model and uncertainty.} The model is LightGBM \cite{ke2017lightgbm} with fixed seeds. Each training fold is
+split by $\sim$11\,km spatial blocks into fit and calibration parts. Venn--Abers calibration \cite{vovk2014venn} gives
+$p$ with an interval, and Mondrian (class-conditional) conformal p-values at $\alpha{=}0.1$ \cite{vovk2005alrw} give a
+label: \emph{verified}, \emph{likely false}, or \emph{uncertain} when both or neither class is in the set. TreeSHAP
+\cite{lundberg2017shap} contributions are mapped to three plain-language reasons per alert.
+
+\textbf{Baselines and validation.} The model is compared with a hand-written rule engine (the project's original logic, kept unchanged as the
+reference) and with FIRMS confidence. We use leave-one-reserve-out validation; reserves with fewer than 15 alerts of
+either class are pooled into one fold. Intervals are 95\% percentile intervals from 1,000 resamples of reserve-month
+blocks (seed 42).
+
+\subsection{Water dry-up forecast}
+Open water per 1\,km cell and 16-day period (1 January--10 June, 2019--2025) is taken from Sentinel-2 MNDWI$>$0
+\cite{xu2006mndwi}. Cloudy pixels are filled from Sentinel-1 (VV$<-16$\,dB), and only water bodies of at least 0.1\,ha on
+slopes below 15$^\circ$ are kept. The reference is the median of the first three periods. A cell ``dries'' when its
+smoothed water fraction falls below 0.5 for two consecutive periods; the crossing time is interpolated, and cells that do
+not dry by 10 June are censored. Only cells with at least 0.2\,ha of reference water are forecast. A discrete-time
+survival model \cite{singer1993discrete} (LightGBM on person-period rows) gives the hazard for each future period. The
+forecast days-to-dry is where survival crosses 0.5, and the 90\% interval comes from the survival quantiles widened by
+split-conformal calibration \cite{romano2019cqr}. The baselines are each cell's climatological drying time, a linear
+trend from the last two periods, and a water-balance model (loss $=a+b(\mathrm{PET}-\mathrm{rain})$). Metrics are MAE in
+days on observed events, Harrell's C-index \cite{harrell1982cindex}, precision@10 (the share of each issue date's 10 most
+urgent cells that dry within 32 days), and interval coverage. We use leave-one-year-out validation and a forward test
+(train on earlier years, test 2022--2025). The bootstrap resamples 238 cell blocks.
+
+\subsection{Dry-season stress}
+Four components are computed per cell and 16-day period: MODIS NDMI, MODIS LST, 60-day CHIRPS rain, and open-water loss
+relative to January. Each is expressed as an empirical percentile against the same cell and period in \emph{other} years
+(at least 3 other years). The index is the mean of at least two components. A LightGBM forecast of next-period water loss
+and next-period fire is validated leave-one-year-out against climatology. Skill is $1-\mathrm{MSE}/\mathrm{MSE}_{\mathrm{clim}}$
+(Brier score for fire), with a reserve-year block bootstrap; a forecast is shown in the app only if its lower bound is
+above 0.
+
+\subsection{Clearing alerts and blind hand check}
+DIST-ALERT confirmed vegetation-loss pixels from 26 November 2025 onwards are joined (8-connected) into patches of at
+least 0.5\,ha. As an automatic label we first tried \emph{persistence}: a patch counts as a clearing if its
+October--November NDVI is still at least 0.15 lower in the year after the alert. The verifier reuses the fire method and
+is gated: its verdicts are shown only if it has at least 20 labels per class and beats DIST confidence, with the 95\%
+lower bound of the ROC-AUC gain above 0. For truth independent of any automatic label, we drew 200 patches stratified
+by season (dry/wet) and size ($<$2/$\ge$2\,ha). Two analysts label each patch from before/after Sentinel-2 chips without
+seeing any model output (clearing, burn, seasonal, other, cannot tell). Results are the area-weighted share of alerts that
+are real clearings \cite{olofsson2014good}, Wilson intervals, and Cohen's $\kappa$.
+
+\subsection{Learning loop}\label{sec:loop}
+Live fire events store the exact model inputs. A retrain combines dNBR labels with field verdicts (FIRE$\to$1,
+NO\_FIRE$\to$0; ``cannot reach'' and conflicting verdicts are dropped) and registers the result as a shadow model. Promotion
+is refused by the server unless all three hold: at least 30 field labels the shadow never trained on (at least 8 per
+class); a Brier-score gain over the live model whose 95\% paired-bootstrap lower bound is above 0; and a cross-validated
+AUC no more than 0.02 below the live model's.
+
+% ---------------------------------------------------------------------------------------------------------
+\section{Results}
+\subsection{Fire verification}
+Of 2,696 VIIRS alerts in the reserves (2019--May 2025), 2,436 received a label; 91.7\% of these were real vegetation
+fires. Table~\ref{tab:fire} gives the pooled leave-one-reserve-out results. The verifier ranks alerts better than both
+baselines: its ROC-AUC gain is 0.152 [0.084, 0.223] over FIRMS confidence and 0.165 [0.041, 0.246] over the rule engine.
+It is also far better calibrated (Brier 0.074 vs.\ 0.302 and 0.653). Because the base rate is high, PR-AUC is high for
+every method and differences there are small; ROC-AUC and Brier are the informative metrics. Per held-out fold, ROC-AUC
+was 0.756 (Mudumalai+Nagarhole), 0.684 (Sathyamangalam), 0.764 (Anamalai) and 0.605 (Bandipur). In Sathyamangalam it
+tied with the rule engine (0.687). The 90\% conformal sets covered 90.9\% of alerts (91.5\% of fires, 84.1\% of
+non-fires), with 41.0\% single-label sets. On the full alert table the labels were 822 verified, 1,572 uncertain and 302
+likely false, so staff can set aside about one in nine alerts with stated confidence. Figs.~\ref{fig:fireroc} and
+\ref{fig:firerel} show the ROC curves and reliability.
+
+\begin{table}[t]
+\centering
+\caption{Fire alert verification, leave-one-reserve-out (n=2,436). Point estimate [95\% reserve-month block bootstrap
+interval]. Gain rows: model advantage (positive = model better).}
+\label{tab:fire}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+Method & ROC-AUC & PR-AUC & Brier \\
+\midrule
+LightGBM verifier (ours) & 0.676 [0.618, 0.746] & 0.948 [0.924, 0.971] & 0.074 [0.059, 0.095] \\
+Rule engine & 0.511 [0.433, 0.636] & 0.915 [0.880, 0.952] & 0.653 [0.586, 0.730] \\
+FIRMS confidence & 0.525 [0.497, 0.559] & 0.922 [0.898, 0.939] & 0.302 [0.281, 0.324] \\
+\midrule
+Gain over rule engine & 0.165 [0.041, 0.246] & 0.033 [0.007, 0.052] & 0.579 [0.501, 0.663] \\
+Gain over FIRMS conf. & 0.152 [0.084, 0.223] & 0.026 [0.017, 0.038] & 0.228 [0.201, 0.256] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/fig_fire_roc.pdf}
+\caption{Fire verifier ROC curves, leave-one-reserve-out, against FIRMS confidence and the rule engine.}
+\label{fig:fireroc}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/fig_fire_reliability.pdf}
+\caption{Reliability of the verifier's calibrated fire probability (out of fold).}
+\label{fig:firerel}
+\end{figure}
+
+\subsection{Water dry-up forecast}
+The leave-one-year-out sample has 4,717 cell-year-issue samples from 238 cells, with 1,429 observed drying events
+(Table~\ref{tab:water}). The survival model ranks cells better than every baseline (C-index 0.743 vs.\ 0.708 for
+climatology; gain 0.035 [0.014, 0.059]). It picks the right cells for tankers more often (precision@10 0.543 vs.\ 0.414;
+gain 0.129 [0.038, 0.148]). Its MAE gain over climatology, 1.9 days [$-$0.2, 4.0], is not significant. The 90\% intervals
+covered 94.5\% of outcomes (mean width 49.7 days). The forward test (train on earlier years only, test 2022--2025, 2,680
+samples) agrees: C-index 0.757 vs.\ 0.741 and precision@10 0.496 vs.\ 0.417, with 95.3\% coverage. Against the independent
+Landsat JRC record for 2019--2021 (382 cell-years), Sentinel and JRC agreed on whether a cell dried in 65.7\% of
+cell-years, and the model's month ordering agreed with JRC in 71.9\% of pairs. The water-balance model was clearly
+worst (MAE 82.8 days). Fig.~\ref{fig:water} compares predicted and observed days-to-dry.
+
+\begin{table}[t]
+\centering
+\caption{Dry-up forecast, leave-one-year-out (4,717 samples, 238 cells). Point estimate [95\% cell-block bootstrap
+interval].}
+\label{tab:water}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+Method & MAE (days) & C-index & Precision@10 \\
+\midrule
+Survival model (ours) & 30.2 [27.6, 32.9] & 0.743 [0.719, 0.768] & 0.543 [0.471, 0.581] \\
+Climatology & 32.1 [29.1, 35.3] & 0.708 [0.675, 0.739] & 0.414 [0.376, 0.486] \\
+Trend persistence & 32.1 [30.3, 34.0] & 0.689 [0.669, 0.711] & 0.402 [0.352, 0.448] \\
+Water balance & 82.8 [62.1, 124.1] & 0.609 [0.594, 0.625] & 0.386 [0.324, 0.414] \\
+\midrule
+Gain over climatology & 1.9 [$-$0.2, 4.0] & 0.035 [0.014, 0.059] & 0.129 [0.038, 0.148] \\
+Gain over persistence & 1.9 [$-$1.0, 4.4] & 0.054 [0.032, 0.077] & 0.141 [0.067, 0.186] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/fig_water_pred_vs_true.pdf}
+\caption{Predicted vs.\ observed days until a cell's water halves (leave-one-year-out, observed events).}
+\label{fig:water}
+\end{figure}
+
+\subsection{Dry-season stress}
+Across 357,600 cell-periods (2019--2026), the index was only weakly related to the next period's outcomes:
+Spearman $\rho$ was $-$0.086 with next-period water loss (0.017 for the climate-only index without the water component)
+and 0.028 with next-period fires. Of 701 cells that dried, 15\% had been flagged in the top decile the period before,
+against 10\% by chance. Of two reported low-water events, the index caught the 2024 Kabini drought 9 days (Nagarhole) and
+25 days (Bandipur) before the reported date, and missed the 2026 Moyar event; both event reports still need confirmation
+\tbd{sources}. The forecast did add skill over climatology: 0.245 [0.205, 0.288] for next-period water loss and 0.084
+[0.053, 0.133] for next-period fire (1,105 positives). We therefore show the forecast in the app, and present the index
+only as context.
+
+\subsection{Clearing alerts}
+The live alert record (November 2025--December 2026) gave 2,073 patches: 962 in Anamalai, 660 in Bandipur, 236 in
+Sathyamangalam, 142 in Mudumalai and 73 in Nagarhole. With a 2--4 month gap between alert and check, the persistence
+label marked 198 of 797 labelled patches as clearings. However, 98\% of those were June--August alerts, checked through
+monsoon cloud and slow green-up, and a verifier trained on these labels had ROC-AUC 0.474 against 0.499 for DIST
+confidence. Requiring at least 8 months between alert and check left 80 labelled patches, only 2 of them clearings, so
+the gate kept every alert \emph{unverified}. The blind hand check of 200 patches is under way; Table~\ref{tab:hand} will
+report its results.
+
+\begin{table}[t]
+\centering
+\caption{Blind hand check of 200 DIST-ALERT patches (two checkers each). \tbd{To be filled from clearing.evaluate.}}
+\label{tab:hand}
+\scriptsize
+\begin{tabular}{lc}
+\toprule
+Quantity & Value [95\% CI] \\
+\midrule
+Share of alerts that are clearings (area-weighted) & \tbd{--} \\
+Share that are burn scars / seasonal / other & \tbd{--} \\
+Cohen's $\kappa$ between checkers & \tbd{--} \\
+Agreement of persistence proxy with checkers & \tbd{--} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Invasive \emph{Senna spectabilis}: a negative result}
+We tested whether public sightings and Sentinel-2 dry-season greenness could map \emph{Senna}, which is said to stay
+green while the deciduous forest around it browns. Of 174 iNaturalist records in the region, 30 were usable (located to
+within 250\,m, 2018 or later, outside Bengaluru city plantings), and only 4 fell inside the reserves. Dry-season NDVI
+at the sightings vs.\ random Mudumalai forest pixels gave AUC 0.52. ``Greener than the 500\,m surroundings'' gave AUC 0.54,
+with 10\% of sightings vs.\ 3\% of background at least 0.15 above their surroundings. We therefore did not build the
+module and have requested mapped stands from the forest departments.
+
+% ---------------------------------------------------------------------------------------------------------
+\section{Discussion}
+\textbf{What the numbers support.} The fire verifier's main value is calibration and triage: it turns an uninformative
+confidence flag into probabilities that are reliable on average and into sets with near-nominal coverage. Its
+discrimination is moderate and varies across reserves (0.60--0.76). The water forecast improves ranking and tanker
+targeting, but not the error in days. Every claim is made out of sample against a baseline a manager already has.
+
+\textbf{Limits.} Fire labels come from satellite burn evidence, not ground truth, and are 92\% positive; field verdicts
+in the 2027 season will test them. Water extent from 20\,m pixels misses small waterholes, and the 1\,km aggregation is
+a safety choice that also limits detail. The stress index adds little beyond its forecast. Only 12 months of
+DIST-ALERT history were available. The two event reports used for stress need independent confirmation.
+
+\textbf{Deployment.} The system runs on free tiers: a serverless API, a managed Postgres database, scheduled GitHub
+Actions with keyless (workload-identity) Earth Engine access, and an offline-capable web app. Field use, photos and the
+learning loop will be evaluated in the 2027 fire season \tbd{update}.
+
+% ---------------------------------------------------------------------------------------------------------
+\section{Conclusion}
+VanaDrishti shows that public satellite data, together with careful labels, blocked validation and conformal
+uncertainty, can give forest staff calibrated fire triage and better dry-up ranking than climatology across five
+reserves. It also shows where public data stops: invasive-species mapping and early clearing labels need field or
+department records. Next steps are the clearing hand-check results, field-label retraining in the 2027 fire season, and
+department data for a Senna map and a human--wildlife conflict risk map.
+
+\section*{Acknowledgment}
+\tbd{NIELIT internship; forest departments of Tamil Nadu and Karnataka; data providers (NASA FIRMS, ESA Copernicus,
+JRC, UMD GLAD, ECMWF, CHG/UCSB, iNaturalist contributors).}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
