@@ -1,72 +1,72 @@
 [
  {
   "rank": 1,
-  "cell_id": "NAG_0705",
-  "reserve": "Nagarhole",
-  "days_to_dry": 10,
-  "stress_0_1": 0.96
+  "cell_id": "MUD_0177",
+  "reserve": "Mudumalai",
+  "days_to_dry": 11,
+  "stress_0_1": 0.72
  },
  {
   "rank": 2,
-  "cell_id": "BAN_0688",
+  "cell_id": "BAN_0447",
   "reserve": "Bandipur",
-  "days_to_dry": 14,
-  "stress_0_1": 0.89
+  "days_to_dry": 32,
+  "stress_0_1": 0.47
  },
  {
   "rank": 3,
-  "cell_id": "ANA_0355",
+  "cell_id": "ANA_0709",
   "reserve": "Anamalai",
-  "days_to_dry": 15,
-  "stress_0_1": 0.8
+  "days_to_dry": 32,
+  "stress_0_1": 0.46
  },
  {
   "rank": 4,
-  "cell_id": "ANA_0710",
-  "reserve": "Anamalai",
-  "days_to_dry": 15,
-  "stress_0_1": 0.8
+  "cell_id": "NAG_0456",
+  "reserve": "Nagarhole",
+  "days_to_dry": 32,
+  "stress_0_1": 0.46
  },
  {
   "rank": 5,
-  "cell_id": "NAG_0719",
+  "cell_id": "NAG_0290",
   "reserve": "Nagarhole",
-  "days_to_dry": 16,
-  "stress_0_1": 0.87
+  "days_to_dry": 32,
+  "stress_0_1": 0.38
  },
  {
   "rank": 6,
-  "cell_id": "BAN_0052",
-  "reserve": "Bandipur",
-  "days_to_dry": 21,
-  "stress_0_1": 0.8
+  "cell_id": "NAG_0570",
+  "reserve": "Nagarhole",
+  "days_to_dry": 32,
+  "stress_0_1": 0.36
  },
  {
   "rank": 7,
-  "cell_id": "ANA_0711",
-  "reserve": "Anamalai",
-  "days_to_dry": 21,
-  "stress_0_1": 0.66
+  "cell_id": "NAG_0411",
+  "reserve": "Nagarhole",
+  "days_to_dry": 32,
+  "stress_0_1": 0.32
  },
  {
   "rank": 8,
-  "cell_id": "ANA_0179",
-  "reserve": "Anamalai",
-  "days_to_dry": 24,
-  "stress_0_1": 0.6
+  "cell_id": "NAG_0255",
+  "reserve": "Nagarhole",
+  "days_to_dry": 32,
+  "stress_0_1": 0.22
  },
  {
   "rank": 9,
-  "cell_id": "NAG_0016",
-  "reserve": "Nagarhole",
-  "days_to_dry": 25,
-  "stress_0_1": 0.6
+  "cell_id": "MUD_0096",
+  "reserve": "Mudumalai",
+  "days_to_dry": 32,
+  "stress_0_1": 0.18
  },
  {
   "rank": 10,
-  "cell_id": "BAN_0079",
-  "reserve": "Bandipur",
-  "days_to_dry": 26,
-  "stress_0_1": 0.66
+  "cell_id": "SAT_0453",
+  "reserve": "Sathyamangalam",
+  "days_to_dry": 32,
+  "stress_0_1": 0.18
  }
 ]
