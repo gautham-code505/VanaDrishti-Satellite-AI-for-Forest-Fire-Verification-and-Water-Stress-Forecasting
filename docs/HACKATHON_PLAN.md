@@ -3,7 +3,7 @@
 **Pitch:** forest staff get too many satellite alerts. VanaDrishti says which ones to act on, tells the ranger, and
 records what they found.
 
-**Headline number (2025 season, real model output):** 154 satellite fire alerts collapse to about 71 places
+**Headline number (2025 season, real model output):** 154 satellite fire alerts collapse to 66 events
 (within 1 km and 1 day), and the model flags 35 of the 154 as likely false. Re-check in the app after step 1.
 
 ## Your research, turned into steps
