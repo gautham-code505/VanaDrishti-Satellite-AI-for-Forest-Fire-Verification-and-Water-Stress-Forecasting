@@ -26,3 +26,13 @@ ml/outputs/*
 !ml/outputs/water_grid.geojson
 !ml/outputs/tanker_list.json
 !ml/outputs/mock_*
+
+# The API also reads the reserve outlines (without them every ingested record is rejected) and the model's meta.json
+!ml/common
+ml/common/*
+!ml/common/reserve_boundaries.geojson
+!ml/models
+ml/models/*
+!ml/models/fire_verifier
+ml/models/fire_verifier/*
+!ml/models/fire_verifier/meta.json

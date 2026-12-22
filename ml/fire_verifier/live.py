@@ -379,6 +379,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="synthetic detections and features; sends nothing")
     ap.add_argument("--no-send", action="store_true", help="print records instead of sending")
     ap.add_argument("--project", default=os.environ.get("EE_PROJECT"))
+    ap.add_argument("--days", type=int, choices=range(1, 6), default=FETCH_DAYS,
+                    help="how far back to fetch (more than the default re-sends missed days)")
     a = ap.parse_args(argv)
 
     if a.dry_run:
@@ -398,9 +400,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     api, ingest_key = os.environ.get("VD_API_URL"), os.environ.get("VD_INGEST_KEY_FIRMS")
     bundle, shadow = load_bundles(active_versions(api, ingest_key))
     print(f"Live model {bundle.version}; shadow {shadow.version if shadow else 'none'}")
-    texts = {src: fetch_nrt(key, src) for src in NRT_SOURCES}
+    texts = {src: fetch_nrt(key, src, a.days) for src in NRT_SOURCES}
     alerts = near_reserves(detections(texts))
-    print(f"{len(alerts)} detections near the reserves in the last {FETCH_DAYS} days")
+    print(f"{len(alerts)} detections near the reserves in the last {a.days} days")
     # Sign in to Earth Engine every run (even with nothing to score) so a broken sign-in shows up at once.
     sampler = ee_sampler(a.project) if a.project else None
     if sampler is None:

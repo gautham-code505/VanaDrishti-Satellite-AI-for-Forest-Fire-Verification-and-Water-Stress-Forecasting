@@ -3,6 +3,10 @@ on:
   schedule:
     - cron: "15 */3 * * *"
   workflow_dispatch:
+    inputs:
+      days:
+        description: Days to look back (1-5), to re-send missed detections
+        default: "2"
 concurrency:
   group: firms
   cancel-in-progress: false
@@ -33,4 +37,5 @@ jobs:
           VD_INGEST_KEY_FIRMS: ${{ secrets.VD_INGEST_KEY_FIRMS }}
           VD_API_URL: ${{ vars.VD_API_URL }}
           EE_PROJECT: ${{ vars.EE_PROJECT }}
-        run: python -m fire_verifier.live
+          DAYS: ${{ inputs.days || '2' }}
+        run: python -m fire_verifier.live --days "$DAYS"
