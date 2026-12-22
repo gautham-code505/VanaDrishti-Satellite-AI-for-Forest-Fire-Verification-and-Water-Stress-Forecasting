@@ -19,7 +19,8 @@ def test_vercelignore_uploads_the_files_the_api_reads(tmp_path):
     shutil.copy(ROOT / ".vercelignore", tmp_path / ".gitignore")
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     needed = ["ml/common/reserve_boundaries.geojson", "ml/models/fire_verifier/meta.json",
-              "ml/outputs/water_grid.geojson", "api/index.py"]
+              "ml/outputs/water_grid.geojson", 
+              "ml/outputs/alerts_verified.json", "ml/outputs/stress_grid.geojson", "ml/outputs/clearing_verified.json", "api/index.py"]
     run = subprocess.run(["git", "-c", "core.excludesFile=", "check-ignore", "--no-index", *needed],
                          cwd=tmp_path, capture_output=True, text=True)
     assert run.stdout.split() == []

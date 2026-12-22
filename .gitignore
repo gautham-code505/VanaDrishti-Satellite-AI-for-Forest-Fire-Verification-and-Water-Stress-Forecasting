@@ -159,6 +159,9 @@ ml/outputs/*
 # Real water forecast, published so the live site can show it
 !ml/outputs/water_grid.geojson
 !ml/outputs/tanker_list.json
+!ml/outputs/alerts_verified.json
+!ml/outputs/stress_grid.geojson
+!ml/outputs/clearing_verified.json
 !ml/outputs/paper/
 !ml/outputs/paper/**
 !ml/outputs/handcheck_clearing/
