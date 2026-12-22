@@ -5,8 +5,12 @@ on:
   workflow_dispatch:
     inputs:
       as_of:
-        description: Rehearsal date (YYYY-MM-DD). Runs everything but commits nothing.
+        description: Pretend today is this date (YYYY-MM-DD). A rehearsal that commits nothing unless publish is ticked.
         default: ""
+      publish:
+        description: Publish the result of a past-date run
+        type: boolean
+        default: false
 concurrency:
   group: water
   cancel-in-progress: false
@@ -46,7 +50,7 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         run: python -m pytest -q backend ml/tests/test_water_cells.py ml/tests/test_water_train.py ml/tests/test_water_update.py
       - name: Publish
-        if: steps.diff.outputs.changed == 'true' && !inputs.as_of
+        if: steps.diff.outputs.changed == 'true' && (!inputs.as_of || inputs.publish)
         run: |
           git config user.name "$(git log -1 --format=%an)"
           git config user.email "$(git log -1 --format=%ae)"
