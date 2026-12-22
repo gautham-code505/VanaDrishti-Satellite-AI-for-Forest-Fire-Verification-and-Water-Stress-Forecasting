@@ -294,11 +294,19 @@ const AlertClusterLayer: React.FC<AlertClusterLayerProps> = ({
         }),
       });
       labelByMarker.set(marker, alert.label);
+      const reasonsHtml =
+        alert.top_reasons && alert.top_reasons.length > 0
+          ? `<div style="margin-top:3px;font-size:0.72rem;color:var(--text-muted);max-width:220px;white-space:normal;">${alert.top_reasons
+              .slice(0, 3)
+              .map((r) => `• ${escapeHtml(r)}`)
+              .join('<br/>')}</div>`
+          : '';
       marker.bindTooltip(
         `<div style="display:flex;flex-direction:column;gap:2px;">
           <strong style="font-family:var(--font-mono);">${escapeHtml(alert.id)}</strong>
           <span>${escapeHtml(alert.reserve)} &bull; ${escapeHtml(meta.text.replace('_', ' '))} (${toPercent(alert.p_fire)}%)</span>
           <span style="color:var(--text-dim);font-size:0.72rem;">${escapeHtml(alert.date)}</span>
+          ${reasonsHtml}
         </div>`,
         { direction: 'top', offset: [0, -6], className: 'vd-map-tooltip' }
       );

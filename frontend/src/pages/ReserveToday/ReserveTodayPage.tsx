@@ -6,6 +6,7 @@ import { MlDataState } from '../../hooks/useMlData';
 import { fetchIncidents, fetchUnits } from '../../services/incidentService';
 import { fetchAuditLog } from '../../services/usersService';
 import { fetchEvents, fetchStressSummary } from '../../services/eventsService';
+import { loadVerifiedAlerts } from '../../services/mlData';
 import type { InboxEvent, StressSummaryRow } from '../../types/events';
 import { formatStressDriver } from '../../utils/stressFormatting';
 import { AuditEntry } from '../../types/auth';
@@ -54,6 +55,38 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
   const [eventsLoading, setEventsLoading] = useState<boolean>(true);
   const [stressSummary, setStressSummary] = useState<StressSummaryRow[]>([]);
   const [stressSummaryOfflineEmpty, setStressSummaryOfflineEmpty] = useState<boolean>(false);
+  const [alerts2025, setAlerts2025] = useState<VerifiedAlert[]>([]);
+  const [alerts2025Loading, setAlerts2025Loading] = useState<boolean>(true);
+  const [alerts2025Error, setAlerts2025Error] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setAlerts2025Loading(true);
+    setAlerts2025Error(null);
+    loadVerifiedAlerts({ from: '2025-01-01', to: '2025-12-31' })
+      .then((list) => {
+        if (!cancelled) setAlerts2025(list);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setAlerts2025Error(
+            err instanceof Error ? err.message : 'Unable to load 2025 satellite alerts.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAlerts2025Loading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const totalAlerts2025 = alerts2025.length;
+  const likelyFalse2025 = useMemo(
+    () => alerts2025.filter((a) => a.label === 'likely_false').length,
+    [alerts2025]
+  );
 
   useEffect(() => {
     fetchIncidents()
@@ -189,6 +222,77 @@ export const ReserveTodayPage: React.FC<ReserveTodayPageProps> = ({
           ML output missing
         </div>
       )}
+
+      {/* 2025 Satellite Alerts Summary Card */}
+      <section
+        aria-label="2025 Satellite Alerts Summary"
+        className="vd-surface"
+        style={{
+          padding: '16px 20px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '16px',
+        }}
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <span className="vd-label-caps" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              2025 Satellite Alerts
+            </span>
+            {mlData.hasMockData && <StatusDot label="Demo data" tone="warning" />}
+          </div>
+          {alerts2025Loading ? (
+            <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+              Loading 2025 satellite alerts…
+            </span>
+          ) : alerts2025Error ? (
+            <span style={{ fontSize: '0.86rem', color: 'var(--fire-alert)' }}>
+              {alerts2025Error}
+            </span>
+          ) : (
+            <p style={{ margin: 0, fontSize: '1.02rem', fontWeight: 600, color: 'var(--text-main)' }}>
+              {totalAlerts2025} alerts, {likelyFalse2025} likely false
+            </p>
+          )}
+        </div>
+
+        {!alerts2025Loading && !alerts2025Error && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '24px', flexWrap: 'wrap' }}>
+            <div>
+              <div className="vd-label-caps" style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>
+                Total Satellite Alerts
+              </div>
+              <div
+                style={{
+                  fontSize: '1.5rem',
+                  fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
+                  color: 'var(--text-main)',
+                }}
+              >
+                {totalAlerts2025}
+              </div>
+            </div>
+            <div>
+              <div className="vd-label-caps" style={{ fontSize: '0.7rem', color: 'var(--text-dim)' }}>
+                Likely False
+              </div>
+              <div
+                style={{
+                  fontSize: '1.5rem',
+                  fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
+                  color: 'var(--neutral-grey)',
+                }}
+              >
+                {likelyFalse2025}
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* 4 KPI Tiles */}
       <div

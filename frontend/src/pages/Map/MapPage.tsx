@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { MapPin, X } from 'lucide-react';
+import { History, MapPin, Play, Square, X } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
 import { TacticalMap } from '../../components/maps/TacticalMap';
@@ -8,6 +8,7 @@ import { VerifiedAlertsList } from '../../components/alerts/VerifiedAlertsList';
 import { EventDetailDrawer } from '../../components/inbox/EventDetailDrawer';
 import { fetchIncidents } from '../../services/incidentService';
 import { fetchEvents } from '../../services/eventsService';
+import { loadVerifiedAlerts } from '../../services/mlData';
 import type { InboxEvent } from '../../types/events';
 import { EmergencyIncident } from '../../types/incident';
 import { AlertLabel, VerifiedAlert } from '../../types/ml';
@@ -39,6 +40,79 @@ export const MapPage: React.FC<MapPageProps> = ({
   const [fireEvents, setFireEvents] = useState<InboxEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState<boolean>(true);
   const [eventsError, setEventsError] = useState<string | null>(null);
+
+  const [replayLoading, setReplayLoading] = useState<boolean>(false);
+  const [replayError, setReplayError] = useState<string | null>(null);
+  const [replayDate, setReplayDate] = useState<string | null>(null);
+  const [replayAlerts, setReplayAlerts] = useState<VerifiedAlert[]>([]);
+  const [replayCount, setReplayCount] = useState<number>(0);
+
+  const isReplaying = replayDate !== null;
+
+  const stopReplay = useCallback(() => {
+    setReplayDate(null);
+    setReplayAlerts([]);
+    setReplayCount(0);
+    setReplayError(null);
+    setSelectedAlert(null);
+  }, []);
+
+  const startReplay = useCallback(async () => {
+    setReplayLoading(true);
+    setReplayError(null);
+    try {
+      const alerts = await loadVerifiedAlerts({ from: '2025-01-01', to: '2025-05-31' });
+      if (alerts.length === 0) {
+        setReplayError('No fire alerts found between 2025-01-01 and 2025-05-31.');
+        return;
+      }
+      const byDate = new Map<string, VerifiedAlert[]>();
+      for (const alert of alerts) {
+        const list = byDate.get(alert.date);
+        if (list) {
+          list.push(alert);
+        } else {
+          byDate.set(alert.date, [alert]);
+        }
+      }
+      let bestDate = '';
+      let bestList: VerifiedAlert[] = [];
+      for (const [date, list] of byDate.entries()) {
+        if (list.length > bestList.length || (list.length === bestList.length && date > bestDate)) {
+          bestDate = date;
+          bestList = list;
+        }
+      }
+      setReplayDate(bestDate);
+      setReplayAlerts(bestList);
+      setReplayCount(1);
+      setSelectedEventId(null);
+      setSelectedAlert(bestList[0] ?? null);
+    } catch (err: unknown) {
+      setReplayError(err instanceof Error ? err.message : 'Unable to load replay alerts.');
+    } finally {
+      setReplayLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!replayDate || replayAlerts.length === 0) return;
+    if (replayCount >= replayAlerts.length) return;
+    const timer = window.setInterval(() => {
+      setReplayCount((prev) => {
+        if (prev >= replayAlerts.length) return prev;
+        const next = prev + 1;
+        setSelectedAlert(replayAlerts[next - 1] ?? null);
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [replayDate, replayAlerts, replayCount]);
+
+  const visibleReplayAlerts = useMemo(
+    () => (isReplaying ? replayAlerts.slice(0, replayCount) : []),
+    [isReplaying, replayAlerts, replayCount]
+  );
 
   const seasonSince = useMemo(() => {
     const yr = mlData.alertYear === 'all' ? '2019' : String(mlData.alertYear);
@@ -111,14 +185,90 @@ export const MapPage: React.FC<MapPageProps> = ({
         title="Tactical Reserve Map"
         subtitle={`Satellite fire alerts (${mlData.alertYear === 'all' ? '2019–2025' : `${mlData.alertYear} season`}), active incidents, and 1 km water stress forecast${mlData.waterWeek ? ` (${mlData.waterWeek})` : ''}.`}
         actions={
-          mlData.hasMockData || mlData.hasMissingData ? (
-            <StatusDot
-              label={mlData.hasMissingData ? 'ML output missing' : 'Showing demo data'}
-              tone={mlData.hasMissingData ? 'fire' : 'warning'}
-            />
-          ) : undefined
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            {(mlData.hasMockData || mlData.hasMissingData) && (
+              <StatusDot
+                label={mlData.hasMissingData ? 'ML output missing' : 'Showing demo data'}
+                tone={mlData.hasMissingData ? 'fire' : 'warning'}
+              />
+            )}
+            <button
+              type="button"
+              onClick={startReplay}
+              disabled={replayLoading || isReplaying}
+              className="vd-btn vd-btn-secondary"
+              style={{ minHeight: '36px' }}
+            >
+              <Play size={15} strokeWidth={1.75} aria-hidden="true" />
+              <span>{replayLoading ? 'Loading replay…' : 'Replay a past fire day'}</span>
+            </button>
+          </div>
         }
       />
+
+      {replayError && (
+        <div
+          role="alert"
+          className="vd-surface"
+          style={{
+            padding: '10px 14px',
+            borderColor: 'var(--fire-alert)',
+            background: 'var(--fire-tint)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          <span style={{ fontSize: '0.84rem', color: 'var(--text-main)' }}>{replayError}</span>
+          <button
+            type="button"
+            onClick={() => setReplayError(null)}
+            className="vd-btn vd-btn-secondary"
+            style={{ minHeight: '30px', padding: '0 10px', fontSize: '0.78rem' }}
+          >
+            <X size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>Dismiss</span>
+          </button>
+        </div>
+      )}
+
+      {isReplaying && replayDate && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="vd-surface"
+          style={{
+            padding: '10px 14px',
+            borderColor: 'var(--amber-warn)',
+            background: 'var(--amber-tint)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <History size={16} strokeWidth={1.75} color="var(--amber-warn)" aria-hidden="true" />
+            <strong style={{ fontSize: '0.88rem', color: 'var(--text-main)' }}>
+              Replay of {replayDate}, not live
+            </strong>
+            <span className="vd-mono" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+              Showing {visibleReplayAlerts.length} of {replayAlerts.length} alerts
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={stopReplay}
+            className="vd-btn vd-btn-destructive"
+            style={{ minHeight: '32px', padding: '0 12px', fontSize: '0.8rem' }}
+          >
+            <Square size={13} strokeWidth={1.75} aria-hidden="true" />
+            <span>Stop</span>
+          </button>
+        </div>
+      )}
 
       {highlightedCellId && (
         <div
@@ -156,11 +306,16 @@ export const MapPage: React.FC<MapPageProps> = ({
           incidents={incidents}
           onSelectIncident={setSelectedIncident}
           selectedIncidentId={selectedIncident?.id ?? ''}
-          alerts={eventAlerts}
-          selectedAlertId={selectedEventId}
+          alerts={isReplaying ? visibleReplayAlerts : eventAlerts}
+          selectedAlertId={isReplaying ? (selectedAlert?.id ?? null) : selectedEventId}
           onSelectAlert={(alert) => {
-            setSelectedEventId(alert.id);
-            setSelectedAlert(null);
+            if (isReplaying) {
+              setSelectedAlert(alert);
+              setSelectedEventId(null);
+            } else {
+              setSelectedEventId(alert.id);
+              setSelectedAlert(null);
+            }
           }}
           waterGrid={mlData.waterGrid}
           waterWeek={mlData.waterWeek}
