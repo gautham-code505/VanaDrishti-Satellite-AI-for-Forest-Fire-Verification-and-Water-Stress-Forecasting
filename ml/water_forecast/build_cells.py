@@ -109,7 +109,7 @@ def _round_or_none(value, ndigits: int = 1):
     return None if value is None else round(value, ndigits)
 
 
-def period_rows(props: dict, reserve: str, year: int) -> list[dict]:
+def period_rows(props: dict, reserve: str, year: int, n_periods: int | None = None) -> list[dict]:
     """Turn one cell's batched Earth Engine sums (bands suffixed _<period>) into table rows.
 
     valid_frac uses cell_m2, the cell's area inside the reserve measured in the same request,
@@ -117,7 +117,7 @@ def period_rows(props: dict, reserve: str, year: int) -> list[dict]:
     """
     cell_m2 = props.get("cell_m2") or 0.0
     rows = []
-    for i, start, end in periods(year):
+    for i, start, end in periods(year)[:n_periods]:
         valid = props.get(f"valid_m2_{i}") or 0.0
         rows.append({
             "cell_id": props["cell_id"], "reserve": reserve, "year": year, "period": i,
@@ -340,8 +340,9 @@ def _cells_fc(cells: list[dict]):
     ])
 
 
-def sample_periods(reserve: str, year: int, cells: list[dict], boundaries: str | None) -> list[dict]:
-    """All periods of one reserve-year in one Earth Engine request (footprint computed once).
+def sample_periods(reserve: str, year: int, cells: list[dict], boundaries: str | None,
+                   n_periods: int | None = None) -> list[dict]:
+    """All periods of one reserve-year (or the first n_periods) in one Earth Engine request (footprint computed once).
 
     Water is counted only inside the January footprint, i.e. inside the water bodies the grid
     counted, so shadows, flooded fields or rain puddles elsewhere never count as water.
@@ -356,7 +357,7 @@ def sample_periods(reserve: str, year: int, cells: list[dict], boundaries: str |
     area = ee.Image.pixelArea()
     water_bands = [area.clip(region).rename("cell_m2")]
     met_bands = []
-    for i, start, end in periods(year):
+    for i, start, end in periods(year)[:n_periods]:
         s, e = start.isoformat(), end.isoformat()
         wat = _water_image(region, flat, s, e)
         water_bands += [
@@ -374,7 +375,7 @@ def sample_periods(reserve: str, year: int, cells: list[dict], boundaries: str |
     both = ee.Image.cat(met_bands).reduceRegions(collection=water, reducer=ee.Reducer.mean(), scale=CELL_M, crs=UTM)
     # Drop geometry server-side: only numbers per cell id come back.
     feats = both.map(lambda f: ee.Feature(None, f.toDictionary())).getInfo()["features"]
-    return [row for f in feats for row in period_rows(f["properties"], reserve, year)]
+    return [row for f in feats for row in period_rows(f["properties"], reserve, year, n_periods)]
 
 
 def sample_jrc(reserve: str, year: int, cells: list[dict], boundaries: str | None) -> list[dict]:

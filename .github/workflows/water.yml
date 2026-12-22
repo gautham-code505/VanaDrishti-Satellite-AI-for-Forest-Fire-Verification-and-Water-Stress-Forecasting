@@ -1,0 +1,56 @@
+name: Water forecast
+on:
+  schedule:
+    - cron: "40 2 * * 1" # Mondays
+  workflow_dispatch:
+    inputs:
+      as_of:
+        description: Rehearsal date (YYYY-MM-DD). Runs everything but commits nothing.
+        default: ""
+concurrency:
+  group: water
+  cancel-in-progress: false
+permissions:
+  contents: write
+  id-token: write
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            ml/requirements.txt
+      - name: Install
+        run: pip install -r requirements.txt -r ml/requirements.txt
+      - name: Fetch the new period and forecast
+        working-directory: ml
+        env:
+          EE_PROJECT: ${{ vars.EE_PROJECT }}
+          AS_OF: ${{ inputs.as_of }}
+        run: python -m water_forecast.update ${AS_OF:+--as-of "$AS_OF"}
+      - name: Check for a new forecast
+        id: diff
+        run: |
+          if git diff --quiet -- ml/outputs; then echo "changed=false"; else echo "changed=true"; fi >> "$GITHUB_OUTPUT"
+      - name: Test with the new files
+        if: steps.diff.outputs.changed == 'true'
+        run: python -m pytest -q backend ml/tests/test_water_cells.py ml/tests/test_water_train.py ml/tests/test_water_update.py
+      - name: Publish
+        if: steps.diff.outputs.changed == 'true' && !inputs.as_of
+        run: |
+          git config user.name "$(git log -1 --format=%an)"
+          git config user.email "$(git log -1 --format=%ae)"
+          git add ml/outputs/water_grid.geojson ml/outputs/tanker_list.json
+          git commit -m "Water forecast update"
+          git pull --rebase
+          git push
