@@ -270,6 +270,9 @@ NOAA-21) inside or within 5 km of a reserve, scored by the packaged verifier (`m
 `scored: false` = Earth Engine was unavailable: no confidence or label yet; the next run sends it scored and the event
 is updated in place (title, confidence, label, details). `weatherLagDays` = how old the newest ERA5-Land day was.
 
+When `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set on the server, one message lists the new fire events of an
+ingest run (most urgent first). A retried runId sends nothing, and a failed send never fails the ingest.
+
 ### Field reports become event verdicts
 `POST /api/field-reports` (above) keeps working. A fire check of an `alertId` that belongs to an event, or a water
 check of a `cellId` with an open water event, also adds a `Verdict` to that event and moves its state by the

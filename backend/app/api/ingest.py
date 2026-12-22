@@ -19,6 +19,7 @@ from backend.app.core.database import get_db
 from backend.app.models import models
 from backend.app.schemas import schemas
 from backend.app.services import events as ev_service
+from backend.app.services import notify
 
 router = APIRouter(prefix="/api", tags=["ingest"])
 
@@ -39,11 +40,14 @@ def ingest(payload: schemas.IngestRequestSchema, x_ingest_key: Optional[str] = H
     _check_key(payload.sourceId, x_ingest_key)
     if db.get(models.Source, payload.sourceId) is None:
         raise HTTPException(status_code=404, detail="Unknown source")
+    retry = db.query(models.IngestRun).filter(models.IngestRun.runId == payload.runId).first() is not None
     run = ev_service.ingest(db, payload.sourceId, payload.runId, payload.records, payload.version)
     if run.sourceId != payload.sourceId:
         raise HTTPException(status_code=409, detail="runId already used by another source")
     db.commit()
     db.refresh(run)
+    if not retry:
+        notify.fire_alerts(db, run)
     return run
 
 
