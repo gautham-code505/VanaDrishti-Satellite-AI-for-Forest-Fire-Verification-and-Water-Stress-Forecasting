@@ -231,6 +231,19 @@ export const AlertWhyPanel: React.FC<AlertWhyPanelProps> = ({ alert, onClose }) 
           </span>
           <span>100%</span>
         </div>
+
+        {alert.label === 'likely_false' && (
+          <p
+            style={{
+              margin: '4px 0 0',
+              fontSize: '0.78rem',
+              lineHeight: 1.4,
+              color: 'var(--text-muted)',
+            }}
+          >
+            Most alerts in the training data (92%) were real fires, so an alert can have a high probability and still be flagged.
+          </p>
+        )}
       </div>
 
       {/* Top 3 SHAP Reasons */}

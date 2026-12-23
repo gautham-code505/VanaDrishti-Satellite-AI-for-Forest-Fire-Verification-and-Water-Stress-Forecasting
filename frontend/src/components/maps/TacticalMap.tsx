@@ -195,14 +195,37 @@ const StressGridCanvasLayer: React.FC<StressGridCanvasLayerProps> = ({
 interface MapFocusControllerProps {
   selectedAlert: VerifiedAlert | null;
   highlightedFeature: WaterGridFeature | null;
+  disableAlertFlyTo?: boolean;
+  replayKey?: string | null;
+  replayBoundsPoints?: [number, number][];
 }
 
 const MapFocusController: React.FC<MapFocusControllerProps> = ({
   selectedAlert,
   highlightedFeature,
+  disableAlertFlyTo = false,
+  replayKey = null,
+  replayBoundsPoints,
 }) => {
   const map = useMap();
   const reducedMotion = usePrefersReducedMotion();
+  const fittedReplayKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!replayKey) {
+      fittedReplayKeyRef.current = null;
+      return;
+    }
+    if (
+      replayBoundsPoints &&
+      replayBoundsPoints.length > 0 &&
+      fittedReplayKeyRef.current !== replayKey
+    ) {
+      fittedReplayKeyRef.current = replayKey;
+      const bounds = L.latLngBounds(replayBoundsPoints);
+      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 12, animate: !reducedMotion });
+    }
+  }, [replayKey, replayBoundsPoints, map, reducedMotion]);
 
   useEffect(() => {
     if (highlightedFeature) {
@@ -216,13 +239,13 @@ const MapFocusController: React.FC<MapFocusControllerProps> = ({
       return;
     }
 
-    if (selectedAlert) {
+    if (selectedAlert && !disableAlertFlyTo) {
       map.flyTo([selectedAlert.lat, selectedAlert.lng], Math.max(map.getZoom(), 11), {
         animate: !reducedMotion,
         duration: reducedMotion ? 0 : 0.6,
       });
     }
-  }, [highlightedFeature, selectedAlert, map, reducedMotion]);
+  }, [highlightedFeature, selectedAlert, disableAlertFlyTo, map, reducedMotion]);
 
   return null;
 };
@@ -231,6 +254,7 @@ interface AlertClusterLayerProps {
   alerts: VerifiedAlert[];
   selectedAlertId: string | null;
   visible: boolean;
+  disableClustering?: boolean;
   onSelectAlert?: (alert: VerifiedAlert) => void;
 }
 
@@ -238,10 +262,11 @@ const AlertClusterLayer: React.FC<AlertClusterLayerProps> = ({
   alerts,
   selectedAlertId,
   visible,
+  disableClustering = false,
   onSelectAlert,
 }) => {
   const map = useMap();
-  const clusterRef = useRef<L.MarkerClusterGroup | null>(null);
+  const clusterRef = useRef<L.LayerGroup | null>(null);
   const onSelectRef = useRef(onSelectAlert);
   onSelectRef.current = onSelectAlert;
 
@@ -254,32 +279,34 @@ const AlertClusterLayer: React.FC<AlertClusterLayerProps> = ({
 
     const labelByMarker = new WeakMap<L.Layer, AlertLabel>();
 
-    const clusterGroup = L.markerClusterGroup({
-      chunkedLoading: true,
-      maxClusterRadius: 45,
-      showCoverageOnHover: false,
-      spiderfyOnMaxZoom: true,
-      iconCreateFunction: (cluster) => {
-        const children = cluster.getAllChildMarkers();
-        let accent = '#8A8F98';
-        for (const child of children) {
-          const lbl = labelByMarker.get(child);
-          if (lbl === 'verified') {
-            accent = '#E4572E';
-            break;
-          }
-          if (lbl === 'uncertain') {
-            accent = '#B86B11';
-          }
-        }
-        const count = cluster.getChildCount();
-        return L.divIcon({
-          html: `<div class="vd-cluster-badge" style="border:2px solid ${accent};">${count}</div>`,
-          className: 'vd-cluster-marker',
-          iconSize: L.point(34, 34),
+    const layerGroup: L.LayerGroup = disableClustering
+      ? L.layerGroup()
+      : L.markerClusterGroup({
+          chunkedLoading: true,
+          maxClusterRadius: 45,
+          showCoverageOnHover: false,
+          spiderfyOnMaxZoom: true,
+          iconCreateFunction: (cluster) => {
+            const children = cluster.getAllChildMarkers();
+            let accent = '#8A8F98';
+            for (const child of children) {
+              const lbl = labelByMarker.get(child);
+              if (lbl === 'verified') {
+                accent = '#E4572E';
+                break;
+              }
+              if (lbl === 'uncertain') {
+                accent = '#B86B11';
+              }
+            }
+            const count = cluster.getChildCount();
+            return L.divIcon({
+              html: `<div class="vd-cluster-badge" style="border:2px solid ${accent};">${count}</div>`,
+              className: 'vd-cluster-marker',
+              iconSize: L.point(34, 34),
+            });
+          },
         });
-      },
-    });
 
     const markers: L.Marker[] = alerts.map((alert) => {
       const meta = ALERT_LABEL_META[alert.label];
@@ -316,9 +343,15 @@ const AlertClusterLayer: React.FC<AlertClusterLayerProps> = ({
       return marker;
     });
 
-    clusterGroup.addLayers(markers);
-    map.addLayer(clusterGroup);
-    clusterRef.current = clusterGroup;
+    if (disableClustering) {
+      for (const marker of markers) {
+        layerGroup.addLayer(marker);
+      }
+    } else {
+      (layerGroup as L.MarkerClusterGroup).addLayers(markers);
+    }
+    map.addLayer(layerGroup);
+    clusterRef.current = layerGroup;
 
     return () => {
       if (clusterRef.current) {
@@ -326,7 +359,7 @@ const AlertClusterLayer: React.FC<AlertClusterLayerProps> = ({
         clusterRef.current = null;
       }
     };
-  }, [map, alerts, selectedAlertId, visible]);
+  }, [map, alerts, selectedAlertId, visible, disableClustering]);
 
   return null;
 };
@@ -436,6 +469,9 @@ interface TacticalMapProps {
   onRetryAlerts?: () => void;
   onRetryWater?: () => void;
   theme?: 'light' | 'dark';
+  isReplaying?: boolean;
+  replayKey?: string | null;
+  replayBoundsPoints?: [number, number][];
 }
 
 export const TacticalMap: React.FC<TacticalMapProps> = ({
@@ -459,6 +495,9 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
   onRetryAlerts,
   onRetryWater,
   theme: propTheme,
+  isReplaying = false,
+  replayKey = null,
+  replayBoundsPoints,
 }) => {
   const { user } = useAuth();
   const [observedTheme, setObservedTheme] = useState<'light' | 'dark'>(() =>
@@ -603,12 +642,12 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
     <div
       className="vd-surface"
       style={{
-        height: '100%',
-        minHeight: '500px',
-        padding: '16px',
+        height: isReplaying ? 'clamp(360px, calc(100vh - 240px), 470px)' : '100%',
+        minHeight: isReplaying ? '400px' : '500px',
+        padding: isReplaying ? '12px' : '16px',
         display: 'flex',
         flexDirection: 'column',
-        gap: '12px',
+        gap: isReplaying ? '8px' : '12px',
         position: 'relative',
         overflow: 'hidden',
       }}
@@ -804,7 +843,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
       <div
         style={{
           flex: 1,
-          minHeight: '360px',
+          minHeight: isReplaying ? '300px' : '360px',
           borderRadius: 'var(--radius-sm)',
           border: '1px solid var(--border-glass)',
           position: 'relative',
@@ -905,7 +944,7 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           center={MUDUMALAI_CENTER}
           zoom={DEFAULT_ZOOM}
           preferCanvas
-          style={{ width: '100%', height: '100%', minHeight: '360px' }}
+          style={{ width: '100%', height: '100%', minHeight: isReplaying ? '300px' : '360px' }}
           scrollWheelZoom
         >
           <TileLayer
@@ -923,28 +962,33 @@ export const TacticalMap: React.FC<TacticalMapProps> = ({
           <MapFocusController
             selectedAlert={selectedAlert}
             highlightedFeature={highlightedFeature}
+            disableAlertFlyTo={isReplaying}
+            replayKey={replayKey}
+            replayBoundsPoints={replayBoundsPoints}
           />
 
           <WaterGridCanvasLayer
             waterGrid={waterGrid}
-            visible={waterLayerEnabled && waterLayerVisible}
+            visible={waterLayerEnabled && waterLayerVisible && !isReplaying}
             highlightedCellId={highlightedCellId}
           />
 
           <StressGridCanvasLayer
             stressGrid={stressGrid}
-            visible={stressLayerEnabled && showStressLayer}
+            visible={stressLayerEnabled && showStressLayer && !isReplaying}
           />
 
           <AlertClusterLayer
             alerts={alerts}
             selectedAlertId={selectedAlertId}
             visible={fireLayerEnabled && showAlerts}
+            disableClustering={isReplaying}
             onSelectAlert={onSelectAlert}
           />
 
           {clearingLayerEnabled &&
             showClearingLayer &&
+            !isReplaying &&
             clearingEvents.map((ev) => {
               if (!Number.isFinite(ev.lat) || !Number.isFinite(ev.lng)) return null;
               const isSelected = ev.id === selectedAlertId;

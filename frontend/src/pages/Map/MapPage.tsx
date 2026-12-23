@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { History, MapPin, Play, Square, X } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
 import { TacticalMap } from '../../components/maps/TacticalMap';
 import { AlertWhyPanel } from '../../components/alerts/AlertWhyPanel';
+import { SatelliteAlertsSummaryCard } from '../../components/alerts/SatelliteAlertsSummaryCard';
 import { VerifiedAlertsList } from '../../components/alerts/VerifiedAlertsList';
 import { EventDetailDrawer } from '../../components/inbox/EventDetailDrawer';
 import { fetchIncidents } from '../../services/incidentService';
@@ -33,6 +35,7 @@ export const MapPage: React.FC<MapPageProps> = ({
   onClearHighlightedCell,
   externalSelectedAlert = null,
 }) => {
+  const { user, role } = useAuth();
   const [incidents, setIncidents] = useState<EmergencyIncident[]>([]);
   const [selectedIncident, setSelectedIncident] = useState<EmergencyIncident | null>(null);
   const [selectedAlert, setSelectedAlert] = useState<VerifiedAlert | null>(null);
@@ -114,6 +117,11 @@ export const MapPage: React.FC<MapPageProps> = ({
     [isReplaying, replayAlerts, replayCount]
   );
 
+  const replayBoundsPoints = useMemo<[number, number][]>(
+    () => replayAlerts.map((a) => [a.lat, a.lng]),
+    [replayAlerts]
+  );
+
   const seasonSince = useMemo(() => {
     const yr = mlData.alertYear === 'all' ? '2019' : String(mlData.alertYear);
     return `${yr}-01-01`;
@@ -180,7 +188,7 @@ export const MapPage: React.FC<MapPageProps> = ({
   }, [externalSelectedAlert]);
 
   return (
-    <div className="vd-page">
+    <div className="vd-page" style={isReplaying ? { gap: '12px' } : undefined}>
       <PageHeader
         title="Tactical Reserve Map"
         subtitle={`Satellite fire alerts (${mlData.alertYear === 'all' ? '2019–2025' : `${mlData.alertYear} season`}), active incidents, and 1 km water stress forecast${mlData.waterWeek ? ` (${mlData.waterWeek})` : ''}.`}
@@ -205,6 +213,10 @@ export const MapPage: React.FC<MapPageProps> = ({
           </div>
         }
       />
+
+      {role === 'ANALYST' && !isReplaying && (
+        <SatelliteAlertsSummaryCard reserve={user?.reserve} hasMockData={mlData.hasMockData} />
+      )}
 
       {replayError && (
         <div
@@ -330,6 +342,9 @@ export const MapPage: React.FC<MapPageProps> = ({
           waterError={mlData.waterError}
           onRetryAlerts={loadFireEvents}
           onRetryWater={mlData.reloadWater}
+          isReplaying={isReplaying}
+          replayKey={replayDate}
+          replayBoundsPoints={replayBoundsPoints}
         />
 
         {selectedEventId ? (
