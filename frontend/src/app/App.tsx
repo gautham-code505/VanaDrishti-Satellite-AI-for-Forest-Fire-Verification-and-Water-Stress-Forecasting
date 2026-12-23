@@ -19,6 +19,7 @@ import {
 import { EmergencyIncident } from '../types/incident';
 import { VerifiedAlert } from '../types/ml';
 import { useMlData } from '../hooks/useMlData';
+import { useFieldI18n } from '../i18n/useFieldI18n';
 
 const SignInPage = lazy(() =>
   import('../pages/Auth/SignInPage').then((m) => ({ default: m.SignInPage }))
@@ -177,6 +178,7 @@ const AppShell: React.FC = () => {
   const [fieldReportAlertFilter, setFieldReportAlertFilter] = useState<string | null>(null);
   const [inboxEventId, setInboxEventId] = useState<string | null>(null);
   const [outbox, setOutbox] = useState<OutboxSnapshot>({ items: [], dropped: [], flushing: false });
+  const { t } = useFieldI18n();
 
   useEffect(() => {
     const stopSync = initOutboxSync();
@@ -400,14 +402,15 @@ const AppShell: React.FC = () => {
         >
           {outbox.dropped.map((d) => (
             <div key={d.clientId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <span>
-                Not sent ({d.eventId} · {d.kind}): {d.reason}
+              <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                {t('notSent')} ({d.eventId} · {d.kind}): {d.reason}
               </span>
               <button
                 type="button"
-                aria-label="Dismiss outbox error"
+                className="vd-icon-btn"
+                aria-label={t('dismissError')}
                 onClick={() => void dismissDroppedNotice(d.clientId)}
-                style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', display: 'inline-flex' }}
+                style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
               >
                 <X size={14} strokeWidth={1.75} />
               </button>

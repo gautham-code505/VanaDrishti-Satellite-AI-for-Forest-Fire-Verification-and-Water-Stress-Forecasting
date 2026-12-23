@@ -8,6 +8,7 @@ interface AttachmentItemProps {
 }
 
 const AttachmentItem: React.FC<AttachmentItemProps> = ({ att }) => {
+  const { t } = useFieldI18n();
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,7 +27,7 @@ const AttachmentItem: React.FC<AttachmentItemProps> = ({ att }) => {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Unable to load attachment');
+          setError(err instanceof Error ? err.message : t('loadAttachmentError'));
         }
       });
 
@@ -34,7 +35,7 @@ const AttachmentItem: React.FC<AttachmentItemProps> = ({ att }) => {
       cancelled = true;
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [att.id]);
+  }, [att.id, t]);
 
   return (
     <div
@@ -75,7 +76,7 @@ const AttachmentItem: React.FC<AttachmentItemProps> = ({ att }) => {
       {error ? (
         <span style={{ fontSize: '0.76rem', color: 'var(--rose-danger)' }}>{error}</span>
       ) : !blobUrl ? (
-        <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>Loading…</span>
+        <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>{t('loadingLabel')}</span>
       ) : att.kind === 'PHOTO' ? (
         <img
           src={blobUrl}

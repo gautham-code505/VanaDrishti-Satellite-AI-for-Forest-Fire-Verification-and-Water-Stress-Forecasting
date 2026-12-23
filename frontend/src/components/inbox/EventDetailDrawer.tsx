@@ -30,7 +30,12 @@ import {
   enqueueVerifying,
 } from '../../services/offlineOutbox';
 import { useAuth } from '../../contexts/AuthContext';
-import { useFieldI18n } from '../../i18n/useFieldI18n';
+import {
+  translateEventFamily,
+  translateEventState,
+  translateVerdict,
+  useFieldI18n,
+} from '../../i18n/useFieldI18n';
 import { StatusDot, StatusTone } from '../ui/StatusDot';
 import { SkeletonCard } from '../ui/Skeleton';
 import { EventProvenanceChips } from './EventProvenanceChips';
@@ -72,11 +77,11 @@ const PRIORITY_STYLE: Record<EventPriority, { bg: string; color: string; border:
   P4: { bg: 'var(--bg-subtle)', color: 'var(--text-muted)', border: 'var(--border-glass)' },
 };
 
-const CLOSED_STATE_LABEL: Partial<Record<EventState, string>> = {
-  RESOLVED: 'Resolved · no further action',
-  FALSE_ALARM: 'False alarm · no further action',
-  MERGED: 'Merged · no further action',
-  EXPIRED: 'Expired · no further action',
+const CLOSED_STATE_KEY: Partial<Record<EventState, 'closedResolved' | 'closedFalseAlarm' | 'closedMerged' | 'closedExpired'>> = {
+  RESOLVED: 'closedResolved',
+  FALSE_ALARM: 'closedFalseAlarm',
+  MERGED: 'closedMerged',
+  EXPIRED: 'closedExpired',
 };
 
 function formatObservedDate(iso: string | null | undefined): string {
@@ -175,7 +180,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
 
   // Load eligible assignees for RFO / Director on open events
   useEffect(() => {
-    if (!canManage || !detail || detail.state in CLOSED_STATE_LABEL) return;
+    if (!canManage || !detail || detail.state in CLOSED_STATE_KEY) return;
     let cancelled = false;
 
     fetchEventAssignees(detail.id)
@@ -279,7 +284,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
         await enqueueVerifying(detail.id);
         setActionSuccess(t('queuedOffline'));
       } else {
-        setActionError(extractError(err, 'Unable to update state.'));
+        setActionError(extractError(err, t('updateStateError')));
       }
     } finally {
       setBusyAction(null);
@@ -317,7 +322,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
       pendingVerdictRef.current = null;
       setLastVerdictClientId(clientId);
       setVerdictNote('');
-      setActionSuccess(`${t('reportSent')} (${verdict})`);
+      setActionSuccess(`${t('reportSent')} (${translateVerdict(t, verdict)})`);
       await loadDetail(detail.id);
       onEventUpdated();
     } catch (err) {
@@ -328,7 +333,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
         setVerdictNote('');
         setActionSuccess(t('queuedOffline'));
       } else {
-        setActionError(extractError(err, 'Unable to submit verdict. You can retry safely.'));
+        setActionError(extractError(err, t('submitVerdictError')));
       }
     } finally {
       setBusyAction(null);
@@ -340,7 +345,8 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
     ? (detailsObj.reasons as string[])
     : [];
 
-  const closedNotice = detail ? CLOSED_STATE_LABEL[detail.state] : undefined;
+  const closedNoticeKey = detail ? CLOSED_STATE_KEY[detail.state] : undefined;
+  const closedNotice = closedNoticeKey ? t(closedNoticeKey) : undefined;
 
   return (
     <aside
@@ -416,7 +422,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                   ) : (
                     <Droplets size={14} strokeWidth={1.75} />
                   )}
-                  {detail.family}
+                  {translateEventFamily(t, detail.family)}
                 </span>
                 {detail.family === 'FOREST' && (detail.label == null || detail.label === 'unverified') && (
                   <span
@@ -429,10 +435,10 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       color: 'var(--text-muted)',
                     }}
                   >
-                    Unverified
+                    {t('unverified')}
                   </span>
                 )}
-                <StatusDot label={detail.state} tone={STATE_TONE[detail.state]} />
+                <StatusDot label={translateEventState(t, detail.state)} tone={STATE_TONE[detail.state]} />
                 {detail.mergedCount > 0 && (
                   <span
                     style={{
@@ -441,7 +447,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       color: 'var(--text-muted)',
                     }}
                   >
-                    +{detail.mergedCount} merged
+                    +{detail.mergedCount} {t('mergedLabel')}
                   </span>
                 )}
                 <EventProvenanceChips
@@ -464,7 +470,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       color: 'var(--amber-warning)',
                     }}
                   >
-                    Offline copy
+                    {t('offlineCopy')}
                   </span>
                 )}
                 {detail.isSampleData && (
@@ -479,7 +485,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       color: 'var(--amber-warning)',
                     }}
                   >
-                    Sample data
+                    {t('sampleData')}
                   </span>
                 )}
               </div>
@@ -489,6 +495,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                   fontFamily: 'var(--font-serif)',
                   fontSize: '1.15rem',
                   color: 'var(--text-main)',
+                  overflowWrap: 'anywhere',
                 }}
               >
                 {detail.title}
@@ -498,27 +505,28 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                   margin: '4px 0 0',
                   fontSize: '0.8rem',
                   color: 'var(--text-muted)',
+                  overflowWrap: 'anywhere',
                 }}
               >
                 {detail.reserve}
                 {detail.rangeName ? ` · ${detail.rangeName}` : ''}
-                {detail.beatId ? ` · ${detail.beatId}` : ''} · Observed{' '}
+                {detail.beatId ? ` · ${detail.beatId}` : ''} · {t('observedLabel')}{' '}
                 {formatObservedDate(detail.observedAt)}
               </p>
             </>
           ) : (
             <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-main)' }}>
-              Event Detail
+              {t('eventDetailTitle')}
             </h3>
           )}
         </div>
 
         <button
           type="button"
-          className="vd-btn vd-btn-secondary"
+          className="vd-btn vd-btn-secondary vd-drawer-close"
           onClick={onClose}
-          aria-label="Close event detail"
-          style={{ padding: '0 8px', height: '32px', flexShrink: 0 }}
+          aria-label={t('closeDetail')}
+          style={{ padding: '0 8px', flexShrink: 0 }}
         >
           <X size={16} strokeWidth={1.75} />
         </button>
@@ -607,7 +615,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                   marginBottom: '4px',
                 }}
               >
-                Confidence
+                {t('confidenceLabel')}
               </div>
               <div
                 style={{
@@ -618,7 +626,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                 }}
               >
                 {detail.family === 'FIRE' && detail.details?.scored === false ? (
-                  <span style={{ color: 'var(--amber-warning)' }}>Scoring…</span>
+                  <span style={{ color: 'var(--amber-warning)' }}>{t('scoring')}</span>
                 ) : detail.type === 'dry_season_stress' ? (
               (() => {
                 const comps = (detailsObj.components ?? {}) as Partial<StressComponents>;
@@ -727,13 +735,13 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                   marginBottom: '4px',
                 }}
               >
-                Assignment & Priority
+                {t('assignmentPriority')}
               </div>
               <div style={{ fontSize: '0.84rem', color: 'var(--text-main)', fontWeight: 600 }}>
-                {detail.assigneeName ? detail.assigneeName : 'Unassigned'}
+                {detail.assigneeName ? detail.assigneeName : t('unassigned')}
               </div>
               <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                {detail.priorityReason || 'Standard priority scoring'}
+                {detail.priorityReason || t('standardPriority')}
               </div>
             </div>
           </div>
@@ -757,25 +765,25 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
               }}
             >
               {detail.family === 'FIRE'
-                ? 'Fire signal details'
+                ? t('fireSignalDetails')
                 : detail.family === 'FOREST'
-                ? 'Clearing alert details'
+                ? t('clearingDetails')
                 : detail.type === 'dry_season_stress'
-                ? 'Dry-season stress cell (1 km grid)'
-                : 'Water cell details (1 km grid)'}
+                ? t('stressDetails')
+                : t('waterDetails')}
             </h4>
 
             {detail.family === 'FOREST' ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', fontSize: '0.8rem' }}>
                   <span>
-                    <strong>Area:</strong>{' '}
+                    <strong>{t('areaLabel')}:</strong>{' '}
                     <span className="vd-mono">
                       {typeof detailsObj.areaHa === 'number' ? `${detailsObj.areaHa} ha` : '—'}
                     </span>
                   </span>
                   <span>
-                    <strong>Coordinates:</strong>{' '}
+                    <strong>{t('coordinatesLabel')}:</strong>{' '}
                     <span className="vd-mono">
                       {detail.lat.toFixed(3)}, {detail.lng.toFixed(3)}
                     </span>
@@ -791,7 +799,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                         color: 'var(--emerald-primary)',
                       }}
                     >
-                      Landsat GLAD agrees
+                      {t('gladAgrees')}
                     </span>
                   )}
                 </div>
@@ -825,7 +833,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                   }}
                 >
                   <span>
-                    <strong>Satellite:</strong>{' '}
+                    <strong>{t('satelliteLabel')}:</strong>{' '}
                     <span className="vd-mono">
                       {typeof detailsObj.satellite === 'string'
                         ? detailsObj.satellite
@@ -833,7 +841,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                     </span>
                   </span>
                   <span>
-                    <strong>Coordinates:</strong>{' '}
+                    <strong>{t('coordinatesLabel')}:</strong>{' '}
                     <span className="vd-mono">
                       {formatLat(detail.lat)}, {formatLng(detail.lng)}
                     </span>
@@ -841,7 +849,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                 </div>
                 {typeof detailsObj.weatherLagDays === 'number' && (
                   <div style={{ fontSize: '0.78rem', color: 'var(--amber-warning)', fontWeight: 500 }}>
-                    Weather data {detailsObj.weatherLagDays} days old
+                    {t('weatherDataAge')}: {detailsObj.weatherLagDays}d
                   </div>
                 )}
                 {fireReasons.length > 0 && (
@@ -1125,7 +1133,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                     color: 'var(--text-muted)',
                   }}
                 >
-                  Field verification ({user?.beatId || user?.rangeName || 'Beat'})
+                  {t('fieldVerification')} ({user?.beatId || user?.rangeName || t('beatFallback')})
                 </h4>
                 <button
                   type="button"
@@ -1137,7 +1145,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                   {detail.state === 'VERIFYING'
                     ? t('verifying')
                     : busyAction === 'verifying'
-                    ? 'Updating…'
+                    ? t('updating')
                     : t('onMyWay')}
                 </button>
               </div>
@@ -1150,13 +1158,13 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
 
               <input
                 type="text"
-                aria-label="Field verification note"
+                aria-label={t('noteLabel')}
                 placeholder={t('notePlaceholder')}
                 value={verdictNote}
                 maxLength={300}
                 onChange={(e) => setVerdictNote(e.target.value)}
                 className="vd-input"
-                style={{ width: '100%', height: '38px' }}
+                style={{ width: '100%', boxSizing: 'border-box' }}
               />
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
@@ -1195,7 +1203,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       disabled={busyAction !== null}
                       onClick={() => void handleSubmitVerdict('CLEARED')}
                     >
-                      Cleared
+                      {t('cleared')}
                     </button>
                     <button
                       type="button"
@@ -1203,7 +1211,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       disabled={busyAction !== null}
                       onClick={() => void handleSubmitVerdict('NATURAL')}
                     >
-                      Natural
+                      {t('natural')}
                     </button>
                     <button
                       type="button"
@@ -1211,7 +1219,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       disabled={busyAction !== null}
                       onClick={() => void handleSubmitVerdict('CANNOT_REACH')}
                     >
-                      Can&apos;t reach
+                      {t('cantReach')}
                     </button>
                   </>
                 ) : (
@@ -1252,7 +1260,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                     if (queuedOffline) {
                       setActionSuccess(t('queuedOffline'));
                     } else {
-                      setActionSuccess('Attachment uploaded.');
+                      setActionSuccess(t('attachmentUploaded'));
                       void loadDetail(detail.id);
                       onEventUpdated();
                     }
@@ -1276,11 +1284,11 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                 color: 'var(--text-muted)',
               }}
             >
-              Field verdicts ({detail.verdicts.length})
+              {t('fieldVerdictsTitle')} ({detail.verdicts.length})
             </h4>
             {detail.verdicts.length === 0 ? (
               <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                No field verdicts submitted yet.
+                {t('noVerdictsYet')}
               </p>
             ) : detail.type === 'dry_season_stress' ? (
               (() => {
@@ -1365,7 +1373,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                       }}
                     >
                       <span>
-                        {v.verdict} · {v.username}
+                        {translateVerdict(t, v.verdict)} · {v.username}
                       </span>
                       <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
                         {formatDateTime(v.at)}
@@ -1393,11 +1401,11 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                 color: 'var(--text-muted)',
               }}
             >
-              History ({detail.history.length})
+              {t('historyTitle')} ({detail.history.length})
             </h4>
             {detail.history.length === 0 ? (
               <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                No audit history entries.
+                {t('noHistory')}
               </p>
             ) : detail.type === 'dry_season_stress' ? (
               (() => {

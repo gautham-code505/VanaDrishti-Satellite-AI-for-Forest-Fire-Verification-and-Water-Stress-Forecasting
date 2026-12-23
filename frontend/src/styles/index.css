@@ -653,10 +653,23 @@ html[data-theme='dark'] .vd-main::before {
   }
 }
 
+.vd-outbox-btn {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--amber-warning);
+  background: var(--amber-tint);
+  color: var(--amber-warning);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 @media (max-width: 680px) {
   .vd-header {
-    padding: 0 12px;
-    gap: 8px;
+    padding: 0 8px;
+    gap: 6px;
   }
 
   .vd-header-breadcrumb {
@@ -668,13 +681,33 @@ html[data-theme='dark'] .vd-main::before {
   }
 
   .vd-main {
-    padding: 16px 16px calc(var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + 24px);
+    padding: 16px 12px calc(var(--mobile-tabbar-height) + env(safe-area-inset-bottom, 0px) + 24px);
+    overflow-x: clip;
+  }
+
+  .vd-page {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .vd-btn,
   .btn-primary,
-  .vd-select {
+  .vd-select,
+  .vd-input {
     min-height: 44px;
+  }
+
+  .vd-icon-btn,
+  .vd-drawer-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .vd-outbox-btn {
+    min-height: 44px;
+    max-width: 132px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .vd-mobile-tabbar {

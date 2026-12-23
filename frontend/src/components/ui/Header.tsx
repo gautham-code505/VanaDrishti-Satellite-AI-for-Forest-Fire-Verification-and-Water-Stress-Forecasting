@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LogOut, Moon, RefreshCw, Sun, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useFieldI18n } from '../../i18n/useFieldI18n';
 import {
   ROLE_DISPLAY,
   formatBreadcrumbReserve,
@@ -45,6 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
   onFlushOutbox,
 }) => {
   const { user, switchRole, signOut } = useAuth();
+  const { t } = useFieldI18n();
   const [alertsOpen, setAlertsOpen] = useState<boolean>(false);
   const [userMenuOpen, setUserMenuOpen] = useState<boolean>(false);
 
@@ -280,22 +282,11 @@ export const Header: React.FC<HeaderProps> = ({
         {outboxCount > 0 && (
           <button
             type="button"
+            className="vd-outbox-btn"
             onClick={onFlushOutbox}
-            title="Pending offline actions — click to retry now"
-            style={{
-              height: '30px',
-              padding: '0 10px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--amber-warning)',
-              background: 'var(--amber-tint)',
-              color: 'var(--amber-warning)',
-              fontSize: '0.74rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-            }}
+            title={t('pendingSyncTooltip')}
           >
-            {outboxCount} waiting to send
+            {outboxCount} {t('waitingToSend')}
           </button>
         )}
 

@@ -18,7 +18,11 @@ import {
 } from '../../services/eventsService';
 import { ApiError, NetworkOfflineError } from '../../services/apiClient';
 import { enqueueVerdict } from '../../services/offlineOutbox';
-import { useFieldI18n } from '../../i18n/useFieldI18n';
+import {
+  translatePatrolStatus,
+  translateVerdict,
+  useFieldI18n,
+} from '../../i18n/useFieldI18n';
 import { listPatrols, updatePatrol } from '../../services/patrolService';
 import { FireVerdict, WaterVerdict } from '../../types/auth';
 import type { InboxEvent, StressSummaryRow } from '../../types/events';
@@ -86,7 +90,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
         setPatrolsLoading(false);
       })
       .catch((err: unknown) => {
-        setPatrolError(err instanceof Error ? err.message : 'Unable to load patrols.');
+        setPatrolError(err instanceof Error ? err.message : t('patrolLoadError'));
         setPatrolsLoading(false);
       });
   };
@@ -144,7 +148,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
         setActiveStartedAt((prev) => ({ ...prev, [patrolId]: Date.now() }));
       }
     } catch (err) {
-      setPatrolError(err instanceof Error ? err.message : 'Unable to update patrol status.');
+      setPatrolError(err instanceof Error ? err.message : t('patrolUpdateError'));
     } finally {
       setUpdatingPatrolId(null);
     }
@@ -157,7 +161,10 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
     try {
       if (typeof navigator !== 'undefined' && !navigator.onLine) {
         await enqueueVerdict(eventId, verdict, '', clientId);
-        setAlertStatus((prev) => ({ ...prev, [eventId]: `${verdict} (${t('queuedOffline')})` }));
+        setAlertStatus((prev) => ({
+          ...prev,
+          [eventId]: `${translateVerdict(t, verdict)} (${t('queuedOffline')})`,
+        }));
         return;
       }
       await postEventVerdict(eventId, {
@@ -166,18 +173,21 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
         clientId,
         offlineCreatedAt: null,
       });
-      setAlertStatus((prev) => ({ ...prev, [eventId]: verdict }));
+      setAlertStatus((prev) => ({ ...prev, [eventId]: translateVerdict(t, verdict) }));
     } catch (err) {
       if (err instanceof NetworkOfflineError) {
         await enqueueVerdict(eventId, verdict, '', clientId);
-        setAlertStatus((prev) => ({ ...prev, [eventId]: `${verdict} (${t('queuedOffline')})` }));
+        setAlertStatus((prev) => ({
+          ...prev,
+          [eventId]: `${translateVerdict(t, verdict)} (${t('queuedOffline')})`,
+        }));
       } else {
         setAlertSubmitError(
           err instanceof ApiError
             ? err.detail
             : err instanceof Error
             ? err.message
-            : 'Unable to submit fire verdict.'
+            : t('fireVerdictError')
         );
       }
     }
@@ -195,10 +205,10 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
         verdict,
         note: waterNote.trim(),
       });
-      setWaterSuccess(`Reported ${selectedCellId} as ${verdict}`);
+      setWaterSuccess(`${t('reportedAs')} ${selectedCellId} · ${translateVerdict(t, verdict)}`);
       setWaterNote('');
     } catch (err) {
-      setWaterError(err instanceof Error ? err.message : 'Unable to submit water check.');
+      setWaterError(err instanceof Error ? err.message : t('waterCheckError'));
     } finally {
       setWaterSubmitting(false);
     }
@@ -208,7 +218,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
     <div className="vd-page" style={{ maxWidth: '680px' }}>
       <PageHeader
         title={t('myBeatTitle')}
-        subtitle={`${user?.reserve ?? 'Reserve'} · ${user?.rangeName ?? 'Range'} · ${user?.beatId ?? 'Assigned Beat'}`}
+        subtitle={`${user?.reserve ?? t('reserveFallback')} · ${user?.rangeName ?? t('rangeFallback')} · ${user?.beatId ?? t('beatFallback')}`}
       />
 
       {showStressBeat && stressRow && (
@@ -224,14 +234,14 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
             alignItems: 'center',
           }}
         >
-          <strong>Dry-season stress ({stressRow.reserve}):</strong>
-          <span className="vd-mono">mean {stressRow.index.toFixed(2)}</span>
+          <strong>{t('drySeasonStress')} ({stressRow.reserve}):</strong>
+          <span className="vd-mono">{t('stressMean')} {stressRow.index.toFixed(2)}</span>
           <span>·</span>
           <span>
-            {stressRow.severe} severe, {stressRow.high} high cells
+            {stressRow.severe} {t('stressSevere')}, {stressRow.high} {t('stressHighCells')}
           </span>
           <span>·</span>
-          <span>Main driver: {formatStressDriver(stressRow.topComponent)}</span>
+          <span>{t('stressMainDriver')}: {formatStressDriver(stressRow.topComponent)}</span>
         </div>
       )}
 
@@ -295,14 +305,14 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   <strong style={{ fontSize: '0.96rem' }}>{patrol.name}</strong>
                   <StatusDot
-                    label={patrol.status}
+                    label={translatePatrolStatus(t, patrol.status)}
                     tone={patrol.status === 'COMPLETED' ? 'forest' : patrol.status === 'ACTIVE' ? 'water' : 'warning'}
                   />
                 </div>
                 {patrol.status === 'ACTIVE' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.76rem', color: 'var(--cyan-ai)', fontWeight: 600 }}>
-                      <span>Patrol in progress</span>
+                      <span>{t('patrolInProgress')}</span>
                       <span className="vd-mono" style={{ fontVariantNumeric: 'tabular-nums' }}>
                         {formatElapsed(elapsedSec)}
                       </span>
@@ -319,24 +329,24 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                   <button
                     type="button"
                     disabled={patrol.status === 'ACTIVE' || updatingPatrolId === patrol.id}
-                    title={patrol.status === 'ACTIVE' ? 'Patrol already active' : undefined}
+                    title={patrol.status === 'ACTIVE' ? t('patrolAlreadyActive') : undefined}
                     onClick={() => handlePatrolStatus(patrol.id, 'ACTIVE')}
                     className="vd-btn vd-btn-primary"
                     style={{ minHeight: '44px' }}
                   >
                     <Play size={16} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Start</span>
+                    <span>{t('start')}</span>
                   </button>
                   <button
                     type="button"
                     disabled={patrol.status === 'COMPLETED' || updatingPatrolId === patrol.id}
-                    title={patrol.status === 'COMPLETED' ? 'Patrol already completed' : undefined}
+                    title={patrol.status === 'COMPLETED' ? t('patrolAlreadyCompleted') : undefined}
                     onClick={() => handlePatrolStatus(patrol.id, 'COMPLETED')}
                     className="vd-btn vd-btn-secondary"
                     style={{ minHeight: '44px' }}
                   >
                     <Check size={16} strokeWidth={1.75} aria-hidden="true" />
-                    <span>Done</span>
+                    <span>{t('done')}</span>
                   </button>
                 </div>
               </div>
@@ -348,7 +358,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
       {/* Section 2: Nearby Fire Alerts */}
       <section className="vd-surface" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>
-          Nearby Alerts ({user?.reserve ?? 'Reserve'})
+          {t('nearbyAlerts')} ({user?.reserve ?? t('reserveFallback')})
         </h3>
 
         {alertSubmitError && (
@@ -364,11 +374,11 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
           </div>
         ) : eventsOfflineEmpty ? (
           <p style={{ fontSize: '0.85rem', color: 'var(--amber-warning)', fontWeight: 600, margin: 0 }}>
-            Offline — no saved data yet
+            {t('offlineNoSavedData')}
           </p>
         ) : openFireEvents.length === 0 ? (
           <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
-            No open fire events in your reserve right now.
+            {t('noOpenEvents')}
           </p>
         ) : (
           openFireEvents.map((ev) => {
@@ -412,7 +422,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                           color: 'var(--text-main)',
                         }}
                       >
-                        +{ev.mergedCount} merged
+                        +{ev.mergedCount} {t('mergedLabel')}
                       </span>
                     )}
                   </div>
@@ -474,7 +484,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                     onAttachmentDone={(queuedOffline) => {
                       setAttachmentStatus((prev) => ({
                         ...prev,
-                        [ev.id]: queuedOffline ? t('queuedOffline') : 'Attachment uploaded',
+                        [ev.id]: queuedOffline ? t('queuedOffline') : t('attachmentUploaded'),
                       }));
                     }}
                   />
@@ -492,7 +502,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
 
       {/* Section 3: Report Water (1 km cell only) */}
       <section className="vd-surface" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>Report Water</h3>
+        <h3 style={{ fontSize: '0.96rem', fontWeight: 700, margin: 0 }}>{t('reportWater')}</h3>
 
         <div
           style={{
@@ -508,18 +518,18 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
             gap: '8px',
           }}
         >
-          <AlertTriangle size={16} strokeWidth={1.75} aria-hidden="true" />
-          <span>Never type exact water locations, 1 km cells only.</span>
+          <AlertTriangle size={16} strokeWidth={1.75} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <span>{t('waterPrivacyNotice')}</span>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <label htmlFor="beat-water-cell" style={{ fontSize: '0.8rem', fontWeight: 600 }}>
-            1 km Cell ID
+            {t('cellLabel')}
           </label>
           <select
             id="beat-water-cell"
             className="vd-select"
-            style={{ minHeight: '44px', fontFamily: 'var(--font-mono)' }}
+            style={{ minHeight: '44px', fontFamily: 'var(--font-mono)', maxWidth: '100%' }}
             value={selectedCellId}
             onChange={(e) => setSelectedCellId(e.target.value)}
           >
@@ -533,15 +543,16 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <label htmlFor="beat-water-note" style={{ fontSize: '0.8rem', fontWeight: 600 }}>
-            Field Note (optional, no GPS coordinates)
+            {t('noteLabel')}
           </label>
           <input
             id="beat-water-note"
             value={waterNote}
             onChange={(e) => setWaterNote(e.target.value)}
             maxLength={500}
-            placeholder="Condition of waterhole in this 1 km cell..."
-            style={{ minHeight: '44px' }}
+            placeholder={t('notePlaceholder')}
+            className="vd-input"
+            style={{ minHeight: '44px', width: '100%', boxSizing: 'border-box' }}
           />
         </div>
 
@@ -553,13 +564,14 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
 
         {waterSuccess ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
-            <AnimatedCheck label={`Report sent · ${waterSuccess}`} />
+            <AnimatedCheck label={`${t('reportSent')} · ${waterSuccess}`} />
             <button
               type="button"
               onClick={() => setWaterSuccess(null)}
               className="vd-btn vd-btn-secondary"
+              style={{ minHeight: '44px' }}
             >
-              Report another cell
+              {t('reportAnotherCell')}
             </button>
           </div>
         ) : (
@@ -567,32 +579,32 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
           <button
             type="button"
             disabled={waterSubmitting || !selectedCellId}
-            title={!selectedCellId ? 'Select a 1 km cell first' : undefined}
+            title={!selectedCellId ? t('selectCellFirst') : undefined}
             onClick={() => handleWaterVerdict('OK')}
             className="vd-btn vd-btn-primary"
             style={{ flex: '1 1 80px', minHeight: '44px' }}
           >
-            OK
+            {t('ok')}
           </button>
           <button
             type="button"
             disabled={waterSubmitting || !selectedCellId}
-            title={!selectedCellId ? 'Select a 1 km cell first' : undefined}
+            title={!selectedCellId ? t('selectCellFirst') : undefined}
             onClick={() => handleWaterVerdict('LOW')}
             className="vd-btn vd-btn-secondary"
             style={{ flex: '1 1 80px', minHeight: '44px', borderColor: 'var(--amber-warning)', color: 'var(--amber-warning)' }}
           >
-            Low
+            {t('low')}
           </button>
           <button
             type="button"
             disabled={waterSubmitting || !selectedCellId}
-            title={!selectedCellId ? 'Select a 1 km cell first' : undefined}
+            title={!selectedCellId ? t('selectCellFirst') : undefined}
             onClick={() => handleWaterVerdict('DRY')}
             className="vd-btn vd-btn-destructive"
             style={{ flex: '1 1 80px', minHeight: '44px' }}
           >
-            Dry
+            {t('dry')}
           </button>
         </div>
         )}

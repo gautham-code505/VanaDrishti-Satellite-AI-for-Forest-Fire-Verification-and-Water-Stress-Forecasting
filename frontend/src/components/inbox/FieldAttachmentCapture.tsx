@@ -76,7 +76,7 @@ export const FieldAttachmentCapture: React.FC<FieldAttachmentCaptureProps> = ({
         previewUrl: compressed.previewUrl,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to compress photo.');
+      setError(err instanceof Error ? err.message : t('compressPhotoError'));
     } finally {
       setBusy(false);
     }
@@ -96,7 +96,7 @@ export const FieldAttachmentCapture: React.FC<FieldAttachmentCaptureProps> = ({
   const startVoiceRecording = async () => {
     setError(null);
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setError('Microphone recording is not supported in this browser.');
+      setError(t('micUnsupported'));
       return;
     }
     try {
@@ -134,7 +134,7 @@ export const FieldAttachmentCapture: React.FC<FieldAttachmentCaptureProps> = ({
         const mime = normalizeVoiceMime(rawMime);
         const blob = new Blob(chunksRef.current, { type: mime });
         if (blob.size > 512 * 1024) {
-          setError('Voice note exceeds 512 KB limit; please record a shorter note.');
+          setError(t('voiceTooLarge'));
           return;
         }
         try {
@@ -150,7 +150,7 @@ export const FieldAttachmentCapture: React.FC<FieldAttachmentCaptureProps> = ({
             previewUrl,
           });
         } catch (err) {
-          setError(err instanceof Error ? err.message : 'Unable to encode voice note.');
+          setError(err instanceof Error ? err.message : t('voiceEncodeError'));
         }
       };
 
@@ -164,7 +164,7 @@ export const FieldAttachmentCapture: React.FC<FieldAttachmentCaptureProps> = ({
         }
       }, 250);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Microphone permission denied.');
+      setError(err instanceof Error ? err.message : t('micDenied'));
       setRecording(false);
     }
   };
@@ -221,7 +221,7 @@ export const FieldAttachmentCapture: React.FC<FieldAttachmentCaptureProps> = ({
       } else if (err instanceof ApiError) {
         setError(err.detail);
       } else {
-        setError(err instanceof Error ? err.message : 'Unable to upload attachment.');
+        setError(err instanceof Error ? err.message : t('uploadAttachmentError'));
       }
     } finally {
       setBusy(false);
@@ -245,7 +245,6 @@ export const FieldAttachmentCapture: React.FC<FieldAttachmentCaptureProps> = ({
           className="vd-btn vd-btn-secondary"
           disabled={busy || recording}
           onClick={() => fileInputRef.current?.click()}
-          style={{ minHeight: '38px' }}
         >
           <Camera size={15} strokeWidth={1.75} aria-hidden="true" />
           <span>{t('attachPhoto')}</span>
@@ -257,7 +256,6 @@ export const FieldAttachmentCapture: React.FC<FieldAttachmentCaptureProps> = ({
             className="vd-btn vd-btn-secondary"
             disabled={busy}
             onClick={() => void startVoiceRecording()}
-            style={{ minHeight: '38px' }}
           >
             <Mic size={15} strokeWidth={1.75} aria-hidden="true" />
             <span>{t('recordVoice')}</span>
@@ -267,7 +265,6 @@ export const FieldAttachmentCapture: React.FC<FieldAttachmentCaptureProps> = ({
             type="button"
             className="vd-btn vd-btn-destructive"
             onClick={stopVoiceRecording}
-            style={{ minHeight: '38px' }}
           >
             <Square size={14} strokeWidth={1.75} aria-hidden="true" />
             <span>
@@ -336,13 +333,12 @@ export const FieldAttachmentCapture: React.FC<FieldAttachmentCaptureProps> = ({
               {pending.mime} · {Math.round(pending.sizeBytes / 1024)} KB
               {pending.durationSeconds ? ` · ${pending.durationSeconds}s` : ''}
             </span>
-            <div style={{ display: 'flex', gap: '6px' }}>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
               <button
                 type="button"
                 className="vd-btn vd-btn-secondary"
                 disabled={busy}
                 onClick={clearPending}
-                style={{ height: '32px', padding: '0 10px', fontSize: '0.76rem' }}
               >
                 <Trash2 size={13} strokeWidth={1.75} />
                 <span>{t('discard')}</span>
@@ -352,10 +348,9 @@ export const FieldAttachmentCapture: React.FC<FieldAttachmentCaptureProps> = ({
                 className="vd-btn vd-btn-primary"
                 disabled={busy}
                 onClick={() => void handleSendPending()}
-                style={{ height: '32px', padding: '0 10px', fontSize: '0.76rem' }}
               >
                 <Send size={13} strokeWidth={1.75} />
-                <span>{busy ? 'Sending…' : t('sendAttachment')}</span>
+                <span>{busy ? t('sending') : t('sendAttachment')}</span>
               </button>
             </div>
           </div>

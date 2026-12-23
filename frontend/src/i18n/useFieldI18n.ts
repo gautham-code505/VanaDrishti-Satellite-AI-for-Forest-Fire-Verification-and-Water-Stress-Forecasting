@@ -75,3 +75,85 @@ export function useFieldI18n() {
 
   return { lang, setLang, t };
 }
+
+export function translateVerdict(
+  t: (key: FieldStringKey) => string,
+  verdict: string
+): string {
+  switch (verdict) {
+    case 'FIRE':
+      return t('fire');
+    case 'NO_FIRE':
+      return t('noFire');
+    case 'CANNOT_REACH':
+      return t('cantReach');
+    case 'DRY':
+      return t('dry');
+    case 'LOW':
+      return t('low');
+    case 'OK':
+      return t('ok');
+    case 'CLEARED':
+      return t('cleared');
+    case 'NATURAL':
+      return t('natural');
+    default:
+      return verdict;
+  }
+}
+
+export function translateEventState(
+  t: (key: FieldStringKey) => string,
+  state: string
+): string {
+  switch (state) {
+    case 'NEW':
+      return t('stateNew');
+    case 'ASSIGNED':
+      return t('stateAssigned');
+    case 'VERIFYING':
+      return t('stateVerifying');
+    case 'RESOLVED':
+      return t('stateResolved');
+    case 'FALSE_ALARM':
+      return t('stateFalseAlarm');
+    case 'MERGED':
+      return t('stateMerged');
+    case 'EXPIRED':
+      return t('stateExpired');
+    default:
+      return state;
+  }
+}
+
+export function translateEventFamily(
+  t: (key: FieldStringKey) => string,
+  family: string
+): string {
+  switch (family) {
+    case 'FIRE':
+      return t('familyFire');
+    case 'WATER':
+      return t('familyWater');
+    case 'FOREST':
+      return t('familyForest');
+    default:
+      return family;
+  }
+}
+
+export function translatePatrolStatus(
+  t: (key: FieldStringKey) => string,
+  status: string
+): string {
+  switch (status) {
+    case 'SCHEDULED':
+      return t('patrolStatusScheduled');
+    case 'ACTIVE':
+      return t('patrolStatusActive');
+    case 'COMPLETED':
+      return t('patrolStatusCompleted');
+    default:
+      return status;
+  }
+}
