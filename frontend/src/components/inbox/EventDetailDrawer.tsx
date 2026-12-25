@@ -28,11 +28,15 @@ import { ApiError, NetworkOfflineError } from '../../services/apiClient';
 import {
   enqueueVerdict,
   enqueueVerifying,
+  subscribeOutbox,
 } from '../../services/offlineOutbox';
 import { useAuth } from '../../contexts/AuthContext';
 import {
+  translateCiDays,
+  translateDaysToDry,
   translateEventFamily,
   translateEventState,
+  translateStressDriver,
   translateVerdict,
   useFieldI18n,
 } from '../../i18n/useFieldI18n';
@@ -42,14 +46,12 @@ import { EventProvenanceChips } from './EventProvenanceChips';
 import { FieldAttachmentCapture } from './FieldAttachmentCapture';
 import { EventAttachmentsList } from './EventAttachmentsList';
 import {
-  formatCiDays,
-  formatDaysToDry,
   formatLat,
   formatLng,
   toPercent,
 } from '../../utils/mlFormatting';
 import {
-  getTopStressDriver,
+  getTopStressDriverKey,
   STRESS_COMPONENT_LABELS,
 } from '../../utils/stressFormatting';
 import type { StressComponents, StressForecast } from '../../types/events';
@@ -177,6 +179,37 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
     }
     void loadDetail(eventId);
   }, [eventId, loadDetail]);
+
+  const queuedForEventRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (!eventId || !user?.id) {
+      queuedForEventRef.current = false;
+      return;
+    }
+    const unsub = subscribeOutbox((snap) => {
+      const hasQueued = snap.items.some(
+        (i) => i.userId === user.id && i.eventId === eventId
+      );
+      if (hasQueued) {
+        queuedForEventRef.current = true;
+        return;
+      }
+      if (queuedForEventRef.current && !snap.flushing) {
+        queuedForEventRef.current = false;
+        const dropped = snap.dropped.find((d) => d.eventId === eventId);
+        if (dropped) {
+          setActionError(`${t('notSent')}: ${dropped.reason}`);
+          setActionSuccess(null);
+        } else {
+          setActionSuccess(t('reportSent'));
+          void loadDetail(eventId);
+          onEventUpdated();
+        }
+      }
+    });
+    return unsub;
+  }, [eventId, user?.id, t, loadDetail, onEventUpdated]);
 
   // Load eligible assignees for RFO / Director on open events
   useEffect(() => {
@@ -637,7 +670,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                     : detail.cellId ?? detail.id;
                 const period =
                   typeof detailsObj.period === 'string' ? detailsObj.period : '—';
-                const driver = getTopStressDriver(comps);
+                const driver = translateStressDriver(t, getTopStressDriverKey(comps));
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem' }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
@@ -880,7 +913,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                     : detail.cellId ?? detail.id;
                 const period =
                   typeof detailsObj.period === 'string' ? detailsObj.period : '—';
-                const driver = getTopStressDriver(comps);
+                const driver = translateStressDriver(t, getTopStressDriverKey(comps));
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem' }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
@@ -949,15 +982,17 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                 <div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Days to dry</div>
                   <div style={{ fontWeight: 600 }}>
-                    {formatDaysToDry(
+                    {translateDaysToDry(
+                      t,
                       typeof detailsObj.daysToDry === 'number' ? detailsObj.daysToDry : null
                     )}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>CI (days)</div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{t('ciDaysLabel')}</div>
                   <div className="vd-mono">
-                    {formatCiDays(
+                    {translateCiDays(
+                      t,
                       Array.isArray(detailsObj.ciDays)
                         ? (detailsObj.ciDays as [number, number])
                         : null
@@ -1300,7 +1335,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                     : detail.cellId ?? detail.id;
                 const period =
                   typeof detailsObj.period === 'string' ? detailsObj.period : '—';
-                const driver = getTopStressDriver(comps);
+                const driver = translateStressDriver(t, getTopStressDriverKey(comps));
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem' }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
@@ -1417,7 +1452,7 @@ export const EventDetailDrawer: React.FC<EventDetailDrawerProps> = ({
                     : detail.cellId ?? detail.id;
                 const period =
                   typeof detailsObj.period === 'string' ? detailsObj.period : '—';
-                const driver = getTopStressDriver(comps);
+                const driver = translateStressDriver(t, getTopStressDriverKey(comps));
                 return (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.82rem' }}>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>

@@ -91,7 +91,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="vd-header vd-app-header-enter">
       {/* Left: Brand Wordmark + Breadcrumb */}
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', minWidth: 0, flexShrink: 0 }}>
         <h1
           style={{
             fontFamily: 'var(--font-serif)',
@@ -102,6 +102,7 @@ export const Header: React.FC<HeaderProps> = ({
             margin: 0,
             letterSpacing: '-0.01em',
             whiteSpace: 'nowrap',
+            flexShrink: 0,
           }}
         >
           VanaDrishti
@@ -133,49 +134,37 @@ export const Header: React.FC<HeaderProps> = ({
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
         {/* Verified Fires Chip (opens latest 5 alerts popover) */}
         <div ref={alertsContainerRef} style={{ position: 'relative' }}>
-          <button
-            type="button"
-            aria-label={
-              verifiedAlertsCount === null
-                ? 'Verified fires loading'
-                : `${verifiedAlertsCount} verified fires, show latest alerts`
-            }
-            aria-expanded={alertsOpen}
-            onClick={() => {
-              setAlertsOpen((prev) => !prev);
-              setUserMenuOpen(false);
-            }}
-            style={{
-              height: '36px',
-              padding: '0 12px',
-              borderRadius: 'var(--radius-sm)',
-              border: '1px solid var(--border-glass)',
-              background: 'var(--bg-surface)',
-              color: 'var(--text-main)',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <span
-              aria-hidden="true"
-              style={{
-                width: '8px',
-                height: '8px',
-                borderRadius: '50%',
-                background: 'var(--fire-dot)',
-                flexShrink: 0,
+            <button
+              type="button"
+              className="vd-header-fires-btn"
+              aria-label={
+                verifiedAlertsCount === null
+                  ? 'Verified fires loading'
+                  : `${verifiedAlertsCount} verified fires, show latest alerts`
+              }
+              aria-expanded={alertsOpen}
+              onClick={() => {
+                setAlertsOpen((prev) => !prev);
+                setUserMenuOpen(false);
               }}
-            />
-            <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>Verified Fires</span>
-            <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}>
-              {verifiedAlertsCount === null ? '…' : verifiedAlertsCount}
-            </span>
-          </button>
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  background: 'var(--fire-dot)',
+                  flexShrink: 0,
+                }}
+              />
+              <span className="vd-header-fires-label" style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
+                {t('verifiedFires')}
+              </span>
+              <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}>
+                {verifiedAlertsCount === null ? '…' : verifiedAlertsCount}
+              </span>
+            </button>
 
           {alertsOpen && (
             <div
@@ -198,13 +187,12 @@ export const Header: React.FC<HeaderProps> = ({
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span className="vd-small-caps">Latest Verified Alerts</span>
+                <span className="vd-small-caps">{t('latestVerifiedAlerts')}</span>
                 <button
                   type="button"
-                  aria-label="Close alerts menu"
+                  aria-label={t('closeAlertsMenu')}
                   onClick={() => setAlertsOpen(false)}
                   className="vd-icon-btn"
-                  style={{ width: '28px', height: '28px' }}
                 >
                   <X size={15} strokeWidth={1.75} aria-hidden="true" />
                 </button>
@@ -212,7 +200,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               {latestVerifiedAlerts.length === 0 ? (
                 <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '4px 0' }}>
-                  No verified alerts in the selected season.
+                  {t('noVerifiedAlertsSeason')}
                 </p>
               ) : (
                 <ul
@@ -310,28 +298,13 @@ export const Header: React.FC<HeaderProps> = ({
           <div ref={userMenuContainerRef} style={{ position: 'relative' }}>
             <button
               type="button"
+              className="vd-header-account-btn"
               aria-label={`Account menu for ${user.displayName}`}
               aria-haspopup="menu"
               aria-expanded={userMenuOpen}
               onClick={() => {
                 setUserMenuOpen((prev) => !prev);
                 setAlertsOpen(false);
-              }}
-              style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid var(--border-strong)',
-                background: 'var(--bg-surface)',
-                color: 'var(--emerald-primary)',
-                fontFamily: 'var(--font-sans)',
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                letterSpacing: '0.03em',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
               }}
             >
               {initials}

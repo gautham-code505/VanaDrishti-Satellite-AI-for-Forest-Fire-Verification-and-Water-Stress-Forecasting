@@ -157,3 +157,86 @@ export function translatePatrolStatus(
       return status;
   }
 }
+
+export function translateStressDriver(
+  t: (key: FieldStringKey) => string,
+  comp: string | null | undefined
+): string {
+  if (!comp) return '—';
+  switch (comp) {
+    case 'ndmi':
+    case 'Vegetation dryness':
+      return t('stressNdmi');
+    case 'rain':
+    case 'Rain shortfall':
+      return t('stressRain');
+    case 'lst':
+    case 'Heat':
+      return t('stressLst');
+    case 'water':
+    case 'Water loss':
+      return t('stressWater');
+    default:
+      return comp;
+  }
+}
+
+export function translateDaysToDry(
+  t: (key: FieldStringKey) => string,
+  days: number | null
+): string {
+  if (days === 0) return t('alreadyBelowHalf');
+  if (days === null) return t('tooLittleWater');
+  return `${days} ${t('daysUnit')}`;
+}
+
+export function translateCiDays(
+  t: (key: FieldStringKey) => string,
+  ci: [number, number] | null
+): string {
+  if (ci === null) return t('tooLittleWater');
+  return `${ci[0]}–${ci[1]} ${t('daysUnit')}`;
+}
+
+export function translateTabLabel(
+  t: (key: FieldStringKey) => string,
+  tab: string,
+  role?: string
+): string {
+  switch (tab) {
+    case 'inbox':
+      return t('navInbox');
+    case 'reserve-today':
+      return t('navReserveToday');
+    case 'alert-triage':
+      return t('navAlertTriage');
+    case 'map':
+      return t('navMap');
+    case 'incidents':
+      return t('navIncidents');
+    case 'dispatch':
+      return t('navDispatch');
+    case 'my-beat':
+      return t('navMyBeat');
+    case 'patrols':
+      return t('navPatrols');
+    case 'water-tankers':
+      return t('navWaterTankers');
+    case 'field-reports':
+      return role === 'FIELD_STAFF' ? t('navReportFireWater') : t('navFieldReports');
+    case 'model-room':
+      return t('navModelRoom');
+    case 'hand-check':
+      return t('navHandCheck');
+    case 'reports':
+      return t('navReports');
+    case 'users':
+      return t('navUsers');
+    case 'audit-log':
+      return t('navAuditLog');
+    case 'settings':
+      return t('navSettings');
+    default:
+      return tab;
+  }
+}

@@ -22,8 +22,10 @@ export function formatStressDriver(comp: string | null | undefined): string {
   return comp;
 }
 
-export function getTopStressDriver(components: Partial<StressComponents> | undefined): string {
-  if (!components) return '—';
+export function getTopStressDriverKey(
+  components: Partial<StressComponents> | undefined
+): keyof StressComponents | null {
+  if (!components) return null;
   let bestKey: keyof StressComponents | null = null;
   let bestVal = -1;
   for (const key of ['ndmi', 'rain', 'lst', 'water'] as const) {
@@ -33,5 +35,10 @@ export function getTopStressDriver(components: Partial<StressComponents> | undef
       bestKey = key;
     }
   }
+  return bestKey;
+}
+
+export function getTopStressDriver(components: Partial<StressComponents> | undefined): string {
+  const bestKey = getTopStressDriverKey(components);
   return bestKey ? STRESS_COMPONENT_LABELS[bestKey] : '—';
 }

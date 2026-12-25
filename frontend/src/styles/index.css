@@ -653,6 +653,39 @@ html[data-theme='dark'] .vd-main::before {
   }
 }
 
+.vd-header-fires-btn {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-glass);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.vd-header-account-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--emerald-primary);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .vd-outbox-btn {
   height: 30px;
   padding: 0 10px;
@@ -669,7 +702,17 @@ html[data-theme='dark'] .vd-main::before {
 @media (max-width: 680px) {
   .vd-header {
     padding: 0 8px;
-    gap: 6px;
+    gap: 4px;
+    overflow-x: clip;
+  }
+
+  .vd-header h1 {
+    font-size: 1.02rem !important;
+    flex-shrink: 0;
+  }
+
+  .vd-header-fires-label {
+    display: none;
   }
 
   .vd-header-breadcrumb {
@@ -703,9 +746,27 @@ html[data-theme='dark'] .vd-main::before {
     min-height: 44px;
   }
 
+  .vd-header-fires-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 8px;
+    gap: 5px;
+    font-size: 0.78rem;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .vd-header-account-btn {
+    min-width: 44px;
+    min-height: 44px;
+    flex-shrink: 0;
+  }
+
   .vd-outbox-btn {
     min-height: 44px;
-    max-width: 132px;
+    padding: 0 8px;
+    font-size: 0.72rem;
+    max-width: 112px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
@@ -733,15 +794,16 @@ html[data-theme='dark'] .vd-main::before {
     background: transparent;
     color: var(--text-muted);
     font-family: var(--font-sans);
-    font-size: 0.68rem;
+    font-size: 0.66rem;
+    line-height: 1.15;
     font-weight: 500;
     cursor: pointer;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-    padding: 4px 2px;
+    gap: 2px;
+    padding: 3px 2px;
   }
 
   .vd-mobile-tab.is-active {
@@ -760,9 +822,13 @@ html[data-theme='dark'] .vd-main::before {
   }
 
   .vd-mobile-tab span {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    text-align: center;
+    white-space: normal;
+    word-break: break-word;
     max-width: 100%;
   }
 }

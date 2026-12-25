@@ -3,14 +3,18 @@ import { Database, RefreshCw, AlertTriangle } from 'lucide-react';
 import type { DataSource } from '../../types/events';
 import { fetchDataSources, getLastCachedSources } from '../../services/eventsService';
 import { ApiError } from '../../services/apiClient';
+import { useFieldI18n } from '../../i18n/useFieldI18n';
 import { SkeletonCard } from '../ui/Skeleton';
 
 interface DataSourcesPanelProps {
   refreshKey?: number;
 }
 
-function formatSourceTime(iso: string | null | undefined): string {
-  if (!iso) return 'Never';
+function formatSourceTime(
+  iso: string | null | undefined,
+  neverLabel: string
+): string {
+  if (!iso) return neverLabel;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString('en-IN', {
@@ -23,6 +27,7 @@ function formatSourceTime(iso: string | null | undefined): string {
 }
 
 export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey = 0 }) => {
+  const { t } = useFieldI18n();
   const [sources, setSources] = useState<DataSource[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +52,7 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
           ? err.detail
           : err instanceof Error
           ? err.message
-          : 'Unable to load data sources.';
+          : t('dataSourcesLoadError');
       setError(msg);
     } finally {
       setLoading(false);
@@ -62,7 +67,7 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
 
   return (
     <section
-      aria-label="Data sources"
+      aria-label={t('dataSourcesTitle')}
       style={{
         background: 'var(--bg-card)',
         border: '1px solid var(--border-glass)',
@@ -76,10 +81,11 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '12px',
+          flexWrap: 'wrap',
           marginBottom: '12px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <Database size={16} strokeWidth={1.75} style={{ color: 'var(--text-muted)' }} />
           <h3
             style={{
@@ -91,11 +97,11 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
               color: 'var(--text-muted)',
             }}
           >
-            Data sources
+            {t('dataSourcesTitle')}
           </h3>
           {offlineUpdatedAt && (
             <span style={{ fontSize: '0.72rem', color: 'var(--amber-warning)', fontWeight: 600 }}>
-              Offline · last updated{' '}
+              {t('offlineLastUpdated')}{' '}
               {new Date(offlineUpdatedAt).toLocaleTimeString('en-IN', {
                 hour: '2-digit',
                 minute: '2-digit',
@@ -119,7 +125,7 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
               }}
             >
               <AlertTriangle size={12} strokeWidth={1.75} />
-              {staleCount} stale
+              {staleCount} {t('sourceStale')}
             </span>
           )}
         </div>
@@ -129,11 +135,11 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
           className="vd-btn vd-btn-secondary"
           onClick={() => void load()}
           disabled={loading}
-          aria-label="Refresh data sources"
-          style={{ height: '30px', padding: '0 10px', fontSize: '0.78rem' }}
+          aria-label={t('refreshDataSources')}
+          style={{ padding: '0 10px', fontSize: '0.78rem' }}
         >
           <RefreshCw size={14} strokeWidth={1.75} />
-          Refresh
+          {t('refresh')}
         </button>
       </div>
 
@@ -155,7 +161,7 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
         </div>
       ) : sources.length === 0 ? (
         <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-          No data sources registered.
+          {t('noDataSources')}
         </p>
       ) : (
         <div
@@ -210,7 +216,7 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
                       color: 'var(--rose-danger)',
                     }}
                   >
-                    stale
+                    {t('sourceStale')}
                   </span>
                 ) : src.lastSuccessAt ? (
                   <span
@@ -220,7 +226,7 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
                       color: 'var(--emerald-primary)',
                     }}
                   >
-                    current
+                    {t('sourceCurrent')}
                   </span>
                 ) : (
                   <span
@@ -230,7 +236,7 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
                       color: 'var(--text-muted)',
                     }}
                   >
-                    not run yet
+                    {t('sourceNotRun')}
                   </span>
                 )}
               </div>
@@ -249,7 +255,7 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
                   {src.version || '—'}
                 </span>
                 <span title={src.lastSuccessAt ?? undefined}>
-                  {formatSourceTime(src.lastSuccessAt)}
+                  {formatSourceTime(src.lastSuccessAt, t('sourceNever'))}
                 </span>
               </div>
 
@@ -261,7 +267,7 @@ export const DataSourcesPanel: React.FC<DataSourcesPanelProps> = ({ refreshKey =
                     marginTop: '2px',
                   }}
                 >
-                  Lag: {src.lagMinutes}m
+                  {t('sourceLag')}: {src.lagMinutes}m
                 </div>
               )}
             </div>

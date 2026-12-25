@@ -27,6 +27,7 @@ import {
   TabType,
 } from '../../config/roles';
 import { useModules } from '../../contexts/ModulesContext';
+import { translateTabLabel, useFieldI18n } from '../../i18n/useFieldI18n';
 import { Role } from '../../types/auth';
 
 const TAB_ICON: Record<TabType, LucideIcon> = {
@@ -60,6 +61,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
   setActiveTab,
 }) => {
   const { hasWidgetForRole } = useModules();
+  const { t } = useFieldI18n();
   const [sheetOpen, setSheetOpen] = useState<boolean>(false);
 
   useEffect(() => {
@@ -119,10 +121,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
     };
   }, [measure, role, primaryTabs.length]);
 
-  const getTabLabel = (tab: TabType): string => {
-    const meta = TAB_META[tab];
-    return role === 'FIELD_STAFF' && meta.staffLabel ? meta.staffLabel : meta.label;
-  };
+  const getTabLabel = (tab: TabType): string => translateTabLabel(t, tab, role);
 
   return (
     <>
@@ -173,7 +172,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
             className={isMoreActive || sheetOpen ? 'vd-mobile-tab is-active' : 'vd-mobile-tab'}
           >
             <MoreHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />
-            <span>More</span>
+            <span>{t('navMore')}</span>
           </button>
         )}
       </nav>
@@ -210,7 +209,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span className="vd-small-caps">More Screens</span>
+              <span className="vd-small-caps">{t('navMoreScreens')}</span>
               <button
                 type="button"
                 aria-label="Close navigation sheet"

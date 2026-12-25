@@ -17,7 +17,11 @@ import type {
 import { fetchEvents, getLastCachedEvents } from '../../services/eventsService';
 import { ApiError } from '../../services/apiClient';
 import { useAuth } from '../../contexts/AuthContext';
-import { useFieldI18n } from '../../i18n/useFieldI18n';
+import {
+  translateEventState,
+  translateStressDriver,
+  useFieldI18n,
+} from '../../i18n/useFieldI18n';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot, StatusTone } from '../../components/ui/StatusDot';
 import { SkeletonCard, SkeletonTable } from '../../components/ui/Skeleton';
@@ -25,7 +29,7 @@ import { EventDetailDrawer } from '../../components/inbox/EventDetailDrawer';
 import { DataSourcesPanel } from '../../components/inbox/DataSourcesPanel';
 import { EventProvenanceChips } from '../../components/inbox/EventProvenanceChips';
 import { RESERVES } from '../../utils/mlFormatting';
-import { getTopStressDriver } from '../../utils/stressFormatting';
+import { getTopStressDriverKey } from '../../utils/stressFormatting';
 import type { StressComponents } from '../../types/events';
 
 const InboxMap = lazy(() =>
@@ -140,14 +144,14 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
           ? err.detail
           : err instanceof Error
           ? err.message
-          : 'Unable to load inbox events.';
+          : t('inboxLoadError');
       setError(msg);
       setEvents([]);
       setTotal(0);
     } finally {
       setLoading(false);
     }
-  }, [family, stateFilter, priority, reserve, hideReserveFilter, since, offset]);
+  }, [family, stateFilter, priority, reserve, hideReserveFilter, since, offset, t]);
 
   useEffect(() => {
     void loadEvents();
@@ -168,8 +172,8 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <PageHeader
-        title="Inbox"
-        subtitle="Prioritized fire and water events routed by reserve, confidence, and field status."
+        title={t('inboxTitle')}
+        subtitle={t('inboxSubtitle')}
         actions={
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             {isMobile && (
@@ -179,7 +183,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
                 onClick={() => setMobileShowMap((v) => !v)}
               >
                 <MapIcon size={16} strokeWidth={1.75} />
-                {mobileShowMap ? 'Hide map' : 'Show map'}
+                {mobileShowMap ? t('hideMap') : t('showMap')}
               </button>
             )}
             <button
@@ -189,7 +193,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
               disabled={loading}
             >
               <RefreshCw size={16} strokeWidth={1.75} />
-              Refresh
+              {t('refresh')}
             </button>
           </div>
         }
@@ -197,7 +201,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
 
       {/* Filter Bar */}
       <section
-        aria-label="Inbox filters"
+        aria-label={t('inboxTitle')}
         style={{
           background: 'var(--bg-card)',
           border: '1px solid var(--border-glass)',
@@ -210,65 +214,65 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
         }}
       >
         <select
-          aria-label="Filter by family"
+          aria-label={t('allFamilies')}
           value={family}
           onChange={(e) => handleFilterChange(setFamily as (v: never) => void, e.target.value as never)}
           className="vd-input"
-          style={{ width: '130px', height: '36px' }}
+          style={{ width: '130px', maxWidth: '100%' }}
         >
-          <option value="">All families</option>
-          <option value="FIRE">Fire</option>
-          <option value="WATER">Water</option>
-          <option value="FOREST">Clearing</option>
+          <option value="">{t('allFamilies')}</option>
+          <option value="FIRE">{t('familyFire')}</option>
+          <option value="WATER">{t('familyWater')}</option>
+          <option value="FOREST">{t('familyForest')}</option>
         </select>
 
         <select
-          aria-label="Filter by state"
+          aria-label={t('allStates')}
           value={stateFilter}
           onChange={(e) =>
             handleFilterChange(setStateFilter as (v: never) => void, e.target.value as never)
           }
           className="vd-input"
-          style={{ width: '140px', height: '36px' }}
+          style={{ width: '140px', maxWidth: '100%' }}
         >
-          <option value="open">Open</option>
-          <option value="">All states</option>
-          <option value="NEW">New</option>
-          <option value="ASSIGNED">Assigned</option>
-          <option value="VERIFYING">Verifying</option>
-          <option value="RESOLVED">Resolved</option>
-          <option value="FALSE_ALARM">False alarm</option>
-          <option value="MERGED">Merged</option>
-          <option value="EXPIRED">Expired</option>
+          <option value="open">{t('stateOpen')}</option>
+          <option value="">{t('allStates')}</option>
+          <option value="NEW">{t('stateNew')}</option>
+          <option value="ASSIGNED">{t('stateAssigned')}</option>
+          <option value="VERIFYING">{t('stateVerifying')}</option>
+          <option value="RESOLVED">{t('stateResolved')}</option>
+          <option value="FALSE_ALARM">{t('stateFalseAlarm')}</option>
+          <option value="MERGED">{t('stateMerged')}</option>
+          <option value="EXPIRED">{t('stateExpired')}</option>
         </select>
 
         <select
-          aria-label="Filter by priority"
+          aria-label={t('allPriorities')}
           value={priority}
           onChange={(e) =>
             handleFilterChange(setPriority as (v: never) => void, e.target.value as never)
           }
           className="vd-input"
-          style={{ width: '130px', height: '36px' }}
+          style={{ width: '130px', maxWidth: '100%' }}
         >
-          <option value="">All priorities</option>
-          <option value="P1">P1 (Critical)</option>
-          <option value="P2">P2 (High)</option>
-          <option value="P3">P3 (Medium)</option>
-          <option value="P4">P4 (Low)</option>
+          <option value="">{t('allPriorities')}</option>
+          <option value="P1">{t('priorityP1')}</option>
+          <option value="P2">{t('priorityP2')}</option>
+          <option value="P3">{t('priorityP3')}</option>
+          <option value="P4">{t('priorityP4')}</option>
         </select>
 
         {!hideReserveFilter && (
           <select
-            aria-label="Filter by reserve"
+            aria-label={t('allReserves')}
             value={reserve}
             onChange={(e) =>
               handleFilterChange(setReserve as (v: never) => void, e.target.value as never)
             }
             className="vd-input"
-            style={{ width: '170px', height: '36px' }}
+            style={{ width: '170px', maxWidth: '100%' }}
           >
-            <option value="">All reserves</option>
+            <option value="">{t('allReserves')}</option>
             {RESERVES.map((r) => (
               <option key={r} value={r}>
                 {r}
@@ -286,16 +290,16 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
             color: 'var(--text-muted)',
           }}
         >
-          <span>Since</span>
+          <span>{t('sinceLabel')}</span>
           <input
             type="date"
-            aria-label="Filter since date"
+            aria-label={t('sinceLabel')}
             value={since}
             onChange={(e) =>
               handleFilterChange(setSince as (v: never) => void, e.target.value as never)
             }
             className="vd-input"
-            style={{ width: '145px', height: '36px' }}
+            style={{ width: '145px', maxWidth: '100%' }}
           />
         </label>
 
@@ -303,7 +307,6 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
           <button
             type="button"
             className="vd-btn vd-btn-secondary"
-            style={{ height: '36px' }}
             onClick={() => {
               setFamily('');
               setStateFilter('open');
@@ -313,7 +316,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
               setOffset(0);
             }}
           >
-            Clear filters
+            {t('clearFilters')}
           </button>
         )}
 
@@ -325,7 +328,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
             fontVariantNumeric: 'tabular-nums',
           }}
         >
-          {total} {total === 1 ? 'event' : 'events'}
+          {total} {total === 1 ? t('eventSingular') : t('eventPlural')}
         </div>
       </section>
 
@@ -342,7 +345,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
             fontWeight: 700,
           }}
         >
-          Sample data
+          {t('sampleData')}
         </div>
       )}
 
@@ -410,10 +413,10 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
           ) : events.length === 0 ? (
             <div style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
               <p style={{ margin: '0 0 8px', fontSize: '0.9rem' }}>
-                No events match the current filters.
+                {t('inboxEmptyTitle')}
               </p>
               <p style={{ margin: 0, fontSize: '0.8rem' }}>
-                Adjust filters or refresh to check for new satellite or water alerts.
+                {t('inboxEmptyHint')}
               </p>
             </div>
           ) : (
@@ -491,10 +494,10 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
                           <span
                             aria-label={
                               ev.family === 'FIRE'
-                                ? 'Fire event'
+                                ? t('fireEventAria')
                                 : ev.family === 'FOREST'
-                                ? 'Clearing alert'
-                                : 'Water event'
+                                ? t('clearingEventAria')
+                                : t('waterEventAria')
                             }
                             style={{
                               color:
@@ -529,7 +532,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
                           </span>
                         </div>
 
-                        <StatusDot label={ev.state} tone={STATE_TONE[ev.state]} />
+                        <StatusDot label={translateEventState(t, ev.state)} tone={STATE_TONE[ev.state]} />
                       </div>
 
                       <div
@@ -562,7 +565,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
                                   color: 'var(--emerald-primary)',
                                 }}
                               >
-                                Landsat GLAD agrees
+                                {t('gladAgrees')}
                               </span>
                             )}
                             {(ev.label == null || ev.label === 'unverified') && (
@@ -576,7 +579,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
                                   color: 'var(--text-muted)',
                                 }}
                               >
-                                Unverified
+                                {t('unverified')}
                               </span>
                             )}
                             {ev.priorityReason && (
@@ -597,8 +600,11 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
                             </span>
                             <span>·</span>
                             <span>
-                              {getTopStressDriver(
-                                ev.details?.components as Partial<StressComponents> | undefined
+                              {translateStressDriver(
+                                t,
+                                getTopStressDriverKey(
+                                  ev.details?.components as Partial<StressComponents> | undefined
+                                )
                               )}
                             </span>
                           </>
@@ -606,7 +612,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
                         <span>·</span>
                         <span>{formatObservedAt(ev.observedAt)}</span>
                         <span>·</span>
-                        <span>{ev.assigneeName ? ev.assigneeName : 'Unassigned'}</span>
+                        <span>{ev.assigneeName ? ev.assigneeName : t('unassigned')}</span>
                         {ev.mergedCount > 0 && (
                           <span
                             style={{
@@ -618,7 +624,7 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
                               color: 'var(--text-main)',
                             }}
                           >
-                            +{ev.mergedCount} merged
+                            +{ev.mergedCount} {t('mergedLabel')}
                           </span>
                         )}
                         <EventProvenanceChips
@@ -651,27 +657,27 @@ export const InboxPage: React.FC<InboxPageProps> = ({ initialEventId = null }) =
             }}
           >
             <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-              Showing {rangeStart}–{rangeEnd} of {total}
+              {t('showingRange')} {rangeStart}–{rangeEnd} {t('ofWord')} {total}
             </span>
             <div style={{ display: 'flex', gap: '6px' }}>
               <button
                 type="button"
                 className="vd-btn vd-btn-secondary"
-                style={{ height: '30px', padding: '0 10px' }}
+                style={{ padding: '0 10px' }}
                 disabled={!canPrev || loading}
                 onClick={() => setOffset((o) => Math.max(0, o - PAGE_SIZE))}
               >
                 <ChevronLeft size={14} strokeWidth={1.75} />
-                Prev
+                {t('prev')}
               </button>
               <button
                 type="button"
                 className="vd-btn vd-btn-secondary"
-                style={{ height: '30px', padding: '0 10px' }}
+                style={{ padding: '0 10px' }}
                 disabled={!canNext || loading}
                 onClick={() => setOffset((o) => o + PAGE_SIZE)}
               >
-                Next
+                {t('next')}
                 <ChevronRight size={14} strokeWidth={1.75} />
               </button>
             </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Ban,
@@ -17,9 +17,11 @@ import {
   postEventVerdict,
 } from '../../services/eventsService';
 import { ApiError, NetworkOfflineError } from '../../services/apiClient';
-import { enqueueVerdict } from '../../services/offlineOutbox';
+import { enqueueVerdict, subscribeOutbox } from '../../services/offlineOutbox';
 import {
+  translateDaysToDry,
   translatePatrolStatus,
+  translateStressDriver,
   translateVerdict,
   useFieldI18n,
 } from '../../i18n/useFieldI18n';
@@ -27,7 +29,6 @@ import { listPatrols, updatePatrol } from '../../services/patrolService';
 import { FireVerdict, WaterVerdict } from '../../types/auth';
 import type { InboxEvent, StressSummaryRow } from '../../types/events';
 import { Patrol } from '../../types/patrol';
-import { formatDaysToDry } from '../../utils/mlFormatting';
 import { formatStressDriver } from '../../utils/stressFormatting';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusDot } from '../../components/ui/StatusDot';
@@ -61,7 +62,9 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
   const [eventsLoading, setEventsLoading] = useState<boolean>(true);
   const [eventsOfflineEmpty, setEventsOfflineEmpty] = useState<boolean>(false);
   const [offlineUpdatedAt, setOfflineUpdatedAt] = useState<string | null>(null);
-  const [alertStatus, setAlertStatus] = useState<Record<string, string>>({});
+  const [alertStatus, setAlertStatus] = useState<
+    Record<string, { text: string; queued: boolean }>
+  >({});
   const [verdictClientIds, setVerdictClientIds] = useState<Record<string, string>>({});
   const [attachmentStatus, setAttachmentStatus] = useState<Record<string, string>>({});
   const [alertSubmitError, setAlertSubmitError] = useState<string | null>(null);
@@ -95,8 +98,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
       });
   };
 
-  useEffect(() => {
-    loadMyPatrols();
+  const loadOpenEvents = useCallback(() => {
     setEventsLoading(true);
     setEventsOfflineEmpty(false);
     fetchEvents({ family: 'FIRE', state: 'open', limit: 20 })
@@ -116,13 +118,92 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
         }
       })
       .finally(() => setEventsLoading(false));
+  }, []);
+
+  useEffect(() => {
+    loadMyPatrols();
+    loadOpenEvents();
 
     if (showStressBeat) {
       fetchStressSummary(user?.reserve ?? undefined)
         .then((rows) => setStressRow(rows[0] ?? null))
         .catch(() => undefined);
     }
-  }, [user?.id, user?.reserve, showStressBeat]);
+  }, [user?.id, user?.reserve, showStressBeat, loadOpenEvents]);
+
+  const queuedVerdictsRef = useRef<Map<string, FireVerdict>>(new Map());
+  const queuedAttachmentsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const unsub = subscribeOutbox((snap) => {
+      const uid = user?.id;
+      if (!uid) return;
+      const myItems = snap.items.filter((i) => i.userId === uid);
+      for (const item of myItems) {
+        if (item.kind === 'VERDICT') {
+          queuedVerdictsRef.current.set(item.eventId, item.verdict as FireVerdict);
+        } else if (item.kind === 'ATTACHMENT') {
+          queuedAttachmentsRef.current.add(item.eventId);
+        }
+      }
+
+      if (snap.flushing) return;
+
+      const activeVerdictEvents = new Set(
+        myItems.filter((i) => i.kind === 'VERDICT').map((i) => i.eventId)
+      );
+      const activeAttachmentEvents = new Set(
+        myItems.filter((i) => i.kind === 'ATTACHMENT').map((i) => i.eventId)
+      );
+      let anySynced = false;
+
+      for (const [evId, verdict] of Array.from(queuedVerdictsRef.current.entries())) {
+        if (!activeVerdictEvents.has(evId)) {
+          queuedVerdictsRef.current.delete(evId);
+          const dropped = snap.dropped.find((d) => d.eventId === evId && d.kind === 'VERDICT');
+          if (dropped) {
+            setAlertStatus((prev) => ({
+              ...prev,
+              [evId]: { text: `${t('notSent')}: ${dropped.reason}`, queued: true },
+            }));
+          } else {
+            setAlertStatus((prev) => ({
+              ...prev,
+              [evId]: { text: translateVerdict(t, verdict), queued: false },
+            }));
+            anySynced = true;
+          }
+        }
+      }
+
+      for (const evId of Array.from(queuedAttachmentsRef.current.values())) {
+        if (!activeAttachmentEvents.has(evId)) {
+          queuedAttachmentsRef.current.delete(evId);
+          const dropped = snap.dropped.find((d) => d.eventId === evId && d.kind === 'ATTACHMENT');
+          if (dropped) {
+            setAttachmentStatus((prev) => ({
+              ...prev,
+              [evId]: `${t('notSent')}: ${dropped.reason}`,
+            }));
+          } else {
+            setAttachmentStatus((prev) => ({
+              ...prev,
+              [evId]: t('attachmentUploaded'),
+            }));
+            anySynced = true;
+          }
+        }
+      }
+
+      if (anySynced) {
+        if (typeof navigator !== 'undefined' && navigator.onLine) {
+          setOfflineUpdatedAt(null);
+        }
+        loadOpenEvents();
+      }
+    });
+    return unsub;
+  }, [user?.id, t, loadOpenEvents]);
 
   const waterCells = useMemo(() => {
     if (!mlData.waterGrid) return [];
@@ -163,7 +244,10 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
         await enqueueVerdict(eventId, verdict, '', clientId);
         setAlertStatus((prev) => ({
           ...prev,
-          [eventId]: `${translateVerdict(t, verdict)} (${t('queuedOffline')})`,
+          [eventId]: {
+            text: `${translateVerdict(t, verdict)} · ${t('queuedOffline')}`,
+            queued: true,
+          },
         }));
         return;
       }
@@ -173,13 +257,19 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
         clientId,
         offlineCreatedAt: null,
       });
-      setAlertStatus((prev) => ({ ...prev, [eventId]: translateVerdict(t, verdict) }));
+      setAlertStatus((prev) => ({
+        ...prev,
+        [eventId]: { text: translateVerdict(t, verdict), queued: false },
+      }));
     } catch (err) {
       if (err instanceof NetworkOfflineError) {
         await enqueueVerdict(eventId, verdict, '', clientId);
         setAlertStatus((prev) => ({
           ...prev,
-          [eventId]: `${translateVerdict(t, verdict)} (${t('queuedOffline')})`,
+          [eventId]: {
+            text: `${translateVerdict(t, verdict)} · ${t('queuedOffline')}`,
+            queued: true,
+          },
         }));
       } else {
         setAlertSubmitError(
@@ -241,7 +331,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
             {stressRow.severe} {t('stressSevere')}, {stressRow.high} {t('stressHighCells')}
           </span>
           <span>·</span>
-          <span>{t('stressMainDriver')}: {formatStressDriver(stressRow.topComponent)}</span>
+          <span>{t('stressMainDriver')}: {translateStressDriver(t, formatStressDriver(stressRow.topComponent))}</span>
         </div>
       )}
 
@@ -444,7 +534,13 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
                 </div>
 
                 {submitted ? (
-                  <AnimatedCheck label={`${t('reportSent')} · ${submitted}`} />
+                  <AnimatedCheck
+                    label={
+                      submitted.queued
+                        ? submitted.text
+                        : `${t('reportSent')} · ${submitted.text}`
+                    }
+                  />
                 ) : (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                     <button
@@ -535,7 +631,7 @@ export const MyBeatTodayPage: React.FC<MyBeatTodayPageProps> = ({ mlData }) => {
           >
             {waterCells.map((cell) => (
               <option key={cell.cell_id} value={cell.cell_id}>
-                {cell.cell_id} ({formatDaysToDry(cell.days_to_dry)})
+                {cell.cell_id} ({translateDaysToDry(t, cell.days_to_dry)})
               </option>
             ))}
           </select>
